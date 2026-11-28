@@ -223,7 +223,7 @@ it('stores a resend Retry-After only in the verification email cooldown', async 
   });
   source.resend.mockRejectedValueOnce(new RateLimitError('Please wait before requesting another email.', 19));
   render(panel());
-  const resend = await screen.findByRole('button', { name: 'Resend verification email' });
+  const resend = await screen.findByRole('button', { name: 'Resend email' });
   fireEvent.click(resend);
   await screen.findByText('Please wait before requesting another email.');
   expect(cooldownRemaining('verification-email', profile('student-a').email)).toBe(19);
@@ -248,11 +248,11 @@ it('recomputes both persisted onboarding cooldowns while same-second ticks conti
   source.refresh.mockImplementation(async () => { verified = true; });
   render(panel());
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-  expect(screen.getByRole('button', { name: 'Resend verification email in 2s' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Resend email in 2s' })).toBeDisabled();
   await act(async () => { vi.advanceTimersByTime(500); });
-  expect(screen.getByRole('button', { name: 'Resend verification email in 2s' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Resend email in 2s' })).toBeDisabled();
   await act(async () => { vi.advanceTimersByTime(1500); });
-  expect(screen.getByRole('button', { name: 'Resend verification email' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Resend email' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'I’ve verified — Continue' }));
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
   expect(screen.getByRole('button', { name: 'Send verification code in 2s' })).toBeDisabled();
@@ -275,9 +275,9 @@ it('re-syncs the verification-email cooldown when the Firebase profile email cha
   });
   startCooldown('verification-email', 'new.address@example.com', 23);
   render(panel());
-  await screen.findByRole('button', { name: 'Resend verification email' });
+  await screen.findByRole('button', { name: 'Resend email' });
   act(() => updateProfile({ ...profile('student-a'), email: 'new.address@example.com' }));
-  expect(await screen.findByRole('button', { name: 'Resend verification email in 23s' })).toBeDisabled();
+  expect(await screen.findByRole('button', { name: 'Resend email in 23s' })).toBeDisabled();
 });
 
 it('re-syncs the student-code cooldown when the Firebase profile email changes', async () => {

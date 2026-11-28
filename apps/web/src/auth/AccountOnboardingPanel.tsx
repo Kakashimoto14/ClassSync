@@ -34,7 +34,14 @@ type Area = 'status' | 'verify' | 'student' | 'code' | 'password' | 'invite';
 
 const HUMAN_CHECK = 'Complete the human verification check before continuing.';
 
-export function AccountOnboardingPanel({ entryRole }: { entryRole?: 'student' | 'teacher' } = {}) {
+export function AccountOnboardingPanel({
+  entryRole,
+  verifyScreen,
+}: {
+  entryRole?: 'student' | 'teacher';
+  /** The panel is the whole page: it supplies the page heading. */
+  verifyScreen?: boolean;
+} = {}) {
   const [profile, setProfile] = useState<AccountProfile | null>(null);
   useEffect(() => {
     let closed = false;
@@ -55,17 +62,28 @@ export function AccountOnboardingPanel({ entryRole }: { entryRole?: 'student' | 
     };
   }, []);
   return profile ? (
-    <PendingAccount key={profile.uid} profile={profile} entryRole={entryRole} />
+    <PendingAccount
+      key={profile.uid}
+      profile={profile}
+      entryRole={entryRole}
+      verifyScreen={verifyScreen}
+    />
   ) : null;
 }
 
 function PendingAccount({
   profile,
   entryRole,
+  verifyScreen,
 }: {
   profile: AccountProfile;
   entryRole?: 'student' | 'teacher';
+  verifyScreen?: boolean;
 }) {
+  const verifyHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (verifyScreen) verifyHeading.current?.focus({ preventScroll: true });
+  }, [verifyScreen]);
   const session = useUniversitySession();
   const [status, setStatus] = useState<OnboardingStatus | null>(null);
   const [studentId, setStudentId] = useState('');
@@ -281,10 +299,41 @@ function PendingAccount({
       }
     });
   };
+  // Neither action refreshes the session unless it succeeded in verifying, so feedback stays put.
   const resendVerificationEmail = () =>
-    void action('verify', requestVerificationEmail, () =>
-      `Verification email requested at ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Check your Inbox and Spam/Junk folder.`,
-    );
+    void exclusive(async () => {
+      try {
+        await requestVerificationEmail();
+        setNotice(
+          `New verification email requested at ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`,
+        );
+      } catch (error) {
+        fail('verify', error);
+      }
+    });
+  const confirmVerified = () =>
+    void exclusive(async () => {
+      try {
+        await refreshVerifiedAccount(profile.uid);
+        const next = await accountRequest<OnboardingStatus>(
+          'onboarding', 'GET', undefined, undefined, profile.uid,
+        );
+        setStatus(next);
+        if (next.email_verified) session.refresh();
+        else
+          setFailure({
+            at: 'verify',
+            value: {
+              kind: 'input',
+              title: 'Not verified yet',
+              message: 'Your email is not verified yet. Open the link in your inbox, then try again.',
+              retryable: false,
+            },
+          });
+      } catch (error) {
+        fail('verify', error);
+      }
+    });
   const signOutToUseAnotherEmail = () => {
     sessionStorage.setItem('classsync.after-signout', 'signup');
     session.signOut();
@@ -297,23 +346,71 @@ function PendingAccount({
       </FailureBanner>
     ) : null;
   const currentStep = !status?.email_verified ? 0 : step === 'password' ? 2 : 1;
+  const steps = (
+    <ol className="account-onboarding__steps" aria-label="Account setup steps">
+      {STEPS.map((label, index) => (
+        <li
+          key={label}
+          aria-current={index === currentStep ? 'step' : undefined}
+          data-state={index < currentStep ? 'done' : index === currentStep ? 'current' : 'next'}
+        >
+          {label}
+          {index < currentStep && <span className="visually-hidden"> (complete)</span>}
+        </li>
+      ))}
+    </ol>
+  );
+  if (verifyScreen ? !status?.email_verified : status && !status.email_verified) {
+    const Heading = verifyScreen ? 'h1' : 'h2';
+    return (
+      <section className="verify-email" aria-labelledby="verify-email-heading" aria-busy={busy}>
+        {entryRole !== 'teacher' && steps}
+        <Heading id="verify-email-heading" ref={verifyHeading} tabIndex={-1}>
+          Verify your email
+        </Heading>
+        <p>Open the verification link sent to:</p>
+        <p className="verify-email__address">
+          {profile.email.split('@')[0]}
+          <wbr />@{profile.email.split('@')[1]}
+        </p>
+        <p className="entrance-hint">
+          Check your Inbox and Spam/Junk folder. It may take a minute to arrive.
+        </p>
+        {notice && <AlertBanner tone="success">{notice}</AlertBanner>}
+        {failureAt('verify')}
+        {failureAt('status', () => {
+          setFailure(null);
+          setReload((value) => value + 1);
+        })}
+        <div className="verify-email__actions">
+          <Button loading={busy} onClick={confirmVerified}>
+            I&rsquo;ve verified — Continue
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={busy || verificationResendSeconds > 0}
+            onClick={resendVerificationEmail}
+          >
+            {verificationResendSeconds > 0
+              ? `Resend email in ${verificationResendSeconds}s`
+              : 'Resend email'}
+          </Button>
+          <button
+            type="button"
+            className="verify-email__link"
+            disabled={busy}
+            onClick={signOutToUseAnotherEmail}
+          >
+            Wrong email? Sign out and use another
+          </button>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="account-onboarding" aria-label="Set up university access" aria-busy={busy}>
       <h3>{entryRole === 'teacher' ? 'Activate your invitation' : 'Set up your account'}</h3>
-      {entryRole !== 'teacher' && status && !status.membership_state && (
-        <ol className="account-onboarding__steps" aria-label="Account setup steps">
-          {STEPS.map((label, index) => (
-            <li
-              key={label}
-              aria-current={index === currentStep ? 'step' : undefined}
-              data-state={index < currentStep ? 'done' : index === currentStep ? 'current' : 'next'}
-            >
-              {label}
-              {index < currentStep && <span className="visually-hidden"> (complete)</span>}
-            </li>
-          ))}
-        </ol>
-      )}
+      {entryRole !== 'teacher' && status && !status.membership_state && steps}
       <p>
         {status?.status === 'pending'
           ? 'Your student record request is awaiting university verification.'
@@ -337,47 +434,6 @@ function PendingAccount({
             Check account status
           </Button>
         )
-      ) : !status.email_verified ? (
-        <>
-          <p>
-            We asked our mail service to send a verification link to <strong>{profile.email}</strong>.
-            Open it, then come back here.
-          </p>
-          <p className="entrance-hint">
-            <strong>Check your Inbox and Spam/Junk folder.</strong> It can take a few minutes to
-            arrive.
-          </p>
-          {failureAt('verify')}
-          <div className="account-onboarding__actions">
-            <Button
-              disabled={busy}
-              onClick={() =>
-                void action(
-                  'verify',
-                  () => refreshVerifiedAccount(profile.uid),
-                  (next) =>
-                    next.email_verified
-                      ? 'Email verified.'
-                      : 'Your email is not verified yet. Open the link in your inbox, then try again.',
-                )
-              }
-            >
-              I&rsquo;ve verified — Continue
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={busy || verificationResendSeconds > 0}
-              onClick={resendVerificationEmail}
-            >
-              {verificationResendSeconds > 0
-                ? `Resend verification email in ${verificationResendSeconds}s`
-                : 'Resend verification email'}
-            </Button>
-          </div>
-          <Button type="button" variant="ghost" disabled={busy} onClick={signOutToUseAnotherEmail}>
-            Wrong email? Sign out and use another email
-          </Button>
-        </>
       ) : (
         <>
           {entryRole !== 'teacher' && !status.membership_state && (

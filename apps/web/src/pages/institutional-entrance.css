@@ -288,8 +288,9 @@
 }
 .password-strength-checklist {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 10px;
+  /* One rule per line: two columns split rules mid-phrase on phones and in the narrow card. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -301,6 +302,7 @@
   align-items: center;
   gap: 5px;
   min-width: 0;
+  white-space: nowrap;
   color: var(--ink-secondary);
 }
 .password-strength-checklist li[data-complete='true'] {
@@ -390,6 +392,46 @@
 .connected-entrance .account-onboarding dd {
   margin: 0 0 8px;
   overflow-wrap: anywhere;
+}
+
+.verify-email {
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}
+.verify-email .account-onboarding__steps {
+  text-align: left;
+}
+.verify-email p {
+  margin: 0;
+}
+.verify-email__address {
+  justify-self: center;
+  max-width: 100%;
+  padding: 8px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface-subtle);
+  color: var(--ink-primary);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.verify-email__actions {
+  display: grid;
+  gap: 8px;
+}
+.connected-entrance .verify-email__actions > * {
+  width: 100%;
+  min-height: var(--control-h);
+}
+.verify-email__link {
+  border: 0;
+  background: none;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 /* Email action links share the access card, so they add no surface of their own. */

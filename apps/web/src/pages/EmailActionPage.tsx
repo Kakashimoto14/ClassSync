@@ -5,6 +5,7 @@ import { PasswordStrengthChecklist } from '../auth/PasswordStrengthChecklist';
 import { PasswordInput } from '../auth/PasswordInput';
 import { passwordStrengthComplete } from '../auth/password-strength';
 import { applyEmailVerificationCode, completePasswordReset, verifyPasswordResetCode } from '../auth/account-actions';
+import { passwordResetProblem, type PasswordResetError } from '../auth/password-reset';
 import { useUniversitySession } from '../auth/university-session-context';
 import { EntranceLayout } from './InstitutionalEntrance';
 import './institutional-entrance.css';
@@ -22,7 +23,8 @@ export function EmailActionPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [problem, setProblem] = useState<PasswordResetError | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const started = useRef(false);
   const [visible, setVisible] = useState(false);
   const passwordField = useRef<HTMLInputElement>(null);
@@ -42,23 +44,35 @@ export function EmailActionPage() {
       : mode === 'resetPassword'
         ? verifyPasswordResetCode(code).then(() => setState('reset-ready'))
         : Promise.reject(new Error('Invalid account action'));
-    void check.catch(() => setState('invalid'));
+    void check.catch((failure) => {
+      if (mode === 'resetPassword') setProblem(passwordResetProblem(failure));
+      setState('invalid');
+    });
     // Firebase action codes are single-use: do not cancel the first request during
     // React StrictMode's development-only setup/cleanup/setup replay.
-  }, [code, mode, navigate, session]);
+  }, [attempt, code, mode, navigate, session]);
+
+  const retryCheck = () => {
+    started.current = false;
+    setProblem(null);
+    setState('checking');
+    setAttempt((value) => value + 1);
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || !passwordStrengthComplete(password, confirmPassword)) return;
     setBusy(true);
-    setError('');
+    setProblem(null);
     try {
       await completePasswordReset(code, password);
       setPassword('');
       setConfirmPassword('');
       setState('complete');
-    } catch {
-      setError('The password could not be changed. Request a new reset link and try again.');
+    } catch (failure) {
+      const next = passwordResetProblem(failure);
+      setProblem(next);
+      if (next.needsNewLink) setState('invalid');
     } finally {
       setBusy(false);
     }
@@ -88,7 +102,11 @@ export function EmailActionPage() {
             <PasswordInput id="action-confirm-password" visible={visible} autoComplete="new-password" minLength={12}
               value={confirmPassword} disabled={busy} onChange={(event) => setConfirmPassword(event.target.value)} />
             <PasswordStrengthChecklist password={password} confirmPassword={confirmPassword} />
-            {error && <AlertBanner focus={error}>{error}</AlertBanner>}
+            {problem && (
+              <AlertBanner title={problem.title} focus={problem}>
+                {problem.message}
+              </AlertBanner>
+            )}
             <Button type="submit" loading={busy} disabled={busy || !passwordStrengthComplete(password, confirmPassword)}>
               {busy ? 'Saving…' : 'Save new password'}
             </Button>
@@ -100,7 +118,26 @@ export function EmailActionPage() {
             <Link className="button" to="/auth/login">Return to sign in</Link>
           </>
         )}
-        {state === 'invalid' && (
+        {state === 'invalid' && mode === 'resetPassword' && problem && (
+          <AlertBanner
+            title={problem.title}
+            focus={problem}
+            action={
+              problem.retryable ? (
+                <Button type="button" variant="secondary" onClick={retryCheck}>
+                  Retry
+                </Button>
+              ) : (
+                <Link className="button" to="/auth/forgot-password">
+                  Request a new reset link
+                </Link>
+              )
+            }
+          >
+            {problem.message}
+          </AlertBanner>
+        )}
+        {state === 'invalid' && !(mode === 'resetPassword' && problem) && (
           <>
             <AlertBanner>This link has expired or was already used.</AlertBanner>
             <Link className="button" to={mode === 'verifyEmail' ? '/auth/verify' : '/auth/forgot-password'}>

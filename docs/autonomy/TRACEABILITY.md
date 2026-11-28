@@ -1,5 +1,15 @@
 # Requirements -> implementation -> evidence
 
+### 29 November 2026 — Phase F addendum
+
+| Requirement | Implementation / evidence | Current status |
+| --- | --- | --- |
+| Password reset saves with the link that was checked | `account-actions.ts`; `account-actions.test.ts` | VERIFIED by Vitest with mocked Firebase; live reset not verified |
+| Distinct reset errors, new-link button in the alert | `password-reset.ts`, `EmailActionPage.tsx`; `password-reset.test.ts`, `EmailActionPage.test.tsx` | VERIFIED by Vitest and harness render |
+| Password rules one per line at 360 px | `institutional-entrance.css`; style test | VERIFIED by Vitest and harness measurement |
+| Verify Email hierarchy and actions | `AccountOnboardingPanel.tsx`, `InstitutionalEntrance.tsx`; `VerifyEmailScreen.test.tsx` | VERIFIED by Vitest and harness render at 360 and 1440 |
+| Main entry below 98,000 bytes | budget script | VERIFIED: 90,654 bytes |
+
 ### 29 November 2026 — Phase F / Slice F1
 
 | Requirement | Implementation / evidence | Current status |

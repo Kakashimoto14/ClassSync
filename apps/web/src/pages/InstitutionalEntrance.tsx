@@ -20,6 +20,7 @@ import {
 import { identityEndpoint } from '../auth/university-session-driver';
 import { TurnstileWidget } from '../auth/TurnstileWidget';
 import type { TurnstileWidgetHandle } from '../auth/TurnstileWidget';
+import { passwordResetProblem } from '../auth/password-reset';
 import { passwordStrengthComplete } from '../auth/password-strength';
 import { formatLoginIdentifier, isValidAccountEmail, normalizeAccountEmail } from '../auth/student-number';
 import { cooldownRemaining, retryAfterFrom, startCooldown } from '../auth/cooldown';
@@ -170,6 +171,16 @@ export function InstitutionalEntrance() {
             ? 'Your university account'
             : formTitle;
 
+  // Verification is one focused screen: no second heading, session alert or sign-out button.
+  if (path === verifyPath && available && state.status === 'verification-required')
+    return (
+      <EntranceLayout>
+        <Suspense fallback={<ClassSyncPageLoader label="Opening account setup…" />}>
+          <AccountOnboardingPanel entryRole={invited ? 'teacher' : 'student'} verifyScreen />
+        </Suspense>
+      </EntranceLayout>
+    );
+
   return (
     <EntranceLayout>
       {canSignIn ? (
@@ -255,6 +266,7 @@ function CredentialsForm({
   const [connecting, setConnecting] = useState(false);
   const [errors, setErrors] = useState<LoginValidationErrors & { confirmation?: string }>({});
   const [error, setError] = useState('');
+  const [linkSpent, setLinkSpent] = useState(false);
   const [notice, setNotice] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [googleCheck, setGoogleCheck] = useState(false);
@@ -291,6 +303,7 @@ function CredentialsForm({
     setVisible(false);
     setGoogleCheck(false);
     setGoogleError('');
+    setLinkSpent(false);
     if (signup || resetting) setTurnstileToken('');
     if (resetting || shownMode === 'reset') {
       setPassword('');
@@ -343,8 +356,11 @@ function CredentialsForm({
           setNotice('Password reset link is ready. Choose a new password below.');
         }
       },
-      () => {
-        if (active) setError('This password reset link is invalid or expired. Request a new one.');
+      (failure) => {
+        if (!active) return;
+        const problem = passwordResetProblem(failure);
+        setError(`${problem.title}. ${problem.message}`);
+        setLinkSpent(problem.needsNewLink);
       },
     ).finally(() => { if (active) setResetCodeChecking(false); });
     return () => { active = false; };
@@ -427,11 +443,16 @@ function CredentialsForm({
       } else if (retryAfter && signup) {
         startCooldown('verification-email', normalizedEmail, retryAfter);
       }
+      const problem = resetting ? passwordResetProblem(failure) : null;
+      if (problem?.needsNewLink) {
+        setResetCodeValid(false);
+        setLinkSpent(true);
+      }
       setError(
         failure instanceof Error && failure.name === 'RateLimitError'
           ? failure.message
-          : resetting
-          ? 'The password could not be changed. Request a new reset link and try again.'
+          : problem
+          ? `${problem.title}. ${problem.message}`
           : mode === 'login' && studentNumberLogin
           ? 'Invalid student number or password.'
           : (failure as { code?: string }).code === 'auth/too-many-requests'
@@ -632,7 +653,20 @@ function CredentialsForm({
             Connecting to ClassSync server…
           </p>
         )}
-        {error && <AlertBanner focus={error}>{error}</AlertBanner>}
+        {error && (
+          <AlertBanner
+            focus={error}
+            action={
+              resetting && (linkSpent || !resetCode) ? (
+                <Link className="button" to="/auth/forgot-password">
+                  Request a new reset link
+                </Link>
+              ) : undefined
+            }
+          >
+            {error}
+          </AlertBanner>
+        )}
         {notice && (
           <p className="entrance-notice" role="status">
             {notice}

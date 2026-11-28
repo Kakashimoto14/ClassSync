@@ -132,24 +132,34 @@ it('retries a transient auth-service 503 once with the cold-start timeout', asyn
   fetch.mockRestore();
 });
 
-it('verifies a reset action code and only submits passwords meeting the portal minimum', async () => {
+it('saves a new password with Firebase itself, using the code the link carried', async () => {
   fixture.verifyResetCode.mockResolvedValue('juan.delacruz@student.pnm.edu.ph');
-  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
-    ok: true,
-    headers: new Headers({ 'content-type': 'application/json' }),
-    json: async () => ({ data: { updated: true } }),
-  } as unknown as Response);
+  fixture.confirmReset.mockResolvedValue(undefined);
+  const fetch = vi.spyOn(globalThis, 'fetch');
   const { verifyPasswordResetCode, completePasswordReset } = await import('./account-actions');
   await verifyPasswordResetCode('opaque-action-code');
   await expect(completePasswordReset('opaque-action-code', 'Short-1!')).rejects.toThrow(
     'Choose a password that meets all requirements.',
   );
+  expect(fixture.confirmReset).not.toHaveBeenCalled();
   await completePasswordReset('opaque-action-code', 'Campus-password-26!');
   expect(fixture.verifyResetCode).toHaveBeenCalledWith(fixture.auth, 'opaque-action-code');
-  expect(fetch).toHaveBeenCalledWith('/api/v1/auth/complete-password-reset', expect.objectContaining({
-    method: 'POST', body: JSON.stringify({ oob_code: 'opaque-action-code', password: 'Campus-password-26!' }),
-  }));
+  expect(fixture.confirmReset).toHaveBeenCalledWith(
+    fixture.auth, 'opaque-action-code', 'Campus-password-26!',
+  );
+  // No Gateway hop: the save depends on nothing the link check did not already prove.
+  expect(fetch).not.toHaveBeenCalled();
   fetch.mockRestore();
+});
+
+it('keeps the reason when Firebase rejects a reset', async () => {
+  fixture.confirmReset.mockRejectedValue(
+    Object.assign(new Error('raw'), { code: 'auth/expired-action-code' }),
+  );
+  const { completePasswordReset } = await import('./account-actions');
+  await expect(
+    completePasswordReset('opaque-action-code', 'Campus-password-26!'),
+  ).rejects.toMatchObject({ title: 'This reset link has expired', needsNewLink: true });
 });
 
 it('exchanges a student number and Turnstile token for a Firebase custom-token session', async () => {

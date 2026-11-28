@@ -497,3 +497,10 @@ decisions for D1–D9".
 - D9: implement **Slice F1 only**, then stop before F2.
 
 Execution scope: F1 frontend, tests and docs. The D3 backend mail and logging work stays in F3.
+
+## 29 November 2026 — Phase F addendum: password reset and Verify Email
+
+Owner instruction, quoted: "Include two urgent Auth/Onboarding fixes (discovered in live mobile
+testing) before moving on". Scope: (A) diagnose and fix the failing password reset, map its errors,
+and stop the password checklist wrapping on phones; (B) rebuild the Verify Email view. Same limits as
+Phase F: local code, tests and docs only; no commit, push, deploy or live service calls.

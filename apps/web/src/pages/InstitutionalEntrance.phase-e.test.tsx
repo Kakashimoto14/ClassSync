@@ -190,8 +190,8 @@ describe('verification and onboarding', () => {
 
     const next = await screen.findByRole('button', { name: 'I’ve verified — Continue' });
     expect(screen.getByText('Email')).toHaveAttribute('aria-current', 'step');
-    fireEvent.click(screen.getByRole('button', { name: 'Resend verification email' }));
-    expect(await screen.findByRole('button', { name: /Resend verification email in \d+s/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Resend email' }));
+    expect(await screen.findByRole('button', { name: /Resend email in \d+s/ })).toBeDisabled();
 
     await waitFor(() => expect(next).toBeEnabled());
     fireEvent.click(next);
@@ -211,7 +211,7 @@ describe('verification and onboarding', () => {
     actions.request.mockResolvedValue(status(false));
     actions.resend.mockRejectedValue(new TypeError('Failed to fetch'));
     onboarding();
-    fireEvent.click(await screen.findByRole('button', { name: 'Resend verification email' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Resend email' }));
     expect(await screen.findByText(/Check your connection and try again/)).toBeInTheDocument();
     expect(screen.queryByText('Failed to fetch')).not.toBeInTheDocument();
   });

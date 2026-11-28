@@ -2,6 +2,7 @@ import { appMode } from '../config/runtime-config';
 import { firebaseApp } from '../lib/firebase';
 import { identityEndpoint } from './university-session-driver';
 import { RateLimitError } from './cooldown';
+import { passwordResetProblem } from './password-reset';
 import { normalizeAccountEmail } from './student-number';
 import * as firebaseAuthSdk from 'firebase/auth';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, type User } from 'firebase/auth';
@@ -155,12 +156,12 @@ function emailRequestError(
 }
 
 export async function verifyPasswordResetCode(code: string) {
-  if (!code || code.length > 2048) throw new Error('This password reset link is invalid or expired.');
+  if (!code || code.length > 2048) throw passwordResetProblem({ code: 'auth/invalid-action-code' });
   const { auth, sdk } = await provider();
   try {
     await sdk.verifyPasswordResetCode(auth, code);
-  } catch {
-    throw new Error('This password reset link is invalid or expired.');
+  } catch (error) {
+    throw passwordResetProblem(error);
   }
 }
 
@@ -178,17 +179,19 @@ export async function applyEmailVerificationCode(code: string) {
   }
 }
 
+/**
+ * Firebase saves the password itself, with the same code and web key that checked the link.
+ * Firebase owns the code's lifetime and single use, and any project password policy.
+ */
 export async function completePasswordReset(code: string, password: string) {
-  if (!code || code.length > 2048 || password.length < 12 || password.length > 128)
+  if (!code || code.length > 2048) throw passwordResetProblem({ code: 'auth/invalid-action-code' });
+  if (password.length < 12 || password.length > 128)
     throw new Error('Choose a password that meets all requirements.');
+  const { auth, sdk } = await provider();
   try {
-    const response = await fetchAuthWithRetry(identityEndpoint('/auth/complete-password-reset'), {
-      method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ oob_code: code, password }),
-    });
-    if (!response.ok) throw new Error('Password reset failed');
-  } catch {
-    throw new Error('The password could not be changed. Request a new reset link and try again.');
+    await sdk.confirmPasswordReset(auth, code, password);
+  } catch (error) {
+    throw passwordResetProblem(error);
   }
 }
 

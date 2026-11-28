@@ -121,9 +121,9 @@ it('explains spam, confirms a resend and offers a wrong-email escape', async () 
   source.resend.mockResolvedValue(undefined);
   panel();
   expect(await screen.findByText(/Check your Inbox and Spam\/Junk folder/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Resend verification email' }));
-  expect(await screen.findByText(/Verification email requested/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Wrong email? Sign out and use another email' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Resend email' }));
+  expect(await screen.findByText(/New verification email requested/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Wrong email? Sign out and use another' }));
   await waitFor(() => expect(signOut).toHaveBeenCalledOnce());
   expect(sessionStorage.getItem('classsync.after-signout')).toBe('signup');
 });

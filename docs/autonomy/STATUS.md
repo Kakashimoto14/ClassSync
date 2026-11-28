@@ -3609,3 +3609,49 @@ IMPLEMENTED-UNVERIFIED / open: onboarding, verify-email, Admin, Teacher and Stud
 rendered (component tests only); real Turnstile, error 300010, Google popup and live sign-in; native
 200% zoom, 360/390/768/1024/1440 sweep beyond the sign-in page, physical devices and screen readers.
 Next: owner reviews F1; F2 awaits approval to start.
+
+### 29 November 2026 — Phase F addendum: password reset and Verify Email (local only)
+
+Worktree: `C:\Projects\ClassSync`, branch `main`, base/current HEAD `dc9e420` (F1, committed by the
+owner; this work uncommitted). No commit, push, deployment, backend change or new package; no live
+service contact. F2 not started.
+
+DIAGNOSIS (from source; the hosted failure was not reproduced or confirmed):
+- The reset page checks the link in the browser with Firebase, then saved the password through a
+  different path, Gateway `POST /api/v1/auth/complete-password-reset`, which calls Identity Toolkit
+  with the server's `FIREBASE_WEB_API_KEY`.
+- Because the form appeared, the link check had succeeded. Query-parameter encoding was traced and is
+  single-encode/single-decode; the check does not consume the code; no cookie is required.
+- The most likely cause is the server hop: `FIREBASE_WEB_API_KEY` is not declared in `render.yaml`
+  (unset gives 503), or the key is referrer-restricted (rejected server-side). Hosted environment
+  values were not inspected, so which one applies is unconfirmed.
+- Certain defect: the browser turned every outcome (400, 422, 429, 503, network) into one message.
+
+IMPLEMENTED: the browser now saves with Firebase `confirmPasswordReset`; `password-reset.ts` maps
+expired, used/invalid, disabled, weak password, network, rate limit and unknown errors; expired or
+used links show "Request a new reset link" inside the alert; a failed link check from a network error
+offers Retry instead of claiming expiry; password rules are one per line. Verify Email is one screen:
+progress steps, one `h1`, the address, one helper line, Continue, Resend email and the sign-out link;
+the session alert, extra heading, mid-page sign-out and repeated copy are gone from it. Neither action
+refreshes the session unless verification succeeded.
+
+VERIFIED locally: new tests failed first against the old code. `npm run lint`, `npm run typecheck`,
+`npm run test:web` (99 files, 1,205 passed), `npm run build`, budget (main entry **90,654 bytes** raw;
+before 89,253; soft stop 98,000), `git diff --check`. Python tests not run (no backend change).
+
+Rendered check at 360x780 and 1440x900 through a temporary harness with stubbed account actions
+(removed afterwards, with `.claude/launch.json`): Verify Email and the reset form and expired-link
+alert showed no horizontal overflow; the three Verify actions measured 302x44 at 360 px (coarse
+pointer); all six password rules were one 15 px line.
+
+Existing assertions changed: the reset save test now expects the Firebase call instead of the Gateway
+request; resend button and sign-out link labels follow the new screen.
+
+Risks and open items:
+- The six-rule password policy is now enforced by the page only. The Gateway check was not a hard
+  boundary (the code holder can call Firebase directly with the public key). Setting a matching
+  password policy in Firebase Authentication is an owner-applied hosted setting.
+- `/api/v1/auth/complete-password-reset` has no web caller now; remove or keep in F3.
+- Student-number sign-in also needs `FIREBASE_WEB_API_KEY` on the Gateway; check it in Render.
+- IMPLEMENTED-UNVERIFIED: a real reset email, link and save; live verification; physical devices,
+  200% zoom and screen readers. Next: owner retests reset on the deployed build.

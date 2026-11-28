@@ -53,3 +53,12 @@ describe('error rendering', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('password requirements on narrow screens', () => {
+  it('lists one rule per line without wrapping inside a rule', () => {
+    const list = rules.find((rule) => rule.selector === '.password-strength-checklist');
+    expect(list?.body).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\)/);
+    const item = rules.find((rule) => rule.selector === '.password-strength-checklist li');
+    expect(item?.body).toMatch(/white-space:\s*nowrap/);
+  });
+});
