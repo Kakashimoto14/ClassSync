@@ -6,6 +6,8 @@ import {
   type CurriculumCatalog,
 } from '../lib/academic-api';
 import { Button } from '../components/ui/Button';
+import { AlertBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 export function CurriculumSelection({
   record,
@@ -15,7 +17,7 @@ export function CurriculumSelection({
   onChange: (value: AcademicRecord) => void;
 }) {
   const [catalog, setCatalog] = useState<CurriculumCatalog | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   const [retry, setRetry] = useState(0);
   const [selected, setSelected] = useState(
     record.kind === 'subjects' || record.kind === 'sections'
@@ -30,12 +32,12 @@ export function CurriculumSelection({
         if (!ignore) setCatalog(value);
       })
       .catch((e) => {
-        if (!ignore) setError(e.message);
+        if (!ignore) setError(e);
       });
     return () => {
       ignore = true;
     };
-  }, [retry]);
+  }, [retry, setError]);
   if (record.kind !== 'subjects' && record.kind !== 'sections') return null;
   const source = catalog?.versions.find((v) => v.id === selected);
   return (
@@ -46,9 +48,7 @@ export function CurriculumSelection({
         year level changes. Puray sources remain separate.
       </p>
       {error && (
-        <>
-          <p role="alert">{error}</p>
-          <Button
+        <AlertBanner title={error.title} action={<Button
             type="button"
             onClick={() => {
               setError('');
@@ -56,8 +56,9 @@ export function CurriculumSelection({
             }}
           >
             Retry curriculum catalog
-          </Button>
-        </>
+          </Button>}>
+          {error.message}
+        </AlertBanner>
       )}
       {!catalog && !error && <ClassSyncSkeleton rows={2} label="Loading curriculum sources" />}
       {catalog && (

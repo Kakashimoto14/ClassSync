@@ -3,6 +3,8 @@ import { archiveAcademicPeriod, cloneAcademicPeriod } from '../lib/admin-operati
 import type { AcademicPeriod } from '../lib/academic-api';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 export function PeriodLifecycleControls({
   period,
@@ -16,7 +18,7 @@ export function PeriodLifecycleControls({
   const [dialog, setDialog] = useState<'clone' | 'archive' | null>(null);
   const [title, setTitle] = useState(`${period.title} (copy)`.slice(0, 160));
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
 
   async function run(action: () => Promise<void>) {
     if (busy) return;
@@ -26,7 +28,7 @@ export function PeriodLifecycleControls({
       await action();
       setDialog(null);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The period could not be changed.');
+      setError(cause, 'The period could not be changed.');
     } finally {
       setBusy(false);
     }
@@ -71,7 +73,7 @@ export function PeriodLifecycleControls({
               New period title
               <input required maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} />
             </label>
-            {error && <p role="alert" className="scheduler-error">{error}</p>}
+            <FailureBanner failure={error} />
             <div className="modal-actions">
               <Button type="button" variant="secondary" disabled={busy} onClick={close}>Cancel</Button>
               <Button type="submit" loading={busy} disabled={busy || !title.trim()}>Create copy</Button>
@@ -88,7 +90,7 @@ export function PeriodLifecycleControls({
               leaves the working period lists. A timetable already published stays visible and
               keeps its rooms booked until its end date. The period can still be cloned.
             </p>
-            {error && <p role="alert" className="scheduler-error">{error}</p>}
+            <FailureBanner failure={error} />
             <div className="modal-actions">
               <Button type="button" variant="secondary" disabled={busy} onClick={close}>Keep period</Button>
               <Button type="button" variant="danger" loading={busy} disabled={busy} onClick={archive}>

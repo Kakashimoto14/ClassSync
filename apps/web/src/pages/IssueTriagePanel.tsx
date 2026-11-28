@@ -16,6 +16,8 @@ import {
   type FacilityIssue,
   type IssueStatus,
 } from '../lib/facility-issues';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 const issueTone = {
   open: 'warning',
@@ -42,7 +44,7 @@ export function IssueTriagePanel() {
   const [restrictionError, setRestrictionError] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [links, setLinks] = useState<Record<string, string>>({});
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -91,9 +93,7 @@ export function IssueTriagePanel() {
       setNotice(`Report marked ${issueStatusLabel[status].toLowerCase()}.`);
       setReload((value) => value + 1);
     } catch (failure) {
-      setError(
-        failure instanceof Error ? failure.message : 'The update was not confirmed. Reload.',
-      );
+      setError(failure, 'The update was not confirmed. Reload.');
     } finally {
       setBusy(false);
     }
@@ -109,7 +109,7 @@ export function IssueTriagePanel() {
       {loadError && (
         <InlineError title="Couldn't load issue reports" message={loadError} onRetry={refresh} />
       )}
-      {error && <p role="alert">{error}</p>}
+      <FailureBanner failure={error} />
       {notice && <p role="status">{notice}</p>}
       {restrictionError && (
         <InlineError

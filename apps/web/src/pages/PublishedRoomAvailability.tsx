@@ -6,6 +6,8 @@ import { readWorkspace } from '../lib/workspace-context';
 import { presentationOnlyBuild } from '../lib/presentation-sample';
 import type { UserRole } from '../types/ui';
 import { manilaToday } from '../lib/calendar-model';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 export function PublishedRoomAvailability({
   rooms,
   role = 'student',
@@ -19,6 +21,7 @@ export function PublishedRoomAvailability({
   const [end, setEnd] = useState('10:00');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [failure, setFailure] = useFailure();
   if (presentationOnlyBuild || readWorkspace(role).mode === 'presentation')
     return (
       <p className="workspace-card">
@@ -30,6 +33,7 @@ export function PublishedRoomAvailability({
     e.preventDefault();
     setBusy(true);
     setMessage('');
+    setFailure('');
     try {
       const query = new URLSearchParams({
         room_id: room,
@@ -45,7 +49,7 @@ export function PublishedRoomAvailability({
         `Published occupancy: ${value.occupancy}. ${value.sessions} overlapping sessions. Capacity/equipment suitability remains ${value.suitability}.`,
       );
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Availability not confirmed');
+      setFailure(e, 'Availability not confirmed');
     } finally {
       setBusy(false);
     }
@@ -80,7 +84,8 @@ export function PublishedRoomAvailability({
           Until
           <input type="time" value={end} required onChange={(e) => setEnd(e.target.value)} />
         </label>
-        <Button disabled={busy || !room}>{busy ? 'Checking…' : 'Check occupancy'}</Button>
+        <FailureBanner failure={failure} />
+        <Button loading={busy} disabled={!room}>{busy ? 'Checking…' : 'Check occupancy'}</Button>
         <p role="status">{message}</p>
       </form>
     </details>

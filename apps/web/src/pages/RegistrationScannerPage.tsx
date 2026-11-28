@@ -6,6 +6,7 @@ import { appMode } from '../config/runtime-config';
 import { Button } from '../components/ui/Button';
 import { formatStudentNumber } from '../auth/student-number';
 import './registration-scanner.css';
+import { AlertBanner } from '../components/ui/AlertBanner';
 
 interface Evidence {
   value: string | number;
@@ -545,7 +546,7 @@ function PrivateScanner() {
                     Find my classes
                   </Button>
                 </div>
-                {reviewError && <p role="alert" className="registration-error">{reviewError}</p>}
+                {reviewError && <AlertBanner focus={reviewError}>{reviewError}</AlertBanner>}
               </form>
               {match && (
                 <section aria-labelledby="scan-match-title">

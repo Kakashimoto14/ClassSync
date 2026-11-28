@@ -18,6 +18,8 @@ import {
   listIssues,
   type FacilityIssue,
 } from '../lib/facility-issues';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 type DecidedRequest = {
   id: string;
@@ -38,7 +40,8 @@ const decisionLabel = {
 /** Teacher-only: Administrator decisions on this Teacher's own classroom requests. */
 function RequestDecisions() {
   const [decided, setDecided] = useState<DecidedRequest[] | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     institutionalRequest<{ requests: DecidedRequest[] }>('timetables/requests', {
@@ -56,15 +59,22 @@ function RequestDecisions() {
       })
       .catch((failure) => {
         if (!controller.signal.aborted)
-          setError(failure instanceof Error ? failure.message : 'Request decisions unavailable.');
+          setError(failure, 'Request decisions unavailable.');
       });
     return () => controller.abort();
-  }, []);
+  }, [reload, setError]);
   return (
     <section className="teacher-section" aria-labelledby="request-decisions-heading">
       <h2 id="request-decisions-heading">Classroom request decisions</h2>
       {error ? (
-        <p role="alert">{error}</p>
+        <FailureBanner
+        failure={error}
+        focus={false}
+        onRetry={() => {
+          setError('');
+          setReload((value) => value + 1);
+        }}
+      />
       ) : !decided ? (
         <ClassSyncSkeleton rows={2} label="Loading request decisions" />
       ) : decided.length ? (
@@ -89,7 +99,8 @@ function RequestDecisions() {
 /** Teacher-only: status changes on this Teacher's own facility issue reports. */
 function IssueUpdates() {
   const [issues, setIssues] = useState<FacilityIssue[] | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     listIssues('teacher', controller.signal)
@@ -104,15 +115,22 @@ function IssueUpdates() {
       })
       .catch((failure) => {
         if (!controller.signal.aborted)
-          setError(failure instanceof Error ? failure.message : 'Issue updates unavailable.');
+          setError(failure, 'Issue updates unavailable.');
       });
     return () => controller.abort();
-  }, []);
+  }, [reload, setError]);
   return (
     <section className="teacher-section" aria-labelledby="issue-updates-heading">
       <h2 id="issue-updates-heading">Issue report updates</h2>
       {error ? (
-        <p role="alert">{error}</p>
+        <FailureBanner
+        failure={error}
+        focus={false}
+        onRetry={() => {
+          setError('');
+          setReload((value) => value + 1);
+        }}
+      />
       ) : !issues ? (
         <ClassSyncSkeleton rows={2} label="Loading issue report updates" />
       ) : issues.length ? (

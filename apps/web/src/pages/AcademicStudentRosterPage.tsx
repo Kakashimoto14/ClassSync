@@ -11,6 +11,8 @@ import './roster.css';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { appMode } from '../config/runtime-config';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 const RosterImportDialog = lazy(() =>
   import('./RosterImportDialog').then((module) => ({ default: module.RosterImportDialog })),
@@ -35,7 +37,7 @@ export function AcademicStudentRosterPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   const [loadError, setLoadError] = useState('');
   const [reload, setReload] = useState(0);
   const [statusFilter, setStatusFilter] = useState<'all' | StudentForm['enrollment_status']>('all');
@@ -80,7 +82,7 @@ export function AcademicStudentRosterPage() {
       .catch((cause: unknown) => { if (!ignore) setLoadError(cause instanceof Error ? cause.message : 'Roster could not be loaded.'); })
       .finally(() => { if (!ignore) setLoading(false); });
     return () => { ignore = true; };
-  }, [periodId, offset, search, year, section, statusFilter, reload]);
+  }, [periodId, offset, search, year, section, statusFilter, reload, setError]);
 
   if (appMode !== 'institutional') {
     return <section className="workspace-card">
@@ -118,7 +120,7 @@ export function AcademicStudentRosterPage() {
       await reloadRoster(offset);
       setNotice(`${result.updated} students updated · ${result.skipped} already ${status}.`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Selected students could not be updated.');
+      setError(cause, 'Selected students could not be updated.');
     } finally {
       setSaving(false);
     }
@@ -186,7 +188,7 @@ export function AcademicStudentRosterPage() {
       setFormOpen(false);
       setEditingId('');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Student record could not be saved.');
+      setError(cause, 'Student record could not be saved.');
     } finally {
       setSaving(false);
     }
@@ -209,7 +211,7 @@ export function AcademicStudentRosterPage() {
       await reloadRoster(offset);
       setNotice(`Student ${item.student_id} is now active and can be provisioned for sign-in.`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Student status could not be updated.');
+      setError(cause, 'Student status could not be updated.');
     } finally {
       setSaving(false);
     }
@@ -227,7 +229,7 @@ export function AcademicStudentRosterPage() {
       await reloadRoster(nextOffset);
       setNotice(`Student ${item.student_id} deleted from the roster.`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Student record could not be deleted.');
+      setError(cause, 'Student record could not be deleted.');
     } finally {
       setDeletingId('');
     }
@@ -260,7 +262,7 @@ export function AcademicStudentRosterPage() {
     {loading && <ClassSyncSkeleton label="Loading student roster" />}
     {loadError && <InlineError title="Couldn't load the roster" message={loadError}
       onRetry={() => { setLoadError(''); setLoading(true); setReload((value) => value + 1); }}/>}
-    {error && <p role="alert" className="scheduler-error">{error}</p>}
+    {!formOpen && <FailureBanner failure={error} />}
     {formOpen && <form className="student-roster-form" aria-label={editingId ? 'Edit student' : 'Add student'} onSubmit={saveStudent}>
       <h3>{editingId ? `Edit ${editingId}` : 'Add student'}</h3>
       {!editingId && <p>To enroll a student from an earlier period, enter the same student ID, name and email. Their university record and status are not changed.</p>}
@@ -280,6 +282,7 @@ export function AcademicStudentRosterPage() {
       <label>Enrollment status<select value={form.enrollment_status} onChange={(event) => setForm({ ...form, enrollment_status: event.target.value as StudentForm['enrollment_status'] })}>
         <option value="active">Active</option><option value="inactive">Inactive</option><option value="unverified">Unverified</option>
       </select><small>Set the roster status. Required.</small></label>
+      <FailureBanner failure={error} />
       <div className="draft-actions">
         <Button type="submit" disabled={saving || Boolean(deletingId)} loading={saving}>{editingId ? 'Save Student' : 'Add Student'}</Button>
         <Button type="button" variant="secondary" disabled={saving || Boolean(deletingId)} onClick={() => { setFormOpen(false); setEditingId(''); }}>Cancel</Button>

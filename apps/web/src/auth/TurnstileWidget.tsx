@@ -1,4 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { AlertBanner } from '../components/ui/AlertBanner';
+import { Button } from '../components/ui/Button';
 import { ClassSyncInlineSpinner } from '../components/loading/ClassSyncLoading';
 
 declare global {
@@ -12,6 +14,31 @@ declare global {
 }
 
 const TEST_SITE_KEY = '1x00000000000000000000AA';
+const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+const LOAD_TIMEOUT_MS = 15_000;
+
+/** One script tag however many widgets mount; a failed tag is removed so Retry loads it again. */
+function loadScript(onLoad: () => void, onError: () => void) {
+  let script = document.querySelector<HTMLScriptElement>(`script[src="${SCRIPT_URL}"]`);
+  if (!script) {
+    script = document.createElement('script');
+    script.src = SCRIPT_URL;
+    script.async = true;
+    script.defer = true;
+    document.head.appendChild(script);
+  }
+  const tag = script;
+  const failed = () => {
+    tag.remove();
+    onError();
+  };
+  tag.addEventListener('load', onLoad);
+  tag.addEventListener('error', failed);
+  return () => {
+    tag.removeEventListener('load', onLoad);
+    tag.removeEventListener('error', failed);
+  };
+}
 
 export interface TurnstileWidgetHandle {
   reset: () => void;
@@ -25,6 +52,8 @@ export const TurnstileWidget = forwardRef<
   const onTokenRef = useRef(onToken);
   const widgetIdRef = useRef<string | undefined>(undefined);
   const [status, setStatus] = useState('Loading human verification…');
+  const [failure, setFailure] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [configured, setConfigured] = useState(true);
   onTokenRef.current = onToken;
   useImperativeHandle(ref, () => ({
@@ -32,6 +61,7 @@ export const TurnstileWidget = forwardRef<
       const widgetId = widgetIdRef.current;
       if (widgetId && window.turnstile?.reset) window.turnstile.reset(widgetId);
       onTokenRef.current('');
+      setFailure('');
       setStatus('Complete the check to continue.');
     },
   }), []);
@@ -51,40 +81,56 @@ export const TurnstileWidget = forwardRef<
     const siteKey = explicitKey || TEST_SITE_KEY;
     let widgetId: string | undefined;
     let cancelled = false;
+    let timer: number | undefined;
+    let detach: (() => void) | undefined;
+    const fail = (message: string) => {
+      if (cancelled) return;
+      window.clearTimeout(timer);
+      onTokenRef.current('');
+      setStatus('');
+      setFailure(message);
+    };
     const mount = () => {
-      if (cancelled || !target.current || !window.turnstile) return;
+      if (cancelled || widgetId || !target.current || !window.turnstile) return;
+      window.clearTimeout(timer);
       widgetId = window.turnstile.render(target.current, {
         sitekey: siteKey,
-        callback: (token: string) => { onTokenRef.current(token); setStatus(''); },
-        'expired-callback': () => { onTokenRef.current(''); setStatus('Verification expired. Try again.'); },
-        'error-callback': () => { onTokenRef.current(''); setStatus('Human verification could not load.'); },
+        callback: (token: string) => {
+          onTokenRef.current(token);
+          setFailure('');
+          setStatus('');
+        },
+        'expired-callback': () => {
+          onTokenRef.current('');
+          setStatus('Verification expired. Complete the check again.');
+        },
+        'error-callback': (code?: string) => {
+          fail(`Human verification failed${code ? ` (error ${code})` : ''}.`);
+          return true;
+        },
         theme: 'light',
       });
       widgetIdRef.current = widgetId;
       setStatus('Complete the check to continue.');
     };
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"]',
-    );
+    setFailure('');
     if (window.turnstile) mount();
-    else if (existing) existing.addEventListener('load', mount, { once: true });
     else {
-      const script = document.createElement('script');
-      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-      script.async = true;
-      script.defer = true;
-      script.addEventListener('load', mount, { once: true });
-      script.addEventListener('error', () => setStatus('Human verification could not load.'), {
-        once: true,
-      });
-      document.head.appendChild(script);
+      setStatus('Loading human verification…');
+      timer = window.setTimeout(
+        () => fail('Human verification took too long to load.'),
+        LOAD_TIMEOUT_MS,
+      );
+      detach = loadScript(mount, () => fail('Human verification could not load.'));
     }
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
+      detach?.();
       if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
       if (widgetIdRef.current === widgetId) widgetIdRef.current = undefined;
     };
-  }, []);
+  }, [attempt]);
   return (
     <div
       className={`turnstile-field${configured ? '' : ' turnstile-field--unavailable'}`}
@@ -92,7 +138,31 @@ export const TurnstileWidget = forwardRef<
       aria-label="Human verification"
     >
       <div ref={target} className="turnstile-field__widget" />
-      {configured && status && <span className="entrance-hint" role="status">{status.startsWith('Loading') && <ClassSyncInlineSpinner />}{status}</span>}
+      {configured && status && (
+        <span className="entrance-hint" role="status">
+          {status.startsWith('Loading') && <ClassSyncInlineSpinner />}
+          {status}
+        </span>
+      )}
+      {failure && (
+        <AlertBanner
+          action={
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                if (!window.turnstile)
+                  document.querySelector(`script[src="${SCRIPT_URL}"]`)?.remove();
+                setAttempt((value) => value + 1);
+              }}
+            >
+              Retry verification
+            </Button>
+          }
+        >
+          {failure} Check your connection, then retry.
+        </AlertBanner>
+      )}
     </div>
   );
 });

@@ -10,6 +10,7 @@ import type {
 } from '../../../../packages/shared-types/src/scheduling';
 import type { AcademicSnapshot } from '../lib/academic-api';
 import { Button } from '../components/ui/Button';
+import { AlertBanner } from '../components/ui/AlertBanner';
 
 const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const asMinutes = (value: string) => {
@@ -204,10 +205,10 @@ export function LockedAssignmentsEditor({
           )}
         </div>
       )}
+      {error && <AlertBanner focus={error}>{error}</AlertBanner>}
       <Button type="button" variant="secondary" disabled={!offering} onClick={add}>
         Add fixed assignment
       </Button>
-      {error && <p role="alert" className="academic-field-error">{error}</p>}
       {value.length > 0 && (
         <ul aria-label="Saved fixed assignments">
           {value.map((assignment) => (

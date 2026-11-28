@@ -13,6 +13,8 @@ import './triage.css';
 import { useScheduleWorkspace } from '../lib/use-schedule-workspace';
 import { periodLabel } from '../lib/workspace-context';
 import type { CalendarOccurrence } from '../lib/calendar-model';
+import { AlertBanner, FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 export interface ClassroomRequest {
   id: string;
@@ -178,7 +180,7 @@ export function ClassroomRequestsPage({
   const [missing, setMissing] = useState(false);
   const [requests, setRequests] = useState<ClassroomRequest[] | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -218,7 +220,7 @@ export function ClassroomRequestsPage({
         else setLoadError(failure.message);
       });
     return () => controller.abort();
-  }, [role, reload, create, detail, detailId]);
+  }, [role, reload, create, detail, detailId, setError]);
   const decide = async (
     request: ClassroomRequest,
     decision: 'approved' | 'rejected' | 'fulfilled',
@@ -343,7 +345,7 @@ export function ClassroomRequestsPage({
           onRetry={() => setReload((value) => value + 1)}
         />
       )}
-      {error && <p role="alert">{error}</p>}
+      <FailureBanner failure={error} />
       {notice && <p role="status">{notice}</p>}
       {!requests && !loadError && !missing && <ClassSyncSkeleton layout="rows" label="Loading classroom requests" />}
       {unavailable && <p className="workspace-card admin-empty" role="status">{NOT_FOUND}</p>}
@@ -457,7 +459,7 @@ function CreateClassroomRequest() {
   const [room, setRoom] = useState('');
   const [reason, setReason] = useState('');
   const [key, setKey] = useState(() => crypto.randomUUID());
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   const [optionsError, setOptionsError] = useState('');
   const [busy, setBusy] = useState(false);
   const [refreshOptions, setRefreshOptions] = useState(0);
@@ -489,7 +491,7 @@ function CreateClassroomRequest() {
         });
     }
     return () => controller.abort();
-  }, [eventId, eventDate, workspace.context.period, workspace.data?.version, refreshOptions]);
+  }, [eventId, eventDate, workspace.context.period, workspace.data?.version, refreshOptions, setError]);
   const submit = async (submitEvent: FormEvent) => {
     submitEvent.preventDefault();
     if (!event || !options || busy) return;
@@ -519,7 +521,7 @@ function CreateClassroomRequest() {
         // The room was taken since the options loaded: refresh live occupancy.
         setConflict(message);
         setRefreshOptions((value) => value + 1);
-      } else setError(message);
+      } else setError(failure, message);
     } finally {
       setBusy(false);
     }
@@ -542,8 +544,6 @@ function CreateClassroomRequest() {
           onRetry={() => setRefreshOptions((value) => value + 1)}
         />
       )}
-      {error && <p role="alert">{error}</p>}
-      {conflict && !error && <p role="alert">{conflict}</p>}
       {workspace.loading && <ClassSyncSkeleton layout="table" label="Loading your published classes" />}
       <form className="academic-create-period" onSubmit={(event) => void submit(event)}>
         <div>
@@ -637,6 +637,12 @@ function CreateClassroomRequest() {
             onChange={(event) => setReason(event.target.value)}
           />
         </div>
+        <FailureBanner failure={error} />
+        {conflict && !error && (
+          <AlertBanner title="That room is no longer free" focus={conflict}>
+            {conflict}
+          </AlertBanner>
+        )}
         <Button
           type="submit"
           loading={busy}

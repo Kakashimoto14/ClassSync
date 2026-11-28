@@ -1,0 +1,37 @@
+.alert-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 0 0 12px;
+  border: 1px solid var(--tone-border);
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.alert-banner svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+.alert-banner strong {
+  display: block;
+}
+.alert-banner__body {
+  min-width: 0;
+}
+.alert-banner__action {
+  margin-top: 8px;
+}
+.field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 4px 0 0;
+  color: var(--status-danger-ink);
+  font-size: 0.8125rem;
+}
+.field-error svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}

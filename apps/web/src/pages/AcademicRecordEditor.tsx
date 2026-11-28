@@ -9,6 +9,8 @@ import { LockedAssignmentsEditor } from './LockedAssignmentsEditor';
 import { appMode } from '../config/runtime-config';
 import { suppliedAcademicProgramCatalog } from '../data/academic-program-catalog';
 import { PatternPolicySelect, ShapeRuleFields } from './SchedulingRuleFields';
+import { FailureBanner, FieldError } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const activityOptions: Array<{ value: ActivityType; label: string }> = [
@@ -107,7 +109,7 @@ function Patterns({ weekly, value, onChange }: { weekly: number | null; value: S
     {weekly !== 180 && <p>Enter explicit session durations totalling {weekly ?? 'the required'} weekly minutes.</p>}
     <details><summary>Nonstandard contact-hour patterns</summary><label>Session durations in minutes<input value={custom} placeholder="120, 120" onChange={e => setCustom(e.target.value)}/></label>
       <Button type="button" variant="secondary" onClick={() => { const durations = comma(custom).map(Number); if (durations.length && durations.every(n => n > 0 && n <= 1440 && n % 30 === 0) && durations.reduce((a,b)=>a+b,0) === weekly) { onChange([...value, { id: crypto.randomUUID(), durations, distinct_days: true }]); setCustom(''); setError(''); } else { setError('Use positive 30-minute durations that total the required weekly contact minutes.'); } }}>Add meeting pattern</Button>
-      {error && <p role="alert" className="academic-field-error">{error}</p>}
+      <FieldError id="meeting-pattern-error">{error}</FieldError>
       <p className="muted">Sessions use distinct days. Every allowed pattern must equal the required weekly minutes.</p>
     </details>
     <ul>{value.map((p, i) => <li key={`${p.id}:${i}`}>{p.durations.join(' + ')} min {p.distinct_days !== false && p.durations.length > 1 ? '· distinct days' : ''}<Button type="button" variant="ghost" onClick={() => onChange(value.filter((_, n) => n !== i))} aria-label={`Remove pattern ${p.durations.join(' plus ')}`}>Remove</Button></li>)}</ul>
@@ -131,7 +133,7 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
   kind: AcademicKind; snapshot: AcademicSnapshot; existing?: AcademicSnapshot['records'][number]; onSaved: (snapshot: AcademicSnapshot) => void; onCancel: () => void; onReload?: () => void;
 }) {
   const [record, setRecord] = useState<AcademicRecord>(() => existing ? structuredClone(existing.record) as AcademicRecord : initialRecord(kind, snapshot.period.id));
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   const [busy, setBusy] = useState(false);
   const [locks, setLocks] = useState<Assignment[]>(() => record.kind === 'constraints' ? structuredClone(record.locked_assignments ?? []) : []);
   const [enrollments, setEnrollments] = useState(() => JSON.stringify(record.kind === 'constraints' ? record.enrollments ?? [] : [], null, 2));
@@ -202,7 +204,7 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
       if (next.kind === 'subjects' && next.required_weekly_minutes == null && !next.curriculum_version_id) throw new Error('Enter required weekly contact minutes.');
       if (next.kind === 'subjects' && next.required_weekly_minutes != null && (!next.patterns?.length || next.patterns.some(p => p.durations.reduce((a, b) => a + b, 0) !== next.required_weekly_minutes))) throw new Error('Allowed meeting patterns must total the required weekly contact minutes.');
       onSaved(await saveAcademicRecord(snapshot.period.id, { expected_revision: existing?.revision ?? 0, record: next }));
-    } catch (e) { setError(e instanceof Error ? e.message : 'Record save failed.'); }
+    } catch (e) { setError(e, 'Record save failed.'); }
     finally { active.current = false; setBusy(false); }
   }
   const program = record.kind === 'sections' ? academicRecords(snapshot, 'programs').find(p => p.id === record.program_id) : undefined;
@@ -328,7 +330,7 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
       </>}
       {'active' in record && check('Active in this academic period', 'active', record.active)}
     </fieldset>
-    {error && <p role="alert" className="academic-field-error">{error}</p>}
+    <FailureBanner failure={error} />
     {error && onReload && <><Button type="button" variant="secondary" onClick={onReload}>Reload saved records</Button><p className="muted">Reload discards this unsaved form and retrieves the server-confirmed records.</p></>}
     <div className="draft-actions"><Button type="submit" disabled={busy} loading={busy}>{busy ? 'Saving academic record…' : 'Save Record'}</Button><Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button></div>
     <p className="muted">Existing generated drafts keep their original snapshots. Current-record edits do not rewrite them.</p>

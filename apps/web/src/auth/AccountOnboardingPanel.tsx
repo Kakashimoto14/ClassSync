@@ -17,15 +17,22 @@ import { passwordStrengthComplete } from './password-strength';
 import { cooldownRemaining, retryAfterFrom, startCooldown } from './cooldown';
 import { formatStudentNumber } from './student-number';
 import { PasswordInput } from './PasswordInput';
+import { AlertBanner, FailureBanner, FieldError } from '../components/ui/AlertBanner';
+import { describeFailure, type Failure } from '../lib/failure';
 
 const STEPS = ['Email', 'Student record', 'Password'];
 
-/** Server messages are already sanitised; network and provider failures get mapped copy. */
-function friendly(error: unknown) {
-  return error instanceof Error && !('code' in error) && error.name !== 'TypeError'
-    ? error.message
-    : accountError(error);
+/** Provider codes get mapped copy; server messages are already sanitised. */
+function toFailure(error: unknown, title?: string): Failure {
+  const mapped =
+    error && typeof error === 'object' && 'code' in error ? new Error(accountError(error)) : error;
+  const failure = describeFailure(mapped, accountError(error));
+  return title ? { ...failure, title } : failure;
 }
+
+type Area = 'status' | 'verify' | 'student' | 'code' | 'password' | 'invite';
+
+const HUMAN_CHECK = 'Complete the human verification check before continuing.';
 
 export function AccountOnboardingPanel({ entryRole }: { entryRole?: 'student' | 'teacher' } = {}) {
   const [profile, setProfile] = useState<AccountProfile | null>(null);
@@ -63,7 +70,10 @@ function PendingAccount({
   const [status, setStatus] = useState<OnboardingStatus | null>(null);
   const [studentId, setStudentId] = useState('');
   const [token, setToken] = useState('');
-  const [message, setMessage] = useState('');
+  const [notice, setNotice] = useState('');
+  const [failure, setFailure] = useState<{ at: Area; value: Failure; sent?: boolean } | null>(null);
+  const [reload, setReload] = useState(0);
+  const inFlight = useRef(false);
   const [studentIdError, setStudentIdError] = useState('');
   const [step, setStep] = useState<'student' | 'code' | 'password'>('student');
   const [challenge, setChallenge] = useState<{
@@ -113,40 +123,56 @@ function PendingAccount({
       .then((next) => {
         if (!closed) setStatus(next);
       })
-      .catch(() => {
+      .catch((error) => {
         if (!closed)
-          setMessage('Account status could not be loaded. Retry when your connection returns.');
+          setFailure({
+            at: 'status',
+            value: { ...toFailure(error, 'Account status could not be loaded'), retryable: true },
+          });
       });
     return () => {
       closed = true;
     };
-  }, [signedIn, profile.uid]);
+  }, [signedIn, profile.uid, reload]);
   if (!signedIn) return null;
-  const action = async (
-    work: () => Promise<unknown>,
-    success: string | ((next: OnboardingStatus) => string),
-  ) => {
-    if (busy) return;
+  const fail = (at: Area, error: unknown, sent = false) =>
+    setFailure({ at, value: toFailure(error), sent });
+  /** One request at a time, even when two submits arrive before the next render. */
+  const exclusive = async (work: () => Promise<void>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
-    setMessage('');
+    setNotice('');
+    setFailure(null);
     try {
       await work();
-      const next = await accountRequest<OnboardingStatus>(
-        'onboarding',
-        'GET',
-        undefined,
-        undefined,
-        profile.uid,
-      );
-      setStatus(next);
-      setMessage(typeof success === 'string' ? success : success(next));
-      session.refresh();
-    } catch (error) {
-      setMessage(friendly(error));
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };
+  const action = (
+    at: Area,
+    work: () => Promise<unknown>,
+    success: string | ((next: OnboardingStatus) => string),
+  ) =>
+    exclusive(async () => {
+      try {
+        await work();
+        const next = await accountRequest<OnboardingStatus>(
+          'onboarding',
+          'GET',
+          undefined,
+          undefined,
+          profile.uid,
+        );
+        setStatus(next);
+        setNotice(typeof success === 'string' ? success : success(next));
+        session.refresh();
+      } catch (error) {
+        fail(at, error);
+      }
+    });
   const requestVerificationEmail = async () => {
     try {
       await resendVerification(profile.uid);
@@ -160,43 +186,42 @@ function PendingAccount({
       throw error;
     }
   };
+  // Each Turnstile token is single-use, so any request that was sent spends it.
+  const refreshHumanCheck = () => {
+    setTurnstileToken('');
+    setTurnstileRevision((revision) => revision + 1);
+  };
   const sendCode = async () => {
-    if (busy || !status?.email_verified || status.membership_state || codeResendSeconds > 0) return;
+    if (!status?.email_verified || status.membership_state || codeResendSeconds > 0) return;
+    const at: Area = step === 'code' ? 'code' : 'student';
     if (!/^[0-9]{2}-[0-9]{5}$/.test(studentId.trim())) {
-      const error = 'Use the format 12-12345 for your student number.';
-      setStudentIdError(error);
-      setMessage(error);
+      setStudentIdError('Use the format 12-12345 for your student number.');
       return;
     }
-    if (!turnstileToken) {
-      setMessage('Complete the human verification check before continuing.');
-      return;
-    }
+    if (!turnstileToken) return fail(at, HUMAN_CHECK);
     setStudentIdError('');
-    setBusy(true);
-    setMessage('');
-    try {
-      const next = await accountRequest<NonNullable<typeof challenge>>(
-        'student-verification-challenges', 'POST', {
-          student_id: studentId.trim(), turnstile_token: turnstileToken,
-        },
-        undefined, profile.uid,
-      );
-      setChallenge(next);
-      setStep('code');
-      setCode('');
-      setCodeResendSeconds(startCooldown('student-code', profile.email, next.resend_after_seconds));
-      setMessage(`A code was sent to ${next.masked_email}. It expires in 5 minutes.`);
-      digitRefs.current[0]?.focus();
-    } catch (error) {
-      const retryAfter = retryAfterFrom(error);
-      if (retryAfter) setCodeResendSeconds(startCooldown('student-code', profile.email, retryAfter));
-      setMessage(friendly(error));
-    } finally {
-      setTurnstileToken('');
-      setTurnstileRevision((revision) => revision + 1);
-      setBusy(false);
-    }
+    await exclusive(async () => {
+      try {
+        const next = await accountRequest<NonNullable<typeof challenge>>(
+          'student-verification-challenges', 'POST', {
+            student_id: studentId.trim(), turnstile_token: turnstileToken,
+          },
+          undefined, profile.uid,
+        );
+        setChallenge(next);
+        setStep('code');
+        setCode('');
+        setCodeResendSeconds(startCooldown('student-code', profile.email, next.resend_after_seconds));
+        setNotice(`A code was sent to ${next.masked_email}. It expires in 5 minutes.`);
+        digitRefs.current[0]?.focus();
+      } catch (error) {
+        const retryAfter = retryAfterFrom(error);
+        if (retryAfter) setCodeResendSeconds(startCooldown('student-code', profile.email, retryAfter));
+        fail(at, error, true);
+      } finally {
+        refreshHumanCheck();
+      }
+    });
   };
   const requestCode = (event: FormEvent) => {
     event.preventDefault();
@@ -204,73 +229,73 @@ function PendingAccount({
   };
   const verifyCode = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy || !challenge) return;
-    if (code.length !== 6) {
-      setMessage('Enter all 6 digits of the verification code.');
-      return;
-    }
-    if (!turnstileToken) {
-      setMessage('Complete the human verification check before continuing.');
-      return;
-    }
-    setBusy(true);
-    setMessage('');
-    try {
-      await accountRequest(
-        'verify-student', 'POST',
-        { student_id: studentId.trim(), challenge_id: challenge.challenge_id, code,
-          turnstile_token: turnstileToken },
-        undefined, profile.uid,
-      );
-      setStep('password');
-      setCode('');
-      setMessage('Student record verified. Create a private password for future sign-ins.');
-    } catch (error) {
-      setMessage(friendly(error));
-    } finally {
-      setTurnstileToken('');
-      setTurnstileRevision((revision) => revision + 1);
-      setBusy(false);
-    }
+    if (!challenge) return;
+    if (code.length !== 6) return fail('code', 'Enter all 6 digits of the verification code.');
+    if (!turnstileToken) return fail('code', HUMAN_CHECK);
+    await exclusive(async () => {
+      try {
+        await accountRequest(
+          'verify-student', 'POST',
+          { student_id: studentId.trim(), challenge_id: challenge.challenge_id, code,
+            turnstile_token: turnstileToken },
+          undefined, profile.uid,
+        );
+        setStep('password');
+        setCode('');
+        setNotice('Student record verified. Create a private password for future sign-ins.');
+      } catch (error) {
+        fail('code', error, true);
+      } finally {
+        refreshHumanCheck();
+      }
+    });
   };
   const resendCode = () => {
     if (codeResendSeconds === 0 && !busy) void sendCode();
   };
   const completePasswordSetup = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy || !challenge) return;
-    if (newPassword.length > 128 || !passwordStrengthComplete(newPassword, confirmPassword)) {
-      setMessage('Meet all six password requirements before continuing.');
-      return;
-    }
-    if (!turnstileToken) {
-      setMessage('Complete the human verification check before continuing.');
-      return;
-    }
-    setBusy(true);
-    setMessage('');
-    try {
-      await accountRequest(
-        'complete-student-onboarding', 'POST', {
-          student_id: studentId.trim(), challenge_id: challenge.challenge_id,
-          turnstile_token: turnstileToken, password: newPassword,
-        }, undefined, profile.uid,
-      );
-      setStatus(await accountRequest<OnboardingStatus>(
-        'onboarding', 'GET', undefined, undefined, profile.uid,
-      ));
-      setNewPassword('');
-      setConfirmPassword('');
-      setMessage('Your student record and portal password are ready.');
-      session.refresh();
-    } catch (error) {
-      setMessage(friendly(error));
-    } finally {
-      setTurnstileToken('');
-      setTurnstileRevision((revision) => revision + 1);
-      setBusy(false);
-    }
+    if (!challenge) return;
+    if (newPassword.length > 128 || !passwordStrengthComplete(newPassword, confirmPassword))
+      return fail('password', 'Meet all six password requirements before continuing.');
+    if (!turnstileToken) return fail('password', HUMAN_CHECK);
+    await exclusive(async () => {
+      try {
+        await accountRequest(
+          'complete-student-onboarding', 'POST', {
+            student_id: studentId.trim(), challenge_id: challenge.challenge_id,
+            turnstile_token: turnstileToken, password: newPassword,
+          }, undefined, profile.uid,
+        );
+        setStatus(await accountRequest<OnboardingStatus>(
+          'onboarding', 'GET', undefined, undefined, profile.uid,
+        ));
+        setNewPassword('');
+        setConfirmPassword('');
+        setNotice('Your student record and portal password are ready.');
+        session.refresh();
+      } catch (error) {
+        fail('password', error, true);
+      } finally {
+        refreshHumanCheck();
+      }
+    });
   };
+  const resendVerificationEmail = () =>
+    void action('verify', requestVerificationEmail, () =>
+      `Verification email requested at ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Check your Inbox and Spam/Junk folder.`,
+    );
+  const signOutToUseAnotherEmail = () => {
+    sessionStorage.setItem('classsync.after-signout', 'signup');
+    session.signOut();
+  };
+  const failureAt = (at: Area, onRetry?: () => void) =>
+    failure?.at === at ? (
+      <FailureBanner failure={failure.value} onRetry={onRetry}>
+        {failure.sent &&
+          ' The security check was refreshed; wait for it to finish before trying again.'}
+      </FailureBanner>
+    ) : null;
   const currentStep = !status?.email_verified ? 0 : step === 'password' ? 2 : 1;
   return (
     <section className="account-onboarding" aria-label="Set up university access" aria-busy={busy}>
@@ -289,33 +314,46 @@ function PendingAccount({
           ))}
         </ol>
       )}
-      <p role="status">
-        {message ||
-          (status?.status === 'pending'
-            ? 'Your student record request is awaiting university verification.'
-            : entryRole === 'teacher'
-              ? 'Enter the private code provided by your university.'
-              : 'Link your student record to see your published classes.')}
+      <p>
+        {status?.status === 'pending'
+          ? 'Your student record request is awaiting university verification.'
+          : entryRole === 'teacher'
+            ? 'Enter the private code provided by your university.'
+            : 'Link your student record to see your published classes.'}
       </p>
+      {notice && <AlertBanner tone="success">{notice}</AlertBanner>}
       {!status ? (
-        <Button
-          disabled={busy}
-          variant="secondary"
-          onClick={() => void action(() => Promise.resolve(), 'Account status refreshed.')}
-        >
-          Check account status
-        </Button>
+        failure?.at === 'status' ? (
+          failureAt('status', () => {
+            setFailure(null);
+            setReload((value) => value + 1);
+          })
+        ) : (
+          <Button
+            loading={busy}
+            variant="secondary"
+            onClick={() => void action('status', () => Promise.resolve(), 'Account status refreshed.')}
+          >
+            Check account status
+          </Button>
+        )
       ) : !status.email_verified ? (
         <>
           <p>
-            Open the verification link we sent to <strong>{profile.email}</strong>, then come back
-            here.
+            We asked our mail service to send a verification link to <strong>{profile.email}</strong>.
+            Open it, then come back here.
           </p>
+          <p className="entrance-hint">
+            <strong>Check your Inbox and Spam/Junk folder.</strong> It can take a few minutes to
+            arrive.
+          </p>
+          {failureAt('verify')}
           <div className="account-onboarding__actions">
             <Button
               disabled={busy}
               onClick={() =>
                 void action(
+                  'verify',
                   () => refreshVerifiedAccount(profile.uid),
                   (next) =>
                     next.email_verified
@@ -329,18 +367,16 @@ function PendingAccount({
             <Button
               variant="secondary"
               disabled={busy || verificationResendSeconds > 0}
-              onClick={() =>
-                void action(
-                  requestVerificationEmail,
-                  'Verification email requested. Check your inbox.',
-                )
-              }
+              onClick={resendVerificationEmail}
             >
               {verificationResendSeconds > 0
                 ? `Resend verification email in ${verificationResendSeconds}s`
                 : 'Resend verification email'}
             </Button>
           </div>
+          <Button type="button" variant="ghost" disabled={busy} onClick={signOutToUseAnotherEmail}>
+            Wrong email? Sign out and use another email
+          </Button>
         </>
       ) : (
         <>
@@ -378,16 +414,13 @@ function PendingAccount({
                 onChange={(event) => {
                   setStudentId(formatStudentNumber(event.target.value));
                   setStudentIdError('');
-                  setMessage('');
+                  setFailure(null);
                 }}
               />
-              {studentIdError && (
-                <p id="student-number-error" className="entrance-error">
-                  {studentIdError}
-                </p>
-              )}
+              <FieldError id="student-number-error">{studentIdError}</FieldError>
               <TurnstileWidget key={turnstileRevision} onToken={onTurnstileToken} />
-              <Button type="submit" disabled={busy || codeResendSeconds > 0}>
+              {failureAt('student')}
+              <Button type="submit" loading={busy} disabled={codeResendSeconds > 0}>
                 {busy ? 'Sending code…' : codeResendSeconds > 0
                   ? `Send verification code in ${codeResendSeconds}s`
                   : 'Send verification code'}
@@ -440,7 +473,8 @@ function PendingAccount({
                 ))}
               </div>
               <TurnstileWidget key={turnstileRevision} onToken={onTurnstileToken} />
-              <Button type="submit" disabled={busy}>{busy ? 'Verifying…' : 'Verify and sign in'}</Button>
+              {failureAt('code')}
+              <Button type="submit" loading={busy}>{busy ? 'Verifying…' : 'Verify and sign in'}</Button>
               <div className="account-onboarding__otp-actions">
                 <Button type="button" variant="secondary" disabled={busy || codeResendSeconds > 0} onClick={resendCode}>
                   {codeResendSeconds ? `Resend code in ${codeResendSeconds}s` : 'Resend code'}
@@ -465,7 +499,8 @@ function PendingAccount({
               <PasswordStrengthChecklist password={newPassword} confirmPassword={confirmPassword} />
               <p className="entrance-hint">Your password stays with your ClassSync account.</p>
               <TurnstileWidget key={turnstileRevision} onToken={onTurnstileToken} />
-              <Button type="submit" disabled={busy}>{busy ? 'Securing your account…' : 'Create portal password'}</Button>
+              {failureAt('password')}
+              <Button type="submit" loading={busy}>{busy ? 'Securing your account…' : 'Create portal password'}</Button>
             </form> : null
           )}
           {status.claim_state === 'rejected' && (
@@ -481,6 +516,7 @@ function PendingAccount({
                 onSubmit={(event) => {
                   event.preventDefault();
                   void action(
+                    'invite',
                     () =>
                       accountRequest(
                         'faculty-invitations/accept',
@@ -503,17 +539,19 @@ function PendingAccount({
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
                 />
-                <Button disabled={busy} type="submit">
+                {failureAt('invite')}
+                <Button loading={busy} type="submit">
                   Accept invitation
                 </Button>
               </form>
             </details>
           )}
+          {failureAt('status')}
           <Button
-            disabled={busy}
+            loading={busy}
             variant="ghost"
             onClick={() =>
-              void action(() => refreshVerifiedAccount(profile.uid), 'Account status refreshed.')
+              void action('status', () => refreshVerifiedAccount(profile.uid), 'Account status refreshed.')
             }
           >
             Check account status

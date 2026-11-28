@@ -3,6 +3,7 @@ import { useScheduleWorkspace } from '../lib/use-schedule-workspace';
 import type { UserRole } from '../types/ui';
 import { Button } from '../components/ui/Button';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
+import { AlertBanner } from '../components/ui/AlertBanner';
 export function ScheduledRooms({ role, roomId }: { role: UserRole; roomId?: string }) {
   const w = useScheduleWorkspace(role);
   const rooms = [...new Map(w.records.map((o) => [o.room.id, o.room])).values()];
@@ -18,7 +19,16 @@ export function ScheduledRooms({ role, roomId }: { role: UserRole; roomId?: stri
         {w.loading ? (
           <ClassSyncSkeleton rows={2} label="Loading room from your timetable" />
         ) : w.error ? (
-          <p role="alert">{w.error}</p>
+          <AlertBanner
+            title="Couldn't load your timetable"
+            action={
+              <Button type="button" variant="secondary" onClick={w.retry}>
+                Retry
+              </Button>
+            }
+          >
+            {w.error}
+          </AlertBanner>
         ) : room ? (
           <>
             <p>

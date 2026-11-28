@@ -31,7 +31,7 @@ describe('honest sign-in entry', () => {
     expect(screen.getByRole('heading', { name: 'Welcome to ClassSync' })).toBeInTheDocument();
     expect(screen.getByLabelText('Student Number or Email')).toBeInTheDocument();
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
-    expect(screen.getByLabelText('Human verification')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Human verification')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign in to ClassSync →' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
     expect(screen.getAllByText('Signing in for the first time?')).toHaveLength(1);

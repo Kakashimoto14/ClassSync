@@ -148,7 +148,10 @@ function emailRequestError(
   const message = typeof payload.error?.message === 'string'
     ? payload.error.message
     : typeof payload.detail === 'string' ? payload.detail : undefined;
-  return new Error(message ? safeAccountServiceMessage(message) : 'Account service unavailable. Please try again later.');
+  return Object.assign(
+    new Error(message ? safeAccountServiceMessage(message) : 'Account service unavailable. Please try again later.'),
+    { status: response.status },
+  );
 }
 
 export async function verifyPasswordResetCode(code: string) {
@@ -187,20 +190,6 @@ export async function completePasswordReset(code: string, password: string) {
   } catch {
     throw new Error('The password could not be changed. Request a new reset link and try again.');
   }
-}
-
-export async function verifyHumanChallenge(token: string) {
-  if (!token) throw new Error('Complete the human verification check first.');
-  const response = await fetchAuthWithRetry(identityEndpoint('/auth/verify-turnstile'), {
-    method: 'POST',
-    credentials: 'omit',
-    cache: 'no-store',
-    redirect: 'error',
-    referrerPolicy: 'no-referrer',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token }),
-  });
-  if (!response.ok) throw new Error('Human verification could not be confirmed. Try again.');
 }
 
 export async function resendVerification(expectedUid?: string) {

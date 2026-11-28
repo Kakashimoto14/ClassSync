@@ -8,6 +8,7 @@ import { applyEmailVerificationCode, completePasswordReset, verifyPasswordResetC
 import { useUniversitySession } from '../auth/university-session-context';
 import { EntranceLayout } from './InstitutionalEntrance';
 import './institutional-entrance.css';
+import { AlertBanner } from '../components/ui/AlertBanner';
 
 type ActionState = 'checking' | 'verified' | 'reset-ready' | 'complete' | 'invalid';
 
@@ -87,7 +88,7 @@ export function EmailActionPage() {
             <PasswordInput id="action-confirm-password" visible={visible} autoComplete="new-password" minLength={12}
               value={confirmPassword} disabled={busy} onChange={(event) => setConfirmPassword(event.target.value)} />
             <PasswordStrengthChecklist password={password} confirmPassword={confirmPassword} />
-            {error && <p className="entrance-error" role="alert">{error}</p>}
+            {error && <AlertBanner focus={error}>{error}</AlertBanner>}
             <Button type="submit" loading={busy} disabled={busy || !passwordStrengthComplete(password, confirmPassword)}>
               {busy ? 'Saving…' : 'Save new password'}
             </Button>
@@ -101,7 +102,7 @@ export function EmailActionPage() {
         )}
         {state === 'invalid' && (
           <>
-            <p role="alert">This link has expired or was already used.</p>
+            <AlertBanner>This link has expired or was already used.</AlertBanner>
             <Link className="button" to={mode === 'verifyEmail' ? '/auth/verify' : '/auth/forgot-password'}>
               Request a new link
             </Link>

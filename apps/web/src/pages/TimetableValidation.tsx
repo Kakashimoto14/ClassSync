@@ -8,6 +8,8 @@ import {
   type GenerationResult,
 } from '../lib/scheduling-api';
 import type { ValidationResult } from '../../../../packages/shared-types/src/scheduling';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 export function IndependentValidation({
   input,
@@ -18,7 +20,7 @@ export function IndependentValidation({
 }) {
   const [result, setResult] = useState<ValidationResult | null>(null),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+    [error, setError] = useFailure();
   async function validate() {
     if (busy) return;
     setBusy(true);
@@ -27,7 +29,7 @@ export function IndependentValidation({
     try {
       setResult(await validateWeeklySchedule(input, assignments));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Validation was not confirmed.');
+      setError(e, 'Validation was not confirmed.');
     } finally {
       setBusy(false);
     }
@@ -44,7 +46,7 @@ export function IndependentValidation({
         Deterministic backend validation of this exact snapshot. No AI explanation or automatic
         resolution.
       </p>
-      {error && <p role="alert">{error}</p>}
+      <FailureBanner failure={error} />
       {result && (
         <>
           <p role="status">

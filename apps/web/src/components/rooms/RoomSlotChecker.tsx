@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '../ui/Button';
 import { institutionalRequest } from '../../lib/institutional-api';
 import type { UserRole } from '../../types/ui';
-import './rooms.css';
+import { FailureBanner } from '../ui/AlertBanner';
+import { useFailure } from '../../lib/failure';
 
 type SlotRoom = {
   id: string;
@@ -46,10 +47,10 @@ export function RoomSlotChecker({
   const [end, setEnd] = useState(570);
   const [filter, setFilter] = useState<Filter>('all');
   const [result, setResult] = useState<SlotResult | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   const [busy, setBusy] = useState(false);
-  const check = async (event: FormEvent) => {
-    event.preventDefault();
+  const check = async (event?: FormEvent) => {
+    event?.preventDefault();
     if (busy || !period || end <= start) return;
     setBusy(true);
     setError('');
@@ -64,7 +65,7 @@ export function RoomSlotChecker({
       onBuildings?.(value.rooms.flatMap((room) => (room.building ? [room.building] : [])));
     } catch (failure) {
       setResult(null);
-      setError(failure instanceof Error ? failure.message : 'Room availability is unavailable.');
+      setError(failure, 'Room availability is unavailable.');
     } finally {
       setBusy(false);
     }
@@ -113,7 +114,7 @@ export function RoomSlotChecker({
           {busy ? 'Checking rooms…' : 'Check rooms'}
         </Button>
       </form>
-      {error && <p role="alert">{error}</p>}
+      <FailureBanner failure={error} onRetry={() => void check()} />
       {result && (
         <>
           <p role="status" aria-live="polite">

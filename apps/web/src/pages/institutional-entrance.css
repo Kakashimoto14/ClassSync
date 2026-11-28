@@ -167,7 +167,7 @@
   color: var(--ink-secondary);
 }
 .connected-entrance input:focus-visible {
-  border-color: var(--brand-crimson);
+  border-color: var(--focus-ring);
 }
 .connected-entrance input[aria-invalid='true'] {
   border-color: var(--status-danger);
@@ -260,34 +260,16 @@
 }
 
 /* Feedback */
-.entrance-error,
 .entrance-hint,
 .entrance-notice {
   color: var(--ink-secondary);
   font-size: 0.8125rem;
   line-height: 1.45;
 }
-.entrance-error {
-  color: var(--status-danger-ink);
-}
 .entrance-notice {
   padding: 8px 12px;
   border-radius: var(--radius-control);
   background: var(--status-info-soft);
-}
-.connected-entrance__alert {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--status-danger-border);
-  border-radius: var(--radius-control);
-  background: var(--status-danger-soft);
-  color: var(--status-danger-ink);
-  font-size: 0.8125rem;
-}
-.connected-entrance__alert svg {
-  margin-top: 1px;
 }
 .connected-entrance__connecting {
   color: var(--ink-secondary);

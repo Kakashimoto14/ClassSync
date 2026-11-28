@@ -57,9 +57,10 @@
   --control-h: 36px;
   --radius-control: 8px;
   --radius-card: 12px;
-  /* Solid outline colour for keyboard focus, plus the soft brand halo on controls. */
-  --focus-ring: #991b2e;
-  --focus-shadow: 0 0 0 3px rgb(153 27 46 / 16%);
+  /* Focus is cobalt, never crimson: red hues are reserved for aria-invalid fields. */
+  --focus-ring: #1e40af;
+  --focus-shadow: 0 0 0 3px rgb(30 64 175 / 18%);
+  --invalid-shadow: 0 0 0 3px rgb(220 38 38 / 16%);
   --sidebar-width: 240px;
   --header-height: 56px;
   --bottom-nav-height: 64px;

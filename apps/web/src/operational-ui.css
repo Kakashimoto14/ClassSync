@@ -388,7 +388,6 @@ details[open] > summary::after {
   background: var(--surface);
 }
 .admin-setup-step:hover,
-.admin-setup-step:focus-visible { border-color: var(--primary); }
 .admin-setup-step:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .admin-setup-step[data-state="done"] { border-color: color-mix(in srgb, var(--status-success) 28%, var(--line)); }
 .admin-setup-step[data-state="next-step"] { background: var(--primary-soft); border-color: var(--primary); }

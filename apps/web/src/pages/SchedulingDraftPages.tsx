@@ -32,6 +32,8 @@ import { MetaDetails } from '../components/layout/MetaDetails';
 import './scheduling.css';
 import { PublicationPanel } from './PublicationPanel';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 const created = (value: string) =>
   new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -49,7 +51,7 @@ export function SaveDraftPanel({
 }) {
   const [title, setTitle] = useState(defaultTitle ?? `${result.period_id} — review draft`);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   const [saved, setSaved] = useState<DraftDetail | null>(null);
   const [key] = useState(() => crypto.randomUUID());
   const active = useRef(false);
@@ -78,7 +80,7 @@ export function SaveDraftPanel({
       onStatus?.('saved');
     } catch (e) {
       onStatus?.('idle');
-      setError(e instanceof Error ? e.message : 'Draft save failed. Retry safely.');
+      setError(e, 'Draft save failed. Retry safely.');
     } finally {
       active.current = false;
       setBusy(false);
@@ -125,12 +127,10 @@ export function SaveDraftPanel({
               ? 'Saving the validated server-held timetable. Please wait.'
               : 'Saving creates an unpublished draft. Student and Teacher schedules stay unchanged.'}
           </p>
-          {error && (
-            <p role="alert">
-              {error} Retry with the same title, or check Saved Drafts if the connection was
-              interrupted.
-            </p>
-          )}
+          <FailureBanner failure={error}>
+            {' '}
+            Retry with the same title, or check Saved Drafts if the connection was interrupted.
+          </FailureBanner>
         </>
       )}
     </section>
@@ -459,7 +459,7 @@ function DraftAdvisorPanel({ draft }: { draft: DraftDetail }) {
     message: string;
     suggestions: Array<string | { assignment: Assignment; reason: string; also_moves?: Assignment | null }>;
   } | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   const [targetId, setTargetId] = useState(draft.generation_result.assignments[0]?.id ?? '');
   const readable = (text: string) =>
     readableText(text, draft.generation_result.assignments, draft.input_snapshot);
@@ -477,7 +477,7 @@ function DraftAdvisorPanel({ draft }: { draft: DraftDetail }) {
       );
       setAdvice(result);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Advisor is unavailable.');
+      setError(e, 'Advisor is unavailable.');
     } finally {
       setBusy(false);
     }
@@ -497,7 +497,7 @@ function DraftAdvisorPanel({ draft }: { draft: DraftDetail }) {
       });
       window.location.assign(draftPath(value.id, 'academic'));
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'The proposed move failed deterministic validation.');
+      setError(e, 'The proposed move failed deterministic validation.');
     } finally {
       setBusy(false);
     }
@@ -515,7 +515,7 @@ function DraftAdvisorPanel({ draft }: { draft: DraftDetail }) {
         <Button variant="secondary" loading={busy} disabled={busy} onClick={() => void analyze('conflict')}>Ask AI for conflict options</Button>
         <Button variant="secondary" loading={busy} disabled={busy} onClick={() => void analyze('health')}>Analyze Draft with AI</Button>
       </div>
-      {error && <p role="alert">{readable(error)}</p>}
+      <FailureBanner failure={error} message={error ? readable(error.message) : undefined} />
       {advice && <div role="status"><p>{readable(advice.message)}</p><ul className="advice-list">{advice.suggestions.map((item, index) => <li key={typeof item === 'string' ? item : `${item.assignment.id}-${index}`}>
         {typeof item === 'string' ? readable(item) : <>
           <span>{readable(item.reason)}</span>
@@ -572,7 +572,7 @@ function DraftAssignmentEditor({
   const [day, setDay] = useState(assignments[0]?.day ?? 0);
   const [start, setStart] = useState(assignments[0] ? clockLabel(assignments[0].start) : '08:00');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   const selected = assignments.find((item) => item.id === selectedId);
   function select(id: string) {
     const assignment = assignments.find((item) => item.id === id);
@@ -606,7 +606,7 @@ function DraftAssignmentEditor({
       });
       onSaved(value);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Revision was not saved.');
+      setError(e, 'Revision was not saved.');
     } finally {
       setBusy(false);
     }
@@ -621,7 +621,10 @@ function DraftAssignmentEditor({
         <label>Day<select value={day} onChange={(event) => setDay(Number(event.target.value))}>{DAY_NAMES.map((item, index) => <option key={item} value={index}>{item}</option>)}</select></label>
         <label>Start time<input type="time" value={start} onChange={(event) => setStart(event.target.value)} /></label>
       </>}</div>
-      {error && <p role="alert">{readableText(error, assignments, draft.input_snapshot)}</p>}
+      <FailureBanner
+        failure={error}
+        message={error ? readableText(error.message, assignments, draft.input_snapshot) : undefined}
+      />
       <Button loading={busy} disabled={busy || !selected} onClick={() => void save()}>Save validated revision</Button>
     </section>
   );

@@ -190,7 +190,7 @@ it('keeps validation and missing human verification errors reachable from submit
   const send = screen.getByRole('button', { name: 'Send verification code' });
   expect(send).toBeEnabled();
   fireEvent.click(send);
-  expect(await screen.findByRole('status')).toHaveTextContent('Use the format 12-12345 for your student number.');
+  expect(screen.getByLabelText('Student number')).toHaveAccessibleDescription('Use the format 12-12345 for your student number.');
   fireEvent.change(screen.getByLabelText('Student number'), { target: { value: '24-98096' } });
   fireEvent.click(send);
   expect(await screen.findByText('Complete the human verification check before continuing.')).toBeInTheDocument();
@@ -336,7 +336,7 @@ it('surfaces missing Turnstile feedback for OTP and password setup instead of di
   const verify = screen.getByRole('button', { name: 'Verify and sign in' });
   expect(verify).toBeEnabled();
   fireEvent.click(verify);
-  expect(await screen.findByRole('status')).toHaveTextContent('Complete the human verification check');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Complete the human verification check');
   expect(source.request).not.toHaveBeenCalledWith('verify-student', expect.anything(), expect.anything(), expect.anything(), expect.anything());
 
   fireEvent.click(screen.getByRole('button', { name: 'Complete human verification' }));
@@ -347,7 +347,7 @@ it('surfaces missing Turnstile feedback for OTP and password setup instead of di
   const complete = screen.getByRole('button', { name: 'Create portal password' });
   expect(complete).toBeEnabled();
   fireEvent.click(complete);
-  expect(await screen.findByRole('status')).toHaveTextContent('Complete the human verification check');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Complete the human verification check');
   expect(verified).toBe(true);
   expect(source.request).not.toHaveBeenCalledWith('complete-student-onboarding', expect.anything(), expect.anything(), expect.anything(), expect.anything());
 });

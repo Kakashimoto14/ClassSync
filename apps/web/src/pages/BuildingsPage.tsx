@@ -16,6 +16,8 @@ import { rolePath } from '../routes/route-config';
 import { DataTable } from '../components/ui/DataTable';
 import { PageHeader } from '../components/layout/PageHeader';
 import './admin-operations.css';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 const buildings = [...new Set(provisionalCdmRooms.map((room) => room.building))].sort();
 const roomName = (id: string) => provisionalCdmRooms.find((room) => room.id === id)?.name ?? id;
@@ -46,7 +48,7 @@ export function BuildingsPage({ detail = false }: { detail?: boolean }) {
   const building = params.get('building') ?? '';
   const selectedRoom = params.get('room') ?? '';
   const [restrictions, setRestrictions] = useState<SavedRestriction[] | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -121,7 +123,7 @@ export function BuildingsPage({ detail = false }: { detail?: boolean }) {
     try {
       await action();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The restriction could not be saved.');
+      setError(cause, 'The restriction could not be saved.');
     } finally {
       setBusy(false);
     }
@@ -327,7 +329,7 @@ export function BuildingsPage({ detail = false }: { detail?: boolean }) {
         <>
           {notice && <p role="status">{notice}</p>}
           {readFailure}
-          {error && <p role="alert" className="scheduler-error">{error}</p>}
+          {!draft && <FailureBanner failure={error} />}
           {draft && (
             <form className="workspace-card" aria-label="Room restriction" onSubmit={check}>
               <h2>{draft.revision ? 'Edit restriction' : 'New restriction'}</h2>
@@ -381,6 +383,7 @@ export function BuildingsPage({ detail = false }: { detail?: boolean }) {
                   )}
                 </div>
               )}
+              <FailureBanner failure={error} />
               <div className="admin-ops__actions">
                 <Button type="submit" variant="secondary" disabled={busy || !draft.reason.trim()}>
                   Check affected classes

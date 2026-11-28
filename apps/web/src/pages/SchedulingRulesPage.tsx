@@ -16,6 +16,8 @@ import {
 import { periodLabel } from '../lib/workspace-context';
 import { COMMUTER_DEFAULTS } from './commuter-rules';
 import { PatternPolicySelect, ShapeRuleFields } from './SchedulingRuleFields';
+import { AlertBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 type Constraints = Extract<AcademicRecord, { kind: 'constraints' }>;
 const message = (failure: unknown, fallback: string) =>
@@ -126,7 +128,7 @@ function RulesForm({
   const [shape, setShape] = useState(record.daily_shape ?? null);
   const [policy, setPolicy] = useState(record.pattern_policy_180 ?? null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   const [saved, setSaved] = useState(false);
 
   async function submit(event: FormEvent) {
@@ -143,7 +145,7 @@ function RulesForm({
       setSaved(true);
       onSaved(next);
     } catch (failure) {
-      setError(message(failure, 'The rules were not saved.'));
+      setError(failure, 'The rules were not saved.');
     } finally {
       setBusy(false);
     }
@@ -170,14 +172,11 @@ function RulesForm({
         </p>
       </fieldset>
       {error && (
-        <>
-          <p role="alert" className="academic-field-error">
-            {error}
-          </p>
-          <Button type="button" variant="secondary" onClick={onReload}>
+        <AlertBanner title={error.title} focus={error} action={<Button type="button" variant="secondary" onClick={onReload}>
             Reload saved rules
-          </Button>
-        </>
+          </Button>}>
+          {error.message}
+        </AlertBanner>
       )}
       {saved && <p role="status">Rules saved. They apply to the next generated timetable.</p>}
       <div className="draft-actions">

@@ -471,3 +471,29 @@ Student Login Provisioning CLI)** in this session, then **STOP** before touching
 assistant may not run `--apply` against any hosted project; the owner runs the reviewed commands.
 These logins are defense/sandbox accounts for owner-authorized synthetic records and are not
 Registrar-verified identities.
+
+## 29 November 2026 — Phase F approval (F1–F4) and Slice F1 execution
+
+Owner instruction, quoted: "I reviewed `PHASE_F_AUDIT_AND_PLAN.md` and approve Phase F (Slices F1–F4,
+local code/tests/docs only; no commits, pushes, deploys, or live service calls) with these locked
+decisions for D1–D9".
+
+- D1: cobalt `#1E40AF` focus rings and borders globally; semantic red strictly for
+  `aria-invalid="true"` after blur or submit.
+- D2: remove the browser-only Turnstile widget from email sign-in. Keep server-verified Turnstile on
+  Student claim, OTP and recovery, and give the widget a Retry button, the error code, a load timeout
+  and stable callbacks.
+- D3: verification sending waits for the mail provider (bounded timeout) so failures surface; fix the
+  spam-prone template and redacted reason-code logging; add the Spam/Junk hint, resend banner and
+  "Wrong email? Sign out and use another email" action.
+- D4: enrollment changes keep invalidating stale drafts; add the `academic_input_changed` recovery
+  screen.
+- D5: the service worker caches the app shell and offline page only, never authenticated responses.
+- D6: the owner runs the live Gemini verification after F3.
+- D7: FastAPI `/docs` stays enabled locally and in staging; export OpenAPI JSON into the evidence pack.
+- D8: Neon PostgreSQL with RLS plus Firebase Authentication (no Firestore). F4 produces the ERD,
+  schema, Data Dictionary and an architectural justification for the CdM guide (Chapters 1–6,
+  Appendices A–I, six subjects). The owner places the guide in `docs/reference/` before F4.
+- D9: implement **Slice F1 only**, then stop before F2.
+
+Execution scope: F1 frontend, tests and docs. The D3 backend mail and logging work stays in F3.

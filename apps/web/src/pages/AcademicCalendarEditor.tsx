@@ -6,6 +6,8 @@ import { liveFetch } from '../config/runtime-config';
 import { appMode } from '../config/runtime-config';
 import { institutionalRequest } from '../lib/institutional-api';
 import { addDays } from '../lib/calendar-model';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 export function AcademicCalendarEditor({
   snapshot,
   onSaved,
@@ -23,7 +25,7 @@ export function AcademicCalendarEditor({
   const [midterm, setMidterm] = useState(c?.phases?.find((p) => p.name === 'midterm')?.end ?? '');
   const [days, setDays] = useState(c?.instructional_days ?? [0, 1, 2, 3, 4, 5]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -74,7 +76,7 @@ export function AcademicCalendarEditor({
         );
       onSaved(p.data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Calendar save failed');
+      setError(e, 'Calendar save failed');
     } finally {
       setBusy(false);
     }
@@ -147,10 +149,10 @@ export function AcademicCalendarEditor({
         <p id="academic-calendar-days-help" className="muted">
           Select the actual teaching days, including Saturday/Sunday only if they are approved.
         </p>
+        <FailureBanner failure={error} />
         <Button disabled={busy || days.length === 0} loading={busy}>
           {busy ? 'Saving calendar…' : 'Save academic calendar'}
         </Button>
-        {error && <p role="alert">{error}</p>}
       </form>
     </details>
   );

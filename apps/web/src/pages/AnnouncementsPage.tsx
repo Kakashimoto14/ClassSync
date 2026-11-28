@@ -5,6 +5,8 @@ import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import type { UserRole } from '../types/ui';
 import { PageHeader } from '../components/layout/PageHeader';
 import './triage.css';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 interface Announcement {
   id: string;
@@ -18,7 +20,8 @@ const audiences: UserRole[] = ['student', 'teacher', 'administrator'];
 
 export function AnnouncementsPage({ role }: { role: UserRole }) {
   const [rows, setRows] = useState<Announcement[] | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
+  const [formError, setFormError] = useFailure();
   const [notice, setNotice] = useState('');
   const [refresh, reload] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -38,10 +41,10 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
         if (!controller.signal.aborted) setRows(value.announcements);
       })
       .catch((failure) => {
-        if (!controller.signal.aborted) setError(failure.message);
+        if (!controller.signal.aborted) setError(failure);
       });
     return () => controller.abort();
-  }, [role, refresh]);
+  }, [role, refresh, setError]);
   function clear() {
     edit(null);
     setTitle('');
@@ -52,7 +55,7 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
-    setError('');
+    setFormError('');
     setNotice('');
     try {
       await institutionalRequest<Announcement>(
@@ -72,7 +75,7 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
       setNotice(editing ? 'Announcement updated.' : 'Announcement published.');
       reload((value) => value + 1);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Announcement not confirmed.');
+      setFormError(failure, 'Announcement not confirmed.');
       if ([401, 403].includes((failure as { status?: number }).status ?? 0)) setRows(null);
     } finally {
       setBusy(false);
@@ -92,7 +95,7 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
       setNotice('Announcement archived.');
       reload((value) => value + 1);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Archive not confirmed.');
+      setError(failure, 'Archive not confirmed.');
       if ([401, 403].includes((failure as { status?: number }).status ?? 0)) setRows(null);
     } finally {
       setBusy(false);
@@ -151,7 +154,7 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
           <p>Current notices from your university.</p>
         </>
       )}
-      {error && <p role="alert">{error}</p>}
+      <FailureBanner failure={error} />
       {notice && <p role="status">{notice}</p>}
       {!campus && refreshButton}
       {campus && (
@@ -200,6 +203,7 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
                 </label>
               ))}
             </fieldset>
+            <FailureBanner failure={formError} />
             <Button loading={busy} disabled={busy || !audience.length}>
               {busy ? 'Saving…' : editing ? 'Save announcement' : 'Publish announcement'}
             </Button>

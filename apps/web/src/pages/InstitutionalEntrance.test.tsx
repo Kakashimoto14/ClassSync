@@ -74,13 +74,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-it('shows the CdM campus access login and a non-production verification widget', async () => {
+it('shows the CdM campus access login without a human check until one is needed', async () => {
   entrance();
   expect(screen.getByRole('heading', { name: 'Welcome to ClassSync' })).toBeInTheDocument();
   expect(screen.getByText('CAMPUS ACCESS')).toBeInTheDocument();
   expect(screen.getAllByText('Signing in for the first time?')).toHaveLength(1);
   expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Complete human verification' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Complete human verification' })).not.toBeInTheDocument();
   expect(screen.queryByText(/sample agenda/i)).not.toBeInTheDocument();
   const google = screen.getByRole('button', { name: 'Continue with Google' });
   expect(google.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
@@ -120,7 +120,6 @@ it('offers one login, refreshes the server-authorized session after sign-in, and
     'aria-pressed',
     'true',
   );
-  completeHumanVerification();
   fireEvent.click(screen.getByRole('button', { name: 'Sign in to ClassSync →' }));
   await waitFor(() =>
     expect(actions.signIn).toHaveBeenCalledWith(
@@ -236,6 +235,7 @@ it('offers Google sign-in and delegates identity verification to the server sess
   actions.google.mockResolvedValue({ user: { getIdToken: vi.fn().mockResolvedValue('id-token') } });
   actions.verifyGoogle.mockResolvedValue(undefined);
   entrance();
+  fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
   completeHumanVerification();
   fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
   await waitFor(() => expect(actions.google).toHaveBeenCalledWith('test-token'));
@@ -329,7 +329,7 @@ it('keeps polling when a half-second tick still rounds to the same cooldown seco
 
 it('surfaces a human-verification error instead of silently blocking valid credentials', async () => {
   entrance();
-  fireEvent.change(screen.getByLabelText('Student Number or Email'), { target: { value: 'student@example.com' } });
+  fireEvent.change(screen.getByLabelText('Student Number or Email'), { target: { value: '23-01425' } });
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Synthetic-password-42!' } });
   fireEvent.click(screen.getByRole('button', { name: 'Sign in to ClassSync →' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Complete the human verification check before continuing.');

@@ -308,7 +308,15 @@ input[aria-invalid='true'],
 select[aria-invalid='true'],
 textarea[aria-invalid='true'],
 .password-field:has([aria-invalid='true']) {
-  border-color: var(--danger);
+  border-color: var(--status-danger);
+}
+/* An invalid field stays red while focused, so the error is not hidden by the focus ring. */
+input[aria-invalid='true']:focus-visible,
+select[aria-invalid='true']:focus-visible,
+textarea[aria-invalid='true']:focus-visible,
+.password-field:has([aria-invalid='true']):focus-within {
+  outline-color: var(--status-danger);
+  box-shadow: var(--invalid-shadow);
 }
 input[type='checkbox'] {
   accent-color: var(--primary);

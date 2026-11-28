@@ -14,6 +14,8 @@ import type { TurnstileWidgetHandle } from '../auth/TurnstileWidget';
 import type { UserRole } from '../types/ui';
 import { PageHeader } from '../components/layout/PageHeader';
 import './account-profile.css';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 export function AccountProfilePage({
   role,
@@ -26,7 +28,7 @@ export function AccountProfilePage({
   const [profile, setProfile] = useState<AccountProfile | null>(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   const [notice, setNotice] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
   const turnstileRef = useRef<TurnstileWidgetHandle>(null);
@@ -45,13 +47,14 @@ export function AccountProfilePage({
         else unsubscribe = stop;
       })
       .catch(() => {
-        if (!closed) setError('Your account information is unavailable. Refresh or sign in again.');
+        if (!closed)
+          setError(new Error('Your account information is unavailable. Refresh or sign in again.'));
       });
     return () => {
       closed = true;
       unsubscribe?.();
     };
-  }, []);
+  }, [setError]);
   const authorized =
     university.state.status === 'authorized' &&
     university.state.membership.role === role &&
@@ -70,10 +73,9 @@ export function AccountProfilePage({
     } catch (failure) {
       setError(
         (failure as { code?: string }).code?.startsWith('auth/')
-          ? 'Your name could not be saved. Check your connection or sign in again.'
-          : failure instanceof Error
-            ? failure.message
-            : 'Name not confirmed.',
+          ? new Error('Your name could not be saved. Check your connection or sign in again.')
+          : failure,
+        'Name not confirmed.',
       );
     } finally {
       setBusy(false);
@@ -110,7 +112,7 @@ export function AccountProfilePage({
           )
         }
       />
-      {error && <p role="alert">{error}</p>}
+      <FailureBanner failure={error} />
       {notice && <p role="status">{notice}</p>}
       {!authorized ? (
         error ? (

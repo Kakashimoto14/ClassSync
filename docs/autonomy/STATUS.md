@@ -3563,3 +3563,49 @@ IMPLEMENTED-UNVERIFIED / open: not rendered: Student room detail, Teacher reques
 room detail, preview-role screens, verification/onboarding and email-link screens. Real Turnstile
 sizing, real sign-in and live data; native 200% zoom, 390/768/1024px, physical touch devices and
 screen readers. Next: owner reviews and commits E3, the last Phase E slice.
+
+### 29 November 2026 — Phase F, Slice F1: trust and feedback foundation (local only)
+
+Worktree: `C:\Projects\ClassSync`, branch `main`, base/current HEAD `787ef7e` (uncommitted). No
+commit, push, deployment, migration, backend change or new npm package; no Neon, Firebase, Render,
+Resend, Cloudflare or Gemini contact. F2 not started.
+
+IMPLEMENTED: cobalt focus tokens with red only on `aria-invalid`; lazy-safe `AlertBanner`,
+`FailureBanner`, `FieldError` and `describeFailure`/`useFailure` (input versus system failures, Retry
+only for system or load failures); `Button loading` now also disables; onboarding errors render
+beside their own submit button, take focus and scroll into view, state when the spent one-time
+Turnstile token was replaced, and a synchronous in-flight guard stops double submits; verify-email
+screen has the Spam/Junk hint, a resend confirmation and the wrong-email sign-out (lands on Create
+account); Turnstile widget has Retry, error code, 15 s load timeout and one script tag; email sign-in
+no longer shows or calls Turnstile (student-number sign-in, recovery and Google still do, Google on
+demand); 31 bare or colour-only error renders converted; account errors keep their HTTP status.
+
+VERIFIED locally: new tests were run first against the old code (11 failures plus two missing
+modules, 31 bare renders found). After the change: `npm run lint`, `npm run typecheck`,
+`npm run test:web` (96 files, 1,185 passed), `npm run build`, `node scripts/check_bundle_budget.mjs`
+(main entry **89,253 bytes** raw; before 87,712; soft stop 98,000; limit 101,376),
+`git diff --check`. Python tests were not run (no backend change).
+
+Rendered check (built-in browser, plain dev server without Firebase configuration, temporary
+`.claude/launch.json` removed afterwards): sign-in at the pane size and 375 px; focused field outline,
+border and halo computed as `rgb(30, 64, 175)`; with `aria-invalid` set for inspection they computed
+as `rgb(220, 38, 38)`; no verification widget for email entry; no external resource requests; no
+horizontal overflow at 375 px.
+
+Existing assertions changed because the behaviour was replaced: email sign-in tests no longer expect a
+verification widget; Google sign-in now completes the check after the first click; onboarding format
+and human-check messages are a field error and an alert instead of a status paragraph.
+
+Residual risks and limits:
+- Email sign-in is now protected only by Firebase Authentication throttling. The Gateway never sees
+  that request, so backend rate limiting does not apply to it.
+- Verification sending is still asynchronous (202 before delivery). The UI says the email was
+  "requested", but a provider failure stays invisible until F3.
+- `/api/v1/auth/verify-turnstile` no longer has a web caller; removal or retention is an F3 choice.
+- A Turnstile token is single-use, so it is replaced after every request that reached the server.
+  The audit's F1 example ("submit again without redoing Turnstile") was wrong.
+
+IMPLEMENTED-UNVERIFIED / open: onboarding, verify-email, Admin, Teacher and Student screens were not
+rendered (component tests only); real Turnstile, error 300010, Google popup and live sign-in; native
+200% zoom, 360/390/768/1024/1440 sweep beyond the sign-in page, physical devices and screen readers.
+Next: owner reviews F1; F2 awaits approval to start.

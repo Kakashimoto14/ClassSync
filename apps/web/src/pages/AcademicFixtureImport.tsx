@@ -4,6 +4,8 @@ import { Button } from '../components/ui/Button';
 import { env } from '../lib/env';
 import { liveFetch } from '../config/runtime-config';
 import { addDays } from '../lib/calendar-model';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 export function AcademicFixtureImport() {
   const navigate = useNavigate();
@@ -19,7 +21,7 @@ export function AcademicFixtureImport() {
   const [end, setEnd] = useState('2026-12-31');
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!review) {
@@ -62,7 +64,7 @@ export function AcademicFixtureImport() {
       if (!response.ok) throw new Error(payload.error?.message ?? JSON.stringify(payload.detail));
       navigate(`/admin/ai-scheduling?period=${payload.data.period.id}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Import failed');
+      setError(e, 'Import failed');
     } finally {
       setBusy(false);
     }
@@ -194,10 +196,10 @@ export function AcademicFixtureImport() {
             </Button>
           </section>
         )}
-        <Button disabled={busy}>
+        <FailureBanner failure={error} />
+        <Button loading={busy}>
           {busy ? 'Importing…' : review ? 'Import sample period' : 'Review sample setup'}
         </Button>
-        {error && <p role="alert">{error}</p>}
       </form>
     </details>
   );

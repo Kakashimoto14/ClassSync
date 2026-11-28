@@ -8,6 +8,8 @@ import { downloadCsv, toCsv } from '../lib/csv';
 import { Button } from '../components/ui/Button';
 import { Modal } from '../components/ui/Modal';
 import './admin-operations.css';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 const MAX_BYTES = 1_048_576;
 const readText = (file: File) =>
@@ -30,7 +32,7 @@ export function RosterImportDialog({
   const [csv, setCsv] = useState('');
   const [preview, setPreview] = useState<RosterImportPreview | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -38,7 +40,7 @@ export function RosterImportDialog({
     try {
       await action();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The import could not be completed.');
+      setError(cause, 'The import could not be completed.');
     } finally {
       setBusy(false);
     }
@@ -103,7 +105,7 @@ export function RosterImportDialog({
           <input type="file" accept=".csv,text/csv" disabled={busy} onChange={(event) => choose(event.target.files?.[0])} />
         </label>
         {busy && <p role="status">Working…</p>}
-        {error && <p role="alert" className="scheduler-error">{error}</p>}
+        <FailureBanner failure={error} />
         {preview && (
           <>
             <p role="status">

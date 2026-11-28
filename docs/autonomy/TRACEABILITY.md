@@ -1,5 +1,20 @@
 # Requirements -> implementation -> evidence
 
+### 29 November 2026 — Phase F / Slice F1
+
+| Requirement | Implementation / evidence | Current status |
+| --- | --- | --- |
+| Cobalt focus, red only when invalid (D1) | `tokens.css`, `styles.css`, entrance and student styles; `phase-f1-styles.test.ts` | VERIFIED by Vitest and computed styles on the sign-in field |
+| Shared alert, field error and failure classification | `AlertBanner.tsx`, `failure.ts`; their tests | VERIFIED by Vitest |
+| No bare or colour-only error paragraphs (31) | pages listed in STATUS; source-scan test | VERIFIED by source scan; individual screens not rendered |
+| Unmatched student record shown beside submit, focused | `AccountOnboardingPanel.tsx`; `AccountOnboardingPanel.phase-f1.test.tsx` | VERIFIED by Vitest with mocked API |
+| One request per double submit; loading disables | same panel, `Button.tsx` | VERIFIED by Vitest |
+| Spam/Junk hint, resend banner, wrong-email sign-out (D3 UI) | same panel, `InstitutionalEntrance.tsx`; F1 tests | VERIFIED by Vitest; live email not verified |
+| Turnstile Retry, error code, timeout, one script (D2) | `TurnstileWidget.tsx`; `TurnstileWidget.phase-f1.test.tsx` | VERIFIED by Vitest with a stubbed widget; live Cloudflare not verified |
+| No Turnstile on email sign-in; kept where server-verified (D2) | `InstitutionalEntrance.tsx`; `InstitutionalEntrance.phase-f1.test.tsx` | VERIFIED by Vitest; widget absence also rendered |
+| Verification send reports provider failure; template; logging (D3 backend) | Slice F3 | PLANNED |
+| Main entry at most 101,376 bytes | budget script | VERIFIED: 89,253 bytes |
+
 ### 28 November 2026 — Phase D / Slice D2
 
 | Requirement | Implementation / evidence | Current status |

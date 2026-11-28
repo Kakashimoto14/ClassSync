@@ -3,6 +3,8 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '../components/ui/Button';
 import { accountRequest as requestAccount } from './account-actions';
 import { isValidAccountEmail, normalizeAccountEmail } from './student-number';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 interface Claim {
   uid: string;
@@ -36,14 +38,16 @@ export function AccountAdministrationPanel({ uid }: { uid: string }) {
   const [revokeUid, setRevokeUid] = useState('');
   const [revision, setRevision] = useState('');
   const [message, setMessage] = useState('');
+  const [failure, setFailure] = useFailure();
   const [busy, setBusy] = useState(false);
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
     setMessage('');
+    setFailure('');
     try {
       await work();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Account service unavailable.');
+      setFailure(error, 'Account service unavailable.');
     } finally {
       setBusy(false);
     }
@@ -85,6 +89,7 @@ export function AccountAdministrationPanel({ uid }: { uid: string }) {
       <Button disabled={busy} onClick={() => void run(load)}>
         Load account requests
       </Button>
+      <FailureBanner failure={failure} />
       <p role="status">{message}</p>
       {claims.length > 0 && (
         <>

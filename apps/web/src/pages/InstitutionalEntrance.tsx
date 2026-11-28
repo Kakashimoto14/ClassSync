@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from 'react';
-import { AlertCircle, CircleAlert } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { ClassSyncLogo } from '../components/brand/ClassSyncLogo';
 import { ClassSyncPageLoader } from '../components/loading/ClassSyncLoading';
 import { Button } from '../components/ui/Button';
+import { AlertBanner, FieldError } from '../components/ui/AlertBanner';
 import { validateLogin, workspaceDestination, type LoginValidationErrors } from '../auth/access';
 import {
   accountError,
@@ -11,7 +12,6 @@ import {
   recoverPassword,
   signInWithGoogle,
   signInToAccount,
-  verifyHumanChallenge,
   completePasswordReset,
   verifyPasswordResetCode,
   completeGoogleRedirectSignIn,
@@ -49,6 +49,8 @@ const invitePath = '/auth/teacher-invite';
 const verifyPath = '/auth/verify';
 const onboardingPath = '/auth/student-onboarding';
 const accountPath = '/auth/account';
+// Set by "use another email" so signing out lands on account creation.
+const AFTER_SIGN_OUT = 'classsync.after-signout';
 const STUDENT_ID_PATTERN = /^[0-9]{2}-[0-9]{5}$/;
 
 export function EntranceLayout({ children }: { children: ReactNode }) {
@@ -98,7 +100,8 @@ export function InstitutionalEntrance() {
   const statusHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     statusHeading.current?.focus();
-  }, [path]);
+    if (!statusPage) sessionStorage.removeItem(AFTER_SIGN_OUT);
+  }, [path, statusPage]);
   useEffect(() => {
     if (mode !== 'login' && mode !== 'recovery') return;
     const controller = new AbortController();
@@ -123,7 +126,10 @@ export function InstitutionalEntrance() {
       <Navigate
         replace
         to={{
-          pathname: '/auth/login',
+          pathname:
+            !invited && sessionStorage.getItem(AFTER_SIGN_OUT) === 'signup'
+              ? '/auth/signup'
+              : '/auth/login',
           search: invited ? '?returnTo=%2Fauth%2Fteacher-invite' : search,
         }}
       />
@@ -251,6 +257,8 @@ function CredentialsForm({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [googleCheck, setGoogleCheck] = useState(false);
+  const [googleError, setGoogleError] = useState('');
   const turnstileRef = useRef<TurnstileWidgetHandle>(null);
   const onTurnstileToken = useCallback((value: string) => setTurnstileToken(value), []);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -266,6 +274,12 @@ function CredentialsForm({
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const session = useUniversitySession();
   const switchable = (mode === 'login' || signup) && !invited;
+  // Only routes whose server verifies the token ask for it: student-number sign-in, Google and recovery.
+  const formCheck = recovery || (mode === 'login' && STUDENT_ID_PATTERN.test(email.trim()));
+  const needsCheck = formCheck || (mode === 'login' && googleCheck);
+  useEffect(() => {
+    if (!needsCheck) setTurnstileToken('');
+  }, [needsCheck]);
 
   const [shownMode, setShownMode] = useState(mode);
   if (shownMode !== mode) {
@@ -275,6 +289,8 @@ function CredentialsForm({
     setError('');
     setNotice('');
     setVisible(false);
+    setGoogleCheck(false);
+    setGoogleError('');
     if (signup || resetting) setTurnstileToken('');
     if (resetting || shownMode === 'reset') {
       setPassword('');
@@ -372,11 +388,12 @@ function CredentialsForm({
       validation.confirmation = 'Enter the same password again.';
     setErrors(validation);
     setError('');
+    setGoogleError('');
     setNotice('');
     if (validation.email) return emailField.current?.focus();
     if (validation.password) return passwordField.current?.focus();
     if (validation.confirmation) return confirmationField.current?.focus();
-    if ((mode === 'login' || recovery) && !turnstileToken) {
+    if (formCheck && !turnstileToken) {
       setError('Complete the human verification check before continuing.');
       return;
     }
@@ -399,7 +416,6 @@ function CredentialsForm({
         if (studentNumberLogin) {
           await signInToAccount(email.trim(), password, turnstileToken);
         } else {
-          await verifyHumanChallenge(turnstileToken);
           await signInToAccount(normalizedEmail, password);
         }
         session.refresh();
@@ -418,13 +434,17 @@ function CredentialsForm({
           ? 'The password could not be changed. Request a new reset link and try again.'
           : mode === 'login' && studentNumberLogin
           ? 'Invalid student number or password.'
+          : (failure as { code?: string }).code === 'auth/too-many-requests'
+            ? accountError(failure)
+          : (failure as { code?: string }).code === 'auth/network-request-failed'
+            ? 'We could not reach the sign-in service. Check your connection, then try again.'
           : mode === 'login'
             ? 'We could not sign you in. Check your email and password, or try resetting your password.'
           : recovery
             ? 'We could not reach the reset service. Please try again in a moment.'
           : accountError(failure),
       );
-      if ((mode === 'login' || recovery) && turnstileToken) {
+      if (formCheck && turnstileToken) {
         setTurnstileToken('');
         turnstileRef.current?.reset();
       }
@@ -435,13 +455,15 @@ function CredentialsForm({
 
   async function continueWithGoogle() {
     if (busy) return;
+    setError('');
+    setNotice('');
     if (!turnstileToken) {
-      setError('Complete the human verification check first.');
+      setGoogleCheck(true);
+      setGoogleError('Complete the check, then select Continue with Google again.');
       return;
     }
     setBusy(true);
-    setError('');
-    setNotice('');
+    setGoogleError('');
     try {
       // Call Firebase synchronously from this gesture before any network await.
       const popupPromise = signInWithGoogle(turnstileToken);
@@ -452,7 +474,7 @@ function CredentialsForm({
       }
     } catch (failure) {
       await Promise.resolve(session.signOut()).catch(() => undefined);
-      setError(accountError(failure));
+      setGoogleError(accountError(failure));
       if (turnstileToken) {
         setTurnstileToken('');
         turnstileRef.current?.reset();
@@ -532,11 +554,7 @@ function CredentialsForm({
               setErrors({ ...errors, email: undefined });
             }}
           />
-          {errors.email && (
-            <p id="entrance-email-error" className="entrance-error">
-              {errors.email}
-            </p>
-          )}
+          <FieldError id="entrance-email-error">{errors.email}</FieldError>
         </div>}
         {!recovery && (
           <div className="auth-field">
@@ -575,11 +593,7 @@ function CredentialsForm({
                 Use the checklist to create a strong password.
               </p>
             )}
-            {errors.password && (
-              <p id="entrance-password-error" className="entrance-error">
-                {errors.password}
-              </p>
-            )}
+            <FieldError id="entrance-password-error">{errors.password}</FieldError>
           </div>
         )}
         {(signup || resetting) && (
@@ -603,11 +617,7 @@ function CredentialsForm({
                 setErrors({ ...errors, confirmation: undefined });
               }}
             />
-            {errors.confirmation && (
-              <p id="entrance-confirm-error" className="entrance-error">
-                {errors.confirmation}
-              </p>
-            )}
+            <FieldError id="entrance-confirm-error">{errors.confirmation}</FieldError>
           </div>
         )}
         {(signup || resetting) && (
@@ -616,18 +626,13 @@ function CredentialsForm({
           </Suspense>
         )}
         {resetting && resetCodeChecking && <p role="status">Checking your password reset link…</p>}
-        {(mode === 'login' || recovery) && <TurnstileWidget ref={turnstileRef} onToken={onTurnstileToken} />}
+        {formCheck && <TurnstileWidget ref={turnstileRef} onToken={onTurnstileToken} />}
         {connecting && busy && (
           <p className="connected-entrance__connecting" role="status">
             Connecting to ClassSync server…
           </p>
         )}
-        {error && (
-          <div className="connected-entrance__alert" role="alert">
-            <AlertCircle size={17} aria-hidden="true" />
-            <span>{error}</span>
-          </div>
-        )}
+        {error && <AlertBanner focus={error}>{error}</AlertBanner>}
         {notice && (
           <p className="entrance-notice" role="status">
             {notice}
@@ -650,6 +655,10 @@ function CredentialsForm({
       {mode === 'login' && !invited && (
         <div className="connected-entrance__first-time">
           <span className="connected-entrance__divider">or</span>
+          {googleCheck && !formCheck && (
+            <TurnstileWidget ref={turnstileRef} onToken={onTurnstileToken} />
+          )}
+          {googleError && <AlertBanner focus={googleError}>{googleError}</AlertBanner>}
           <Button type="button" variant="secondary" disabled={busy || !serviceAvailable} onClick={continueWithGoogle}>
             <GoogleMark />
             Continue with Google

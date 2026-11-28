@@ -17,6 +17,8 @@ import {
   type IssueCategory,
 } from '../lib/facility-issues';
 import './teacher-workspace.css';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 export function TeacherIssueReportPage() {
   const workspace = useScheduleWorkspace('teacher');
@@ -26,7 +28,7 @@ export function TeacherIssueReportPage() {
   const [description, setDescription] = useState('');
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   const [notice, setNotice] = useState('');
   const [issues, setIssues] = useState<FacilityIssue[] | null>(null);
   const [listError, setListError] = useState('');
@@ -107,7 +109,6 @@ export function TeacherIssueReportPage() {
     <div className="issue-report">
       <section className="issue-report__form" aria-busy={busy} aria-labelledby="new-issue-heading">
         <h2 id="new-issue-heading">New report</h2>
-        {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         {workspace.error && (
           <InlineError
@@ -191,6 +192,9 @@ export function TeacherIssueReportPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
+          </div>
+          <div className="issue-form__wide">
+            <FailureBanner failure={error} />
           </div>
           <Button
             type="submit"

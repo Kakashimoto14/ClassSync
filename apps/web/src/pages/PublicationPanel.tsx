@@ -10,6 +10,8 @@ import type { DraftDetail } from '../lib/scheduling-api';
 import { Link, useSearchParams } from 'react-router-dom';
 import { institutionalRequest } from '../lib/institutional-api';
 import type { ClassroomRequest } from './ClassroomRequestsPage';
+import { FailureBanner } from '../components/ui/AlertBanner';
+import { useFailure } from '../lib/failure';
 
 type Version = {
   id: string;
@@ -55,7 +57,7 @@ function PublicationContent({
   const [revision, setRevision] = useState(0);
   const [versions, setVersions] = useState<Version[]>([]);
   const [state, setState] = useState('draft');
-  const [error, setError] = useState('');
+  const [error, setError] = useFailure();
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -188,7 +190,7 @@ function PublicationContent({
         }
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Publication not confirmed');
+      setError(e, 'Publication not confirmed');
       const status = (e as { status?: number }).status;
       setState(
         status === 409 || status === 422
@@ -287,7 +289,7 @@ function PublicationContent({
           onRetry={() => setAttempt((value) => value + 1)}
         />
       )}
-      {error && <p role="alert">{error}</p>}
+      <FailureBanner failure={error} />
       {appMode === 'institutional' && (
         <p>
           <Link to="/admin/requests">Review Teacher classroom requests</Link>
