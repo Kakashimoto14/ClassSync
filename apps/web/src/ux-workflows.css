@@ -38,41 +38,6 @@
   background: var(--surface);
   border-radius: 12px;
 }
-.ux-next-class {
-  padding: 20px;
-  border: 1px solid var(--line);
-  border-top: 3px solid var(--primary);
-  border-radius: 18px;
-  background: var(--surface);
-  display: grid;
-  gap: 10px;
-}
-.ux-next-class h2 {
-  font-size: clamp(1.25rem, 3vw, 1.75rem);
-  line-height: 1.25;
-}
-.ux-next-class p {
-  margin: 0;
-  font-size: 14px;
-}
-.ux-next-caption {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 12px;
-}
-.ux-next-caption strong {
-  color: var(--primary);
-}
-.ux-next-room {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 700;
-  padding-top: 6px;
-}
 .ux-section-heading {
   display: flex;
   align-items: center;
@@ -316,9 +281,6 @@
   }
   .ux-context-controls > details {
     grid-column: 1/-1;
-  }
-  .ux-next-class {
-    padding: 28px;
   }
 }
 @media (max-width: 767px) {

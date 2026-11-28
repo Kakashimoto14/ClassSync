@@ -3509,3 +3509,57 @@ zoom, 390/768/1024px, coarse-pointer 44px, screen readers (including stacked pho
 import dialog and record editor forms not visually reviewed. `/admin/rooms`,
 `/admin/academic/resources` editor, notifications, profile and settings were outside the listed E2
 routes or only palette-inherited. Next: owner reviews and commits E2; E3 awaits a separate session.
+
+### 28 November 2026 — Phase E, Slice E3: Teacher and Student workspaces, final QA (local only)
+
+Slice E2 is committed on `main` as `cbefa24` (its entry above was written before the commit).
+Worktree: `C:\Projects\ClassSync`, branch `main`, base/current HEAD `cbefa24` (E3 uncommitted). No
+commit, push, deployment, migration or new npm package; no Neon, Firebase, Render, Resend or Gemini
+contact.
+
+IMPLEMENTED: lazy `UpNextHero` (Teacher: Request room change and Report room issue, prefilled, only
+for published university timetables; Student: Find room and Export .ics); Teacher schedule as
+`PageHeader`, command bar and `WeekGrid`/agenda with one-click export; Student Home Week view and My
+Schedule week view on `WeekGrid` with 12-hour times; one building chip row for Find Room with
+labelled occupancy pills; urgent changes visually separated from announcements; re-laid-out updates,
+issue report, profile/settings and registration scanner; student styles tokenised and moved out of
+the entry; sign-in autofocus only for `(pointer: fine)`.
+
+Found during the rendered sweep and fixed: Teacher Change Requests had no page heading; the updates
+date field had no visible label; the 12-hour hero time overflowed its rail; "1 classes" in the
+schedule day strip; at 360px the sign-in card was narrower than a 300px verification widget and the
+password toggle was 42px under a coarse pointer.
+
+VERIFIED locally: `npm run lint`, `npm run typecheck`, `npm run test:web` (90 files, 1,162 passed),
+`npm run build`, `node scripts/check_bundle_budget.mjs` (main entry **87,712 bytes** raw; E2:
+87,264; soft stop 98,000; limit 101,376), `git diff --check`. Intermittent under load: one full run
+failed `AdminOperations` "blocks commit while any row is invalid" (passed alone and in the next full
+run); an earlier run hit 5-second timeouts in `RoomNavigation` and `StructuredCalendarPage` (passed
+on rerun; room test durations matched with and without the new chips).
+
+Rendered check in the built-in browser through a temporary harness (in-memory sample data, stubbed
+session and verification widget, no env files; harness and `.claude/launch.json` removed): main
+Teacher and Student routes and sign-in/sign-up at 1440x900, 1280x720 and 360x780 (auth: sign-in at
+1440 and 360, sign-up at 1280 and 360) showed no horizontal page overflow, no clipped controls and
+one h1 each. The 360px emulation reported a coarse pointer; the audited controls were at least 43px tall; the password toggle was measured at 44px
+after its fix, and sign-in did not take focus. A solid focus outline was observed.
+
+Existing assertions changed because the behaviour was replaced: the overnight class test in
+`StudentSchedule.test.tsx` now reads the shared matrix (and two "no grid" checks); two entrance
+tests declare a fine pointer before expecting autofocus.
+
+Choices to review:
+- The Teacher month calendar and its day/week/month view select are replaced by week navigation, a
+  date field, matrix/agenda and an export range select.
+- The old month calendar stays in `RoleScheduleWorkspace` for the non-routed Student path that
+  existing date-context tests exercise; remove it together with those tests.
+- Occupancy keeps the labels "No class", "Occupied" and "Reserved" rather than "Free" and
+  "Restricted": student and teacher results do not check reservations.
+- The alerts list keeps newest-first order, so an announcement can sit above an urgent change.
+- My Schedule on phones hides the day strip and selected-day list in week view.
+- Preview-role dashboards received only the header and accent treatment.
+
+IMPLEMENTED-UNVERIFIED / open: not rendered: Student room detail, Teacher request create/detail,
+room detail, preview-role screens, verification/onboarding and email-link screens. Real Turnstile
+sizing, real sign-in and live data; native 200% zoom, 390/768/1024px, physical touch devices and
+screen readers. Next: owner reviews and commits E3, the last Phase E slice.

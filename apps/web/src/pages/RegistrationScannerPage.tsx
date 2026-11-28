@@ -541,7 +541,7 @@ function PrivateScanner() {
                   >
                     Add a course
                   </Button>
-                  <Button type="submit" disabled={busy}>
+                  <Button type="submit" variant={match ? 'secondary' : 'primary'} disabled={busy}>
                     Find my classes
                   </Button>
                 </div>

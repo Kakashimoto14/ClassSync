@@ -44,7 +44,7 @@ it('announces an unloaded month as pending instead of an empty schedule', async 
   fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
   expect(await screen.findByRole('status')).toHaveTextContent('Loading your schedule');
   expect(screen.queryByText('No classes on this day.')).not.toBeInTheDocument();
-  expect(document.querySelector('.student-calendar-desktop')).toBeNull();
+  expect(screen.queryByRole('grid')).not.toBeInTheDocument();
   release({ ...sample.calendar, occurrences: [] });
   expect(await screen.findByText('No classes on this day.')).toBeInTheDocument();
 });
@@ -81,9 +81,10 @@ it('keeps a class ending at midnight at its real duration', async () => {
       : { ...sample.calendar, occurrences: [overnight] },
   );
   show();
-  await waitFor(() => expect(document.querySelectorAll('.student-calendar-event')).toHaveLength(1));
-  expect(document.querySelector('.student-calendar-event')).toHaveStyle({ height: '86px' });
-  expect(document.querySelector('.student-calendar-grid')).toHaveStyle({ height: '1440px' });
+  const grid = await screen.findByRole('grid', { name: 'Weekly schedule' });
+  expect(within(grid).getAllByRole('article')).toHaveLength(1);
+  expect(within(grid).getByRole('article')).toHaveAccessibleName(/Fri, Oct 30 11:00 PM–12:00 AM/);
+  expect(within(grid).getByRole('rowheader')).toHaveTextContent('11:00 PM');
 });
 function show() {
   return render(
@@ -119,7 +120,7 @@ it('does not render a calendar or empty-success state when the backend is unavai
   );
   show();
   expect(await screen.findByRole('alert')).toHaveTextContent('Your schedule is unavailable');
-  expect(document.querySelector('.student-calendar-desktop')).toBeNull();
+  expect(screen.queryByRole('grid')).not.toBeInTheDocument();
   expect(screen.queryByText('No classes on this day.')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
 });

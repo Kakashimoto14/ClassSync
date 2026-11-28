@@ -118,20 +118,6 @@
 .class-session-footer .button {
   flex: 1;
 }
-.ux-next-time {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-.ux-next-time strong {
-  font-size: 24px;
-  font-variant-numeric: tabular-nums;
-}
-.ux-next-time span {
-  font-size: 13px;
-  color: var(--ink-soft);
-}
 .ux-subject-action {
   border: 0;
   padding: 0;

@@ -266,10 +266,16 @@ export function ClassroomRequestsPage({
   );
   const unavailable = detail && (missing || (requests !== null && !shown?.length));
   const campus = role === 'administrator';
-  const header = campus && (
+  const header = (
     <PageHeader
-      title={detail ? 'Classroom request' : 'Requests and issue reports'}
-      meta={<span>Teacher classroom changes and facility reports awaiting a decision.</span>}
+      title={detail ? 'Classroom request' : campus ? 'Requests and issue reports' : 'Classroom requests'}
+      meta={
+        <span>
+          {campus
+            ? 'Teacher classroom changes and facility reports awaiting a decision.'
+            : 'Your classroom change requests and the Administrator decisions on them.'}
+        </span>
+      }
     />
   );
   const tabs = campus && !detail && (

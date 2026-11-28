@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { TeacherRequestOverview } from '../components/scheduling/TeacherRequestOverview';
 import { Button } from '../components/ui/Button';
 import { ClassSessionDetails } from '../components/scheduling/ClassSessionDetails';
@@ -22,11 +22,13 @@ import {
 } from '../lib/presentation-sample';
 import { schedulingSandboxEnabled } from '../lib/scheduling-api';
 import { periodLabel, shouldAnnounceConnectionLoss } from '../lib/workspace-context';
+import { termLabel } from '../lib/student-presentation';
 import type { UserRole } from '../types/ui';
 import { suppliedAcademicProgramCatalog } from '../data/academic-program-catalog';
 import { INSTITUTES, instituteCode } from '../lib/program-scope';
 import { PublishedTimetable } from './PublishedTimetable';
 import { PageHeader } from '../components/layout/PageHeader';
+import { UpNextHero } from '../components/scheduling/UpNextHero';
 import '../components/scheduling/week-grid.css';
 
 const catalogInstitutes = new Map(
@@ -60,6 +62,8 @@ export function RoleScheduleWorkspace({
   const view = context.view ?? 'week';
   // The Administrator timetable has its own command bar and week matrix.
   const campus = role === 'administrator' && !dashboard;
+  // Teachers read their term as a week matrix or agenda list.
+  const teaching = role === 'teacher' && !dashboard;
   const isPresentation = context.mode === 'presentation';
   const isSample = schedulingSandboxEnabled || isPresentation;
   const settings = useRef<HTMLDetailsElement>(null);
@@ -115,6 +119,11 @@ export function RoleScheduleWorkspace({
     change({ date: d.toISOString().slice(0, 10) });
   }
   const unpublished = data?.status === 'not-published';
+  // Prefilled follow-ups exist only for the published university timetable.
+  const classActions =
+    role === 'teacher' && !isSample && context.mode === 'published' && !!context.period;
+  const nextRoomPath =
+    next && sessionRoomPath(role, next.room.id, { period: context.period, date: next.date });
   return (
     <section
       className={`structured-calendar ux-calendar ${dashboard ? 'is-dashboard' : ''}`}
@@ -151,16 +160,27 @@ export function RoleScheduleWorkspace({
         />
       )}
       {dashboard && (
-        <div className="ux-day-heading">
-          <p className="eyebrow">{calendarDateLabel(manilaToday())}</p>
-          <h1>
-            {role === 'teacher'
+        <PageHeader
+          title={
+            role === 'teacher'
               ? 'Your teaching day'
               : role === 'administrator'
                 ? 'Published timetable'
-                : 'Your day'}
-          </h1>
-        </div>
+                : 'Your day'
+          }
+          meta={<span>{calendarDateLabel(manilaToday())}</span>}
+        />
+      )}
+      {teaching && (
+        <PageHeader
+          title="My teaching schedule"
+          meta={
+            <>
+              <span>{scopeLabel}</span>
+              {data && <span>{termLabel(data.calendar)}</span>}
+            </>
+          }
+        />
       )}
       <div className="ux-context-bar">
         <span>
@@ -400,77 +420,56 @@ export function RoleScheduleWorkspace({
           </p>
         )}
       {dashboard && next && !error && (
-        <article
-          className="ux-next-class"
-          aria-label={role === 'teacher' ? 'Next teaching assignment' : 'Next class'}
-        >
-          <div className="ux-next-caption">
-            <strong>
-              {Date.parse(next.starts_at) <= now
-                ? 'In progress'
-                : role === 'teacher'
-                  ? 'Teaching next'
-                  : 'Next class'}
-            </strong>
-          </div>
-          <h2>
-            <button className="ux-subject-action" onClick={() => setSelected(next)}>
-              {next.subject.name}
-            </button>
-          </h2>
-          <div className="ux-next-time">
-            <strong>
-              {manilaTime(next.starts_at)}–{manilaTime(next.ends_at)}
-            </strong>
-            <span>{calendarDateLabel(next.date)}</span>
-          </div>
-          <p className="ux-next-room">
-            <MapPin size={18} />
-            {next.room.name}
-          </p>
-          <p>
-            {next.room.building}
-            {next.room.floor ? ` · ${next.room.floor}` : ''}
-          </p>
-          <p className="muted">
-            {role === 'student' ? `${facultyDisplayName(next.teacher.name)} · ` : ''}
-            {next.section.name}
-          </p>
-          {next.changed && <span className="ux-update">Schedule changed</span>}
-          <div className="draft-actions">
-            {role === 'teacher' && !isSample && context.mode === 'published' && context.period && (
-              <>
-                <Link className="button" to={teacherClassPath('room-change', context.period, next)}>
-                  Request room change
-                </Link>
-                <Link
-                  className="button button--secondary"
-                  to={teacherClassPath('issue', context.period, next)}
-                >
-                  Report room issue
-                </Link>
-              </>
-            )}
-            <Link
-              // The room-change action is the primary one when it is offered.
-              className={`button ${role === 'teacher' && !isSample && context.mode === 'published' && context.period ? 'button--secondary' : ''}`.trim()}
-              to={base + '/schedule'}
-            >
-              Open Schedule
-            </Link>
-            {sessionRoomPath(role, next.room.id) && (
+        <UpNextHero
+          label={role === 'teacher' ? 'Next teaching assignment' : 'Next class'}
+          status={
+            Date.parse(next.starts_at) <= now
+              ? 'In progress'
+              : role === 'teacher'
+                ? 'Teaching next'
+                : 'Next class'
+          }
+          next={{
+            time: `${manilaTime(next.starts_at)}–${manilaTime(next.ends_at)}`,
+            date: calendarDateLabel(next.date),
+            code: next.subject.code,
+            title: next.subject.name,
+            room: next.room.name,
+            place: `${next.room.building}${next.room.floor ? ` · ${next.room.floor}` : ''}`,
+            context: `${role === 'student' ? `${facultyDisplayName(next.teacher.name)} · ` : ''}${next.section.name}`,
+            changed: next.changed,
+            onOpen: () => setSelected(next),
+          }}
+          actions={
+            <>
+              {classActions && (
+                <>
+                  <Link className="button" to={teacherClassPath('room-change', context.period, next)}>
+                    Request room change
+                  </Link>
+                  <Link
+                    className="button button--secondary"
+                    to={teacherClassPath('issue', context.period, next)}
+                  >
+                    Report room issue
+                  </Link>
+                </>
+              )}
               <Link
-                className="button button--secondary"
-                to={sessionRoomPath(role, next.room.id, {
-                  period: context.period,
-                  date: next.date,
-                })!}
+                // The room-change action is the primary one when it is offered.
+                className={classActions ? 'button button--secondary' : 'button'}
+                to={base + '/schedule'}
               >
-                Room Details
+                Open Schedule
               </Link>
-            )}
-          </div>
-        </article>
+              {nextRoomPath && (
+                <Link className="button button--secondary" to={nextRoomPath}>
+                  Room Details
+                </Link>
+              )}
+            </>
+          }
+        />
       )}
       {dashboard && data && !unpublished && !next && !loading && !error && (
         <div className="workspace-card ux-empty">
@@ -490,20 +489,34 @@ export function RoleScheduleWorkspace({
           records={records}
           date={date}
           onDate={(value) => change({ date: value })}
-          institute={institute}
-          onInstitute={(value) => {
-            setInstitute(value);
-            setProgram('all');
+          scope={{
+            institute,
+            onInstitute: (value) => {
+              setInstitute(value);
+              setProgram('all');
+            },
+            program,
+            programIds,
+            onProgram: setProgram,
           }}
-          program={program}
-          programIds={programIds}
-          onProgram={setProgram}
           exportable={context.mode === 'published' && !loading}
           loading={loading}
           onSelect={setSelected}
         />
       )}
-      {!campus && !dashboard && data && !unpublished && (
+      {teaching && data && !unpublished && !error && (
+        <PublishedTimetable
+          role="teacher"
+          records={records}
+          date={date}
+          onDate={(value) => change({ date: value })}
+          exportable={context.mode === 'published' && !loading}
+          loading={loading}
+          onSelect={setSelected}
+        />
+      )}
+      {/* Not routed: Students use StudentSchedule. Kept for the shared date-context behaviour. */}
+      {!campus && !teaching && !dashboard && data && !unpublished && (
         <>
           <div className="calendar-toolbar">
             <Button variant="secondary" aria-label="Previous month" onClick={() => move(-1)}>
@@ -658,7 +671,12 @@ export function RoleScheduleWorkspace({
           )}
         </>
       )}
-      {!campus && data && !unpublished && !error && (!dashboard || agenda.length > 0) && (
+      {!campus &&
+        !teaching &&
+        data &&
+        !unpublished &&
+        !error &&
+        (!dashboard || agenda.length > 0) && (
         <section className="ux-agenda" aria-live="polite">
           <div className="ux-section-heading">
             <h2>{dashboard ? 'Remaining today' : calendarDateLabel(date)}</h2>

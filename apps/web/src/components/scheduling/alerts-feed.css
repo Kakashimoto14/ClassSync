@@ -1,9 +1,61 @@
-/* Published class changes read as urgent; announcements stay neutral. Lazy chunks only. */
-.alerts-feed { display: grid; gap: 12px; min-width: 0; }
-.alerts-feed > h2, .alerts-feed > p { margin: 0; }
-.alert-entry { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; border-left: 4px solid var(--line); }
-.alert-entry :is(h3, p) { margin: 0; }
-.alert-entry--urgent { border-left-color: var(--warning); background: var(--warning-soft, var(--surface)); }
-.alert-entry__label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-soft); font-size: .75rem; font-weight: 700; text-transform: uppercase; }
-.alert-entry--urgent .alert-entry__label { color: var(--warning); }
-.alert-entry__body { white-space: pre-wrap; }
+/* Published class changes read as urgent blocks; announcements stay quiet rows. Lazy chunks only. */
+.alerts-feed {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.alerts-feed > h2,
+.alerts-feed > p {
+  margin: 0;
+}
+.alerts-feed > h2 {
+  font-size: 1rem;
+}
+.alert-entry {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  color: var(--ink-primary);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.alert-entry :is(h3, p) {
+  margin: 0;
+}
+.alert-entry h3 {
+  font-size: 0.9375rem;
+}
+.alert-entry--urgent {
+  border: 1px solid var(--status-warning-border);
+  border-left: 4px solid var(--status-warning);
+  border-radius: var(--radius-control);
+  background: var(--status-warning-soft);
+}
+.alert-entry--notice {
+  border-bottom: 1px solid var(--border-subtle);
+}
+.alert-entry__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-secondary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.alert-entry--urgent .alert-entry__label {
+  color: var(--status-warning-ink);
+}
+.alert-entry__body {
+  white-space: pre-wrap;
+}
+.alert-entry :is(a, .text-action) {
+  justify-self: start;
+}
+@media (pointer: coarse) {
+  .alert-entry :is(a, .text-action) {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--control-h);
+  }
+}

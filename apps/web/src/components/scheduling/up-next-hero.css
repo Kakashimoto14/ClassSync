@@ -1,0 +1,172 @@
+/* Up Next hero: a time rail beside the class. Lazy Teacher and Student chunks only. */
+.up-next {
+  display: grid;
+  /* The rail grows to fit the longest 12-hour range on one line. */
+  grid-template-columns: minmax(170px, max-content) minmax(0, 1fr);
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+  box-shadow: var(--shadow-elevated);
+  overflow-wrap: anywhere;
+}
+.up-next p,
+.up-next h2,
+.up-next h3 {
+  margin: 0;
+}
+.up-next__when {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 18px;
+  border-right: 3px solid var(--brand-crimson);
+  background: var(--brand-crimson-soft);
+  color: var(--ink-primary);
+}
+.up-next .up-next__status {
+  color: var(--brand-crimson);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+.up-next .up-next__time {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: normal;
+}
+.up-next__date {
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+}
+.up-next__what {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px 20px;
+}
+.up-next__code {
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.up-next .up-next__what h3 {
+  font-size: 1.375rem;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.up-next h3 button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-primary);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+.up-next h3 button:hover {
+  text-decoration-color: var(--brand-crimson);
+}
+@media (pointer: coarse) {
+  .up-next h3 button {
+    min-height: var(--control-h);
+  }
+}
+.up-next__room {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+  color: var(--ink-primary);
+  font-size: 0.875rem;
+}
+.up-next__room span,
+.up-next__context {
+  color: var(--ink-secondary);
+}
+.up-next__context {
+  font-size: 0.875rem;
+}
+.up-next__changed {
+  color: var(--status-warning-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.up-next__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.up-next__actions .button {
+  width: auto;
+  min-height: var(--control-h);
+}
+.up-next__actions .draft-actions {
+  margin: 0;
+}
+.up-next--empty {
+  grid-template-columns: minmax(0, 1fr);
+}
+.up-next--empty .up-next__when {
+  padding: 14px 20px;
+  border-right: 0;
+  border-bottom: 3px solid var(--brand-crimson);
+}
+
+/* The preview dashboards' summary shares the hero's accent and actions. */
+.up-next-summary {
+  border-top: 3px solid var(--brand-crimson);
+}
+
+@media (max-width: 599px) {
+  .up-next {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .up-next__when {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    padding: 12px 16px;
+    border-right: 0;
+    border-bottom: 3px solid var(--brand-crimson);
+  }
+  .up-next__time {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .up-next__date {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .up-next__what {
+    padding: 16px;
+  }
+  .up-next__actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .up-next__actions :is(.button, .draft-actions .button) {
+    justify-content: center;
+    width: 100%;
+  }
+  .up-next__actions .draft-actions {
+    display: grid;
+    gap: 6px;
+  }
+}

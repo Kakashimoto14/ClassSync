@@ -1,4 +1,5 @@
 import { Button } from '../ui/Button';
+import { BuildingChips } from '../rooms/BuildingChips';
 import {
   roomFacilities,
   validMinimumCapacity,
@@ -22,7 +23,8 @@ export function RoomFilters({
   onInventoryChange: (value: string) => void;
 }) {
   const active = Object.entries(criteria).filter(([, value]) => value !== '');
-  const filterCount = active.filter(([key]) => key !== 'search').length;
+  // The building filter is always visible as chips, so it is not counted here.
+  const filterCount = active.filter(([key]) => key !== 'search' && key !== 'building').length;
   const options = (values: string[]) =>
     [...new Set(values)].sort().map((value) => <option key={value}>{value}</option>);
   const validCapacity = validMinimumCapacity(criteria.capacity);
@@ -50,19 +52,14 @@ export function RoomFilters({
           />
         </label>
       </div>
+      <BuildingChips
+        buildings={rooms.map((room) => room.building)}
+        value={criteria.building}
+        onChange={(value) => onChange('building', value)}
+      />
       <details className="discovery-filters__details">
         <summary>Filters{filterCount > 0 && ` (${filterCount})`}</summary>
         <div className="discovery-filters__fields">
-          <label>
-            Building or area
-            <select
-              value={criteria.building}
-              onChange={(event) => onChange('building', event.target.value)}
-            >
-              <option value="">All buildings / areas</option>
-              {options(rooms.map((room) => room.building))}
-            </select>
-          </label>
           {hasMetadata && (
             <>
               <label>

@@ -1,14 +1,14 @@
 .student-rooms-page {
   max-width: 1180px;
   margin-inline: auto;
-  color: var(--ink, #1c1b22);
+  color: var(--ink-primary);
 }
 .student-rooms-page .student-page-header {
   margin-bottom: 4px;
 }
 .student-rooms-intro {
   margin: 0 0 22px;
-  color: #626575;
+  color: var(--ink-secondary);
   font-size: 14px;
 }
 .student-rooms-toolbar {
@@ -22,14 +22,14 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  background: white;
-  border: 1px solid #dedfe5;
+  background: var(--surface-primary);
+  border: 1px solid var(--border-control);
   border-radius: 12px;
   padding: 0 14px;
   min-height: 48px;
   flex: 1 1 310px;
   max-width: 530px;
-  color: #656879;
+  color: var(--ink-secondary);
 }
 .student-rooms-search:focus-within {
   outline: 2px solid var(--primary);
@@ -54,7 +54,7 @@
   border: 0;
   background: transparent;
   cursor: pointer;
-  color: #5f6472;
+  color: var(--ink-secondary);
 }
 .student-room-categories {
   display: flex;
@@ -63,8 +63,8 @@
 .student-room-categories button {
   border: 1px solid transparent;
   border-radius: 24px;
-  background: #eceef1;
-  color: #394454;
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
   padding: 9px 17px;
   min-height: 44px;
   font-size: 14px;
@@ -72,15 +72,15 @@
   cursor: pointer;
 }
 .student-room-categories button[aria-pressed='true'] {
-  background: #f3d6df;
+  background: var(--brand-crimson-soft);
   color: var(--primary-hover);
-  border-color: #ebbdcd;
+  border-color: var(--brand-crimson);
 }
 .student-room-categories button:hover {
-  border-color: #a26577;
+  border-color: var(--brand-crimson);
 }
 .student-rooms-results {
-  color: #656879;
+  color: var(--ink-secondary);
   font-size: 13px;
   margin-bottom: 12px;
 }
@@ -92,11 +92,11 @@
 }
 .student-room-card {
   min-width: 0;
-  border: 1px solid #e3e4e9;
-  border-radius: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
   padding: 20px;
-  background: #fff;
-  box-shadow: 0 1px 2px #1c1b2205;
+  background: var(--surface-primary);
+  box-shadow: var(--shadow-card);
 }
 .student-room-card-heading {
   display: flex;
@@ -118,19 +118,19 @@
   line-height: 1.35;
   letter-spacing: -0.3px;
   margin: 0 0 4px;
-  color: #22232c;
+  color: var(--ink-primary);
   overflow-wrap: anywhere;
 }
 .student-room-card-heading p,
 .student-room-muted {
   font-size: 13px;
   line-height: 1.5;
-  color: #656879;
+  color: var(--ink-secondary);
   margin: 0;
 }
 .student-room-alias {
   font-size: 13px;
-  color: #656879;
+  color: var(--ink-secondary);
   margin: 12px 0 0;
 }
 .student-rooms-classes {
@@ -146,10 +146,10 @@
 }
 .student-rooms-classes strong {
   font-weight: 550;
-  color: #293c50;
+  color: var(--ink-primary);
 }
 .student-rooms-classes span {
-  color: #626575;
+  color: var(--ink-secondary);
   font-size: 13px;
 }
 .student-rooms-card-action {
@@ -159,7 +159,7 @@
   gap: 8px;
   min-height: 44px;
   margin-top: 14px;
-  border-top: 1px solid #f0ecee;
+  border-top: 1px solid var(--border-subtle);
   padding-top: 10px;
   color: var(--primary);
   font-size: 14px;
@@ -170,15 +170,15 @@
   text-decoration: underline;
 }
 .student-room-source {
-  color: #656879;
+  color: var(--ink-secondary);
   font-size: 12px;
   line-height: 1.6;
   margin: 18px 0;
 }
 .student-rooms-state {
-  border: 1px solid #e3e4e9;
-  border-radius: 16px;
-  background: white;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
   padding: 28px;
   max-width: 650px;
 }
@@ -191,7 +191,7 @@
   font-size: 19px;
 }
 .student-rooms-state p {
-  color: #656879;
+  color: var(--ink-secondary);
   font-size: 14px;
   line-height: 1.6;
   max-width: 50ch;
@@ -219,7 +219,7 @@
 }
 .student-room-location p {
   margin: 8px 0;
-  color: #626575;
+  color: var(--ink-secondary);
 }
 .student-room-class {
   width: 100%;
@@ -228,11 +228,11 @@
   gap: 5px;
   text-align: left;
   border: 0;
-  border-bottom: 1px solid #ececf0;
+  border-bottom: 1px solid var(--border-subtle);
   padding: 16px 28px 16px 0;
   background: transparent;
   cursor: pointer;
-  color: #293c50;
+  color: var(--ink-primary);
 }
 .student-room-class strong {
   font-size: 15px;
@@ -240,7 +240,7 @@
 }
 .student-room-class span {
   font-size: 13px;
-  color: #626575;
+  color: var(--ink-secondary);
 }
 .student-room-class svg {
   position: absolute;
@@ -252,7 +252,7 @@
 .student-room-preview {
   margin-top: 16px;
   font-size: 13px;
-  color: #626575;
+  color: var(--ink-secondary);
 }
 .student-room-card summary,
 .student-room-preview summary {
@@ -306,19 +306,12 @@
   }
 }
 
-/* Live room availability for one published slot (Soft Rouge tokens). */
-.room-slot-checker { display: grid; gap: 0.75rem; }
-.room-slot-form { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
-.room-slot-form label { display: grid; gap: 0.25rem; min-width: 8rem; }
-.room-slot-list {
-  display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+.student-rooms-page .building-chips {
+  margin-bottom: 16px;
 }
-.room-slot {
-  display: grid; gap: 0.125rem; padding: 0.625rem 0.75rem;
-  border: 1px solid var(--line); border-radius: 0.75rem;
+.student-rooms-page.page-view .building-chips {
+  margin-bottom: 0;
 }
-.room-slot__state { font-weight: 600; }
-.room-slot--free .room-slot__state { color: var(--success); }
-.room-slot--occupied .room-slot__state,
-.room-slot--restricted .room-slot__state { color: var(--primary); }
+.student-rooms-page .room-slot-checker {
+  margin-top: 16px;
+}

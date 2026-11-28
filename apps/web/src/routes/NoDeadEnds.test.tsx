@@ -151,6 +151,32 @@ describe('redesigned Administrator pages', () => {
   }, 20000);
 });
 
+describe('Teacher and Student pages', () => {
+  it.each([
+    ['/teacher/dashboard', 'Your teaching day'],
+    ['/teacher/schedule', 'My teaching schedule'],
+    ['/teacher/find-room', 'Rooms'],
+    ['/teacher/report-issue', 'Report a Classroom Issue'],
+    ['/teacher/change-requests', 'Classroom requests'],
+    ['/teacher/notifications', 'Schedule updates'],
+    ['/teacher/profile', 'Your profile'],
+    ['/student/dashboard', 'Your next class'],
+    ['/student/schedule', 'My Schedule'],
+    ['/student/rooms', 'Rooms'],
+    ['/student/notifications', 'Schedule updates'],
+    ['/student/registration-scanner', 'Scan your registration form'],
+    ['/student/settings', 'Account settings'],
+  ])('%s has exactly one page heading while loading', async (path, name) => {
+    const definition = routeDefinitions.find((item) => item.path === path)!;
+    expect(definition, path).toBeDefined();
+    view(definition, path);
+    expect(
+      await screen.findByRole('heading', { level: 1, name }, { timeout: 15000 }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  }, 20000);
+});
+
 it('redirects the retired academic detail page to Sections', async () => {
   const definition = routeDefinitions.find((item) => item.path === '/admin/academic/details')!;
   view(definition, definition.path);

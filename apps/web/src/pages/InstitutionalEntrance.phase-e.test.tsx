@@ -60,7 +60,14 @@ const modeSwitch = (name: string) => screen.getByRole('link', { name });
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
+const pointer = (kind: 'fine' | 'coarse') =>
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({ matches: query === `(pointer: ${kind})` })),
+  );
+
 beforeEach(() => {
+  vi.unstubAllGlobals();
   vi.clearAllMocks();
   sessionStorage.clear();
 });
@@ -82,11 +89,21 @@ describe('sign in / create account switcher', () => {
     expect(screen.getByLabelText('Email address')).toHaveValue('juan@example.com');
   });
 
-  it('focuses the first field on arrival and after each mode change', () => {
+  it('focuses the first field on arrival and after each mode change with a fine pointer', () => {
+    pointer('fine');
     entrance();
     expect(screen.getByLabelText('Student Number or Email')).toHaveFocus();
     fireEvent.click(modeSwitch('Create account'));
     expect(screen.getByLabelText('Email address')).toHaveFocus();
+  });
+
+  it('leaves focus alone on a coarse pointer so no keyboard covers the verification', () => {
+    pointer('coarse');
+    entrance();
+    expect(screen.getByLabelText('Student Number or Email')).not.toHaveFocus();
+    fireEvent.click(modeSwitch('Create account'));
+    expect(screen.getByLabelText('Email address')).not.toHaveFocus();
+    expect(document.body).toHaveFocus();
   });
 
   it('clears stale feedback when the mode changes', async () => {

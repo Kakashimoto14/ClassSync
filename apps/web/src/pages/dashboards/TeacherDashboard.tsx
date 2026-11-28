@@ -19,6 +19,7 @@ import { ScheduleAgenda } from '../../components/scheduling/ScheduleAgenda';
 import { RequestSummary } from '../../components/scheduling/RequestSummary';
 import { rolePath } from '../../routes/route-config';
 import { ScheduleUpdates } from './DashboardSupport';
+import { PageHeader } from '../../components/layout/PageHeader';
 
 export function TeacherDashboard({
   data,
@@ -39,12 +40,14 @@ export function TeacherDashboard({
   const decisions = requests.filter((item) => item.status !== 'pending');
   return (
     <div className="teacher-dashboard">
-      <header className="operations-heading">
-        <h1>Your teaching day</h1>
-        <p>
-          Sample day · {formatPreviewDate(reference)} · {reference.slice(11, 16)}
-        </p>
-      </header>
+      <PageHeader
+        title="Your teaching day"
+        meta={
+          <span>
+            Sample day · {formatPreviewDate(reference)} · {reference.slice(11, 16)}
+          </span>
+        }
+      />
       <div className="dashboard-columns">
         <div className="dashboard-primary">
           <NextClassSummary

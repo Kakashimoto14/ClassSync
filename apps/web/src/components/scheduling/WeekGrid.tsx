@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { clockLabel, DAY_NAMES, type SessionType } from '../../lib/scheduling-labels';
+import '../layout/page.css';
 import './week-grid.css';
 
 export interface WeekEntry {
@@ -41,12 +42,13 @@ function defaultWeekView(): WeekView {
 }
 
 const dayName = (day: number, labels?: string[]) => labels?.[day] ?? DAY_NAMES[day];
-const timeRange = (entry: WeekEntry) => `${clockLabel(entry.start)}–${clockLabel(entry.end)}`;
-const accessibleName = (entry: WeekEntry, labels?: string[]) =>
+type Clock = (minutes: number) => string;
+const timeRange = (entry: WeekEntry, clock: Clock) => `${clock(entry.start)}–${clock(entry.end)}`;
+const accessibleName = (entry: WeekEntry, clock: Clock, labels?: string[]) =>
   [
     entry.title,
     entry.section,
-    `${dayName(entry.day, labels)} ${timeRange(entry)}`,
+    `${dayName(entry.day, labels)} ${timeRange(entry, clock)}`,
     entry.room,
     entry.teacher,
     entry.typeLabel,
@@ -58,18 +60,28 @@ const accessibleName = (entry: WeekEntry, labels?: string[]) =>
 const byTime = (a: WeekEntry, b: WeekEntry) =>
   a.day - b.day || a.start - b.start || a.title.localeCompare(b.title);
 
-function Body({ entry, full, showDay }: { entry: WeekEntry; full: boolean; showDay?: string }) {
+function Body({
+  entry,
+  full,
+  showDay,
+  clock,
+}: {
+  entry: WeekEntry;
+  full: boolean;
+  showDay?: string;
+  clock: Clock;
+}) {
   return (
     <>
       <span className="session-type">{entry.typeLabel}</span>
       <time>
         {showDay && `${showDay} · `}
-        {timeRange(entry)}
+        {timeRange(entry, clock)}
       </time>
       {full ? <h4>{entry.title}</h4> : <span className="session-title">{entry.title}</span>}
       <strong>{entry.section}</strong>
       <span>{entry.room}</span>
-      <span className="session-teacher">{entry.teacher}</span>
+      {entry.teacher && <span className="session-teacher">{entry.teacher}</span>}
       {full && entry.note && <small>{entry.note}</small>}
       {entry.changed && <small className="session-changed">Schedule changed</small>}
     </>
@@ -83,7 +95,9 @@ function Entry({
   register,
   showDay,
   labels,
+  clock,
 }: {
+  clock: Clock;
   entry: WeekEntry;
   view: WeekView;
   /** Roving tab stop in the matrix; undefined keeps the normal order. */
@@ -101,7 +115,7 @@ function Entry({
       id={entry.elementId}
       ref={articleFocus ? register : undefined}
       tabIndex={articleFocus ? tabIndex : -1}
-      aria-label={accessibleName(entry, labels)}
+      aria-label={accessibleName(entry, clock, labels)}
       className="generated-session"
       data-entry={entry.id}
       data-assignment-id={entry.id}
@@ -113,13 +127,13 @@ function Entry({
           className="session-open"
           ref={full ? undefined : register}
           tabIndex={tabIndex}
-          aria-label={accessibleName(entry, labels)}
+          aria-label={accessibleName(entry, clock, labels)}
           onClick={entry.onOpen}
         >
-          <Body entry={entry} full={false} showDay={day} />
+          <Body entry={entry} full={false} showDay={day} clock={clock} />
         </button>
       ) : (
-        <Body entry={entry} full={full} showDay={day} />
+        <Body entry={entry} full={full} showDay={day} clock={clock} />
       )}
       {entry.onEdit && (
         <button
@@ -142,7 +156,9 @@ function Matrix({
   entries,
   label,
   labels,
+  clock,
 }: {
+  clock: Clock;
   entries: WeekEntry[];
   label: string;
   labels?: string[];
@@ -217,7 +233,7 @@ function Matrix({
           {hours.map((hour) => (
             <tr key={hour}>
               <th scope="row">
-                <time>{clockLabel(hour * 60)}</time>
+                <time>{clock(hour * 60)}</time>
               </th>
               {days.map((day) => (
                 <td key={day}>
@@ -229,6 +245,7 @@ function Matrix({
                         entry={entry}
                         view="week"
                         labels={labels}
+                        clock={clock}
                         tabIndex={entry.id === active?.id ? 0 : -1}
                         register={(element) => {
                           if (element) targets.current.set(entry.id, element);
@@ -255,7 +272,10 @@ export function WeekGrid({
   agendaShowsDay = false,
   agendaControls,
   actions,
+  clock = clockLabel,
 }: {
+  /** Time format; 24-hour by default. */
+  clock?: Clock;
   entries: WeekEntry[];
   label: string;
   /** Replaces the weekday names, for example with dates. */
@@ -304,7 +324,9 @@ export function WeekGrid({
         {actions}
       </div>
       {view === 'week' ? (
-        entries.length > 0 && <Matrix entries={entries} label={label} labels={dayLabels} />
+        entries.length > 0 && (
+          <Matrix entries={entries} label={label} labels={dayLabels} clock={clock} />
+        )
       ) : (
         <div className="week-agenda">
           {groups.map(
@@ -318,6 +340,7 @@ export function WeekGrid({
                         key={entry.id}
                         entry={entry}
                         view="agenda"
+                        clock={clock}
                         labels={dayLabels}
                         showDay={agendaShowsDay}
                       />

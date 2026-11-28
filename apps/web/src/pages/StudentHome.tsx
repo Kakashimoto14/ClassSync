@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, CalendarDays, MapPin } from 'lucide-react';
+import { UpNextHero } from '../components/scheduling/UpNextHero';
+import { WeekGrid } from '../components/scheduling/WeekGrid';
+import { clockLabel12, occurrenceEntry, weekDayLabels, weekRecords } from '../lib/week-entries';
+import '../components/layout/page.css';
 import { useScheduleWorkspace } from '../lib/use-schedule-workspace';
 import { addDays, calendarDateLabel, type CalendarOccurrence } from '../lib/calendar-model';
 import { ClassSessionDetails } from '../components/scheduling/ClassSessionDetails';
@@ -283,83 +287,65 @@ export function StudentHome({
           </div>
         </>
       ) : (
-        <div className="student-home-grid">
+        <div className={`student-home-grid ${range === 'week' ? 'is-week' : ''}`}>
           <div className="student-home-primary">
-            <article className="student-next">
-              <div className="student-section-heading">
-                <h2>{next && Date.parse(next.starts_at) <= now ? 'In progress' : 'Next class'}</h2>
-              </div>
-              {next ? (
-                <>
-                  {next.subject.code && <p className="student-next-code">{next.subject.code}</p>}
-                  <h3>
-                    <button onClick={() => setSelected(next)}>
-                      {next.subject.name}
-                      <ArrowRight size={22} aria-hidden="true" />
-                    </button>
-                  </h3>
-                  <p className="student-next-time">
-                    {timeRange(next.starts_at, next.ends_at)}
-                    <small>
-                      {next.date === addDays(w.date, 1) ? 'Tomorrow · ' : ''}
-                      {calendarDateLabel(next.date)}
-                    </small>
-                  </p>
-                  <div className="student-next-location">
-                    <MapPin size={20} aria-hidden="true" />
-                    <div>
-                      <strong>{next.room.name}</strong>
-                      <span>
-                        {next.room.building}
-                        {next.room.floor ? ` · ${next.room.floor}` : ''}
-                      </span>
-                    </div>
-                  </div>
-                  <p className="student-instructor">
-                    {next.teacher.name} · {next.section.name}
-                  </p>
-                  <Link
-                    className="button button--primary student-room-action"
-                    to={`/student/rooms/detail?id=${encodeURIComponent(next.room.id)}&date=${next.date}&schedule=1`}
-                  >
-                    Find room <ArrowRight size={16} aria-hidden="true" />
-                  </Link>
-                  {next.changed && <p>Schedule changed</p>}
-                </>
-              ) : (
-                <>
-                  <h3>You're all caught up.</h3>
-                  <p>No upcoming classes in the loaded date range.</p>
-                </>
-              )}
-            </article>
-            <div className="student-home-tools">
-              <div className="student-range" role="group" aria-label="Schedule range">
-                {(['today', 'week'] as const).map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={range === value}
-                    onClick={() => setRange(value)}
-                  >
-                    {value === 'today' ? 'Today' : 'Week'}
-                  </button>
-                ))}
-              </div>
-              {w.context.mode === 'published' && (
-                <ExportIcsButton
-                  records={w.records}
-                  role="student"
-                  view={range === 'today' ? 'day' : 'week'}
-                  date={w.date}
-                />
-              )}
+            <UpNextHero
+              status={next && Date.parse(next.starts_at) <= now ? 'In progress' : 'Next class'}
+              next={
+                next && {
+                  time: timeRange(next.starts_at, next.ends_at),
+                  date: `${next.date === addDays(w.date, 1) ? 'Tomorrow · ' : ''}${calendarDateLabel(next.date)}`,
+                  code: next.subject.code,
+                  title: next.subject.name,
+                  room: next.room.name,
+                  place: `${next.room.building}${next.room.floor ? ` · ${next.room.floor}` : ''}`,
+                  context: `${next.teacher.name} · ${next.section.name}`,
+                  changed: next.changed,
+                  onOpen: () => setSelected(next),
+                }
+              }
+              emptyTitle="You're all caught up."
+              emptyDetail="No upcoming classes in the loaded date range."
+              actions={
+                (next || w.context.mode === 'published') && (
+                  <>
+                    {next && (
+                      <Link
+                        className="button"
+                        to={`/student/rooms/detail?id=${encodeURIComponent(next.room.id)}&date=${next.date}&schedule=1`}
+                      >
+                        Find room
+                      </Link>
+                    )}
+                    {w.context.mode === 'published' && (
+                      <ExportIcsButton
+                        records={w.records}
+                        role="student"
+                        view={range === 'today' ? 'day' : 'week'}
+                        date={w.date}
+                      />
+                    )}
+                  </>
+                )
+              }
+            />
+            <div className="segmented student-range" role="group" aria-label="Schedule range">
+              {(['today', 'week'] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={range === value}
+                  onClick={() => setRange(value)}
+                >
+                  {value === 'today' ? 'Today' : 'Week'}
+                </button>
+              ))}
             </div>
             {range === 'today' ? (
               <section className="student-panel">
                 <div className="student-section-heading">
                   <h2>Today's classes</h2>
-                  <span>
+                  <span data-numeric="">
                     {today.length} {today.length === 1 ? 'class' : 'classes'}
                   </span>
                 </div>
@@ -372,7 +358,7 @@ export function StudentHome({
                 )}
               </section>
             ) : (
-              <section className="student-panel">
+              <section className="student-week-section">
                 <div className="student-section-heading">
                   <h2>This week</h2>
                   <Link to={`${schedulePath}&date=${w.date}`}>
@@ -408,15 +394,17 @@ export function StudentHome({
                     );
                   })}
                 </nav>
-                {days.map((day) => {
-                  const classes = records.filter((item) => item.date === day);
-                  return classes.length ? (
-                    <div className="student-week-day" key={day}>
-                      <h3>{calendarDateLabel(day)}</h3>
-                      {classes.map(session)}
-                    </div>
-                  ) : null;
-                })}
+                <WeekGrid
+                  label="Your week timetable"
+                  entries={weekRecords(records, w.date).map((item) =>
+                    occurrenceEntry(item, item.teacher.name, () => setSelected(item)),
+                  )}
+                  dayLabels={weekDayLabels(weekStart)}
+                  clock={clockLabel12}
+                />
+                {!weekRecords(records, w.date).length && (
+                  <p className="student-empty">No classes this week.</p>
+                )}
               </section>
             )}
           </div>

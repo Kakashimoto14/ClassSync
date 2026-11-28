@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowUpRight, Building2, MapPin, Search, X } from 'lucide-re
 import { useScheduleWorkspace } from '../lib/use-schedule-workspace';
 import { presentationEnabled } from '../lib/presentation-sample';
 import { RoomSlotChecker } from '../components/rooms/RoomSlotChecker';
+import { BuildingChips } from '../components/rooms/BuildingChips';
 import { provisionalCdmRooms } from '../data/cdm-room-inventory';
 import {
   matchesRoom,
@@ -24,10 +25,12 @@ export function StudentRooms({ detail = false }: { detail?: boolean }) {
   const w = useScheduleWorkspace('student', false);
   const [params, setParams] = useSearchParams();
   const [selected, setSelected] = useState<string | null>(null);
+  const [slotBuildings, setSlotBuildings] = useState<string[]>([]);
   const category = ['all', 'labs'].includes(params.get('category') ?? '')
     ? params.get('category')!
     : 'my';
   const query = params.get('q') ?? '';
+  const building = params.get('building') ?? '';
   const ready = !w.loading && !w.error && w.data && w.data.status !== 'not-published';
   const publishedDirectory = usePublishedRoomDirectory(
     'student',
@@ -50,7 +53,9 @@ export function StudentRooms({ detail = false }: { detail?: boolean }) {
     /(^|[\s_-])(lab|laboratory)([\s_-]|$)/i.test(room.room_type ?? ''),
   );
   const rooms = category === 'my' ? mine : category === 'all' ? directory : labs;
-  const filtered = rooms.filter((room) => matchesRoom(room, query));
+  const filtered = rooms.filter(
+    (room) => matchesRoom(room, query) && (!building || room.building === building),
+  );
   const room = (params.get('directory') === '1' ? directory : mine).find(
     (item) => item.id === params.get('id'),
   );
@@ -279,6 +284,11 @@ export function StudentRooms({ detail = false }: { detail?: boolean }) {
               ))}
             </div>
           </div>
+          <BuildingChips
+            buildings={[...rooms.map((item) => item.building), ...slotBuildings]}
+            value={building}
+            onChange={(value) => change('building', value)}
+          />
           {category === 'my' && state ? (
             state
           ) : category === 'labs' && !labs.length ? (
@@ -353,7 +363,13 @@ export function StudentRooms({ detail = false }: { detail?: boolean }) {
             </>
           )}
           {!presentationEnabled && ready && (
-            <RoomSlotChecker role="student" period={w.context.period} initialDate={w.date} />
+            <RoomSlotChecker
+              role="student"
+              period={w.context.period}
+              initialDate={w.date}
+              building={building}
+              onBuildings={setSlotBuildings}
+            />
           )}
           {presentationEnabled && (
             <details className="student-room-preview">

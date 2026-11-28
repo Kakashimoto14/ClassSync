@@ -283,7 +283,9 @@ function CredentialsForm({
   }
 
   useEffect(() => {
-    (mode === 'reset' ? passwordField : emailField).current?.focus();
+    // On touch devices focus would raise the keyboard over the verification widget.
+    if (window.matchMedia?.('(pointer: fine)').matches)
+      (mode === 'reset' ? passwordField : emailField).current?.focus();
   }, [mode]);
 
   useEffect(() => {

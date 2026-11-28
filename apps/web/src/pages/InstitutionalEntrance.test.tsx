@@ -175,6 +175,8 @@ it('removes the inserted separator when a typed student-number prefix becomes an
 });
 
 it('validates confirmation before student account creation and submits no role', async () => {
+  // Autofocus runs only for fine pointers.
+  vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: query === '(pointer: fine)' })));
   entrance();
   fireEvent.click(screen.getAllByRole('link', { name: 'Create account' })[0]);
   expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument();

@@ -16,6 +16,7 @@ import {
   type FacilityIssue,
   type IssueCategory,
 } from '../lib/facility-issues';
+import './teacher-workspace.css';
 
 export function TeacherIssueReportPage() {
   const workspace = useScheduleWorkspace('teacher');
@@ -103,9 +104,9 @@ export function TeacherIssueReportPage() {
   }
 
   return (
-    <>
-      <section className="workspace-card" aria-busy={busy}>
-        <p>Reports go to an Administrator. They do not change an official schedule or room.</p>
+    <div className="issue-report">
+      <section className="issue-report__form" aria-busy={busy} aria-labelledby="new-issue-heading">
+        <h2 id="new-issue-heading">New report</h2>
         {error && <p role="alert">{error}</p>}
         {notice && <p role="status">{notice}</p>}
         {workspace.error && (
@@ -118,7 +119,7 @@ export function TeacherIssueReportPage() {
         {requestedMissing && (
           <p role="status">That class is not in the loaded dates. Choose the class or room below.</p>
         )}
-        <form className="academic-create-period" onSubmit={(value) => void submit(value)}>
+        <form className="issue-form" onSubmit={(value) => void submit(value)}>
           <div>
             <label htmlFor="issue-period">Academic period</label>
             <select
@@ -179,7 +180,7 @@ export function TeacherIssueReportPage() {
               ))}
             </select>
           </div>
-          <div>
+          <div className="issue-form__wide">
             <label htmlFor="issue-description">Describe the issue</label>
             <textarea
               id="issue-description"
@@ -200,7 +201,7 @@ export function TeacherIssueReportPage() {
           </Button>
         </form>
       </section>
-      <section className="workspace-card" aria-labelledby="own-issues-heading">
+      <section className="teacher-section" aria-labelledby="own-issues-heading">
         <h2 id="own-issues-heading">Your reports</h2>
         {listError ? (
           <InlineError
@@ -214,7 +215,7 @@ export function TeacherIssueReportPage() {
           <ul>
             {issues.map((issue) => (
               <li key={issue.id}>
-                <strong>{issueStatusLabel[issue.status]}</strong> ·{' '}
+                <strong className="status">{issueStatusLabel[issue.status]}</strong> ·{' '}
                 {issueRoom(issue.room_id)?.name ?? issue.room_id} ·{' '}
                 {issueCategories[issue.category]} · {issueTime(issue.created_at)}
                 <p>{issue.description}</p>
@@ -228,6 +229,6 @@ export function TeacherIssueReportPage() {
           <p>You have not reported any issues.</p>
         )}
       </section>
-    </>
+    </div>
   );
 }

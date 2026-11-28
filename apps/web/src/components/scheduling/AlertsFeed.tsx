@@ -110,7 +110,7 @@ export function AlertsFeed({
       {!notices && !failed && <ClassSyncSkeleton rows={2} label="Loading announcements" />}
       {entries.map((entry) => (
         <article
-          className={`workspace-card alert-entry alert-entry--${entry.urgent ? 'urgent' : 'notice'}`}
+          className={`alert-entry alert-entry--${entry.urgent ? 'urgent' : 'notice'}`}
           key={entry.key}
         >
           {entry.node}

@@ -1,211 +1,150 @@
 @import './student-home.css';
+
+/* My Schedule: view tabs, date toolbar, month dates and the selected-day list. */
 .student-schedule {
   display: grid;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.student-schedule > .student-page-header {
+  margin-bottom: 0;
+}
+.student-view-tabs {
+  justify-self: start;
+}
+.student-view-tabs button {
+  min-width: 80px;
 }
 .student-calendar-toolbar,
 .student-calendar-toolbar > div {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  justify-content: space-between;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.student-calendar-toolbar {
+  justify-content: space-between;
 }
 .student-calendar-toolbar strong {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
-.student-calendar-desktop {
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--surface);
-}
-.student-calendar-head,
-.student-calendar-grid {
-  display: grid;
-  grid-template-columns: 80px repeat(7, minmax(0, 1fr));
-}
-.student-calendar-head {
-  border-bottom: 1px solid var(--line);
-}
-.student-calendar-head > * {
-  padding: 16px 4px;
-  text-align: center;
-  font: inherit;
-  font-size: 0.75rem;
-  color: var(--ink);
-  background: none;
-  border: 0;
-}
-.student-calendar-head button {
-  cursor: pointer;
-}
-.student-calendar-head [aria-current='date'] {
-  background: var(--primary);
-  color: white;
-}
-.student-calendar-hours,
-.student-calendar-day {
-  position: relative;
-  min-width: 0;
-  border-right: 1px solid var(--line);
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent 59px,
-    var(--line) 59px,
-    var(--line) 60px
-  );
-}
-.student-calendar-hours span {
-  position: absolute;
-  right: 10px;
-  font-size: 0.7rem;
-  color: var(--ink-soft);
-}
-.student-calendar-event {
-  position: absolute;
-  left: 3px;
-  right: 3px;
-  width: calc(100% - 6px);
-  border: 1px solid #e9d5dd;
-  border-left: 3px solid var(--primary);
-  border-radius: 7px;
-  background: var(--primary-soft);
-  color: var(--ink);
-  padding: 7px;
-  text-align: left;
-  font: inherit;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  overflow: hidden;
-  cursor: pointer;
-}
-.student-calendar-event .student-agenda-time {
-  font-size: 0.65rem;
-}
-.student-calendar-event strong {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  font-size: 0.76rem;
-  line-height: 1.3;
-}
-.student-calendar-event small {
-  display: block;
-  font-size: 0.68rem;
-  margin-top: 4px;
-}
-.student-calendar-event .student-calendar-instructor {
-  display: none;
-}
-.student-calendar-agenda h2 {
-  margin-bottom: 16px;
-}
-@media (min-width: 1280px) {
-  .student-calendar-event .student-calendar-instructor {
-    display: block;
-  }
-}
-@media (max-width: 1023px) {
-  .student-calendar-desktop {
-    display: none;
-  }
-  .student-calendar-toolbar {
-    gap: 10px;
-  }
-}
-@media (max-width: 600px) {
-  .student-calendar-toolbar > div {
-    gap: 8px;
-  }
-  .student-calendar-toolbar strong {
-    font-size: 0.75rem;
-  }
-  .student-calendar-agenda .student-agenda-row {
-    align-items: start;
-    flex-direction: column;
-    gap: 8px;
-  }
-}
+
 .student-schedule-options {
-  color: var(--ink-soft);
-  font-size: 0.85rem;
+  min-width: 0;
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
 }
 .student-schedule-options summary {
+  width: fit-content;
+  min-height: var(--control-h);
+  align-content: center;
+  font-weight: 600;
   cursor: pointer;
-  min-height: 32px;
 }
 .student-schedule-options label {
-  display: grid;
-  gap: 6px;
-  margin: 12px 0;
-  max-width: 100%;
+  display: inline-grid;
+  gap: 4px;
+  width: min(100%, 260px);
+  margin: 4px 12px 8px 0;
+  vertical-align: top;
 }
 .student-schedule-options select {
-  max-width: 100%;
+  width: 100%;
   min-width: 0;
-  min-height: 44px;
-  padding: 8px;
 }
+.student-preview-tools {
+  padding-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+
 .student-month-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+}
+.student-month-label {
+  padding: 4px 0;
+  color: var(--ink-secondary);
+  font-size: 0.75rem;
+  text-align: center;
 }
 .student-month-grid button {
-  min-height: 64px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--ink);
-  padding: 6px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
-.student-month-grid small {
-  display: block;
-  margin-top: 6px;
-}
 .student-month-grid [aria-pressed='true'] {
-  background: var(--primary-soft);
-  border-color: var(--primary);
+  background: var(--brand-crimson);
+  color: var(--on-brand);
 }
-@media (max-width: 600px) {
-  .student-month-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.student-month-dot {
+  width: 4px;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: currentColor;
 }
-.student-calendar-hours,
-.student-calendar-day {
-  background: repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent 89px,
-    var(--line) 89px,
-    var(--line) 90px
-  );
+
+.student-calendar-agenda h2 {
+  margin-bottom: 8px;
 }
 .student-calendar-agenda .student-agenda-row {
   display: grid;
-  grid-template-columns: 145px minmax(0, 1fr);
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  padding: 16px 0;
-  background: none;
-  gap: 18px;
+  grid-template-columns: 150px minmax(0, 1fr);
 }
-.student-calendar-agenda .student-agenda-time {
-  width: auto;
-  white-space: nowrap;
-  font-size: 0.85rem;
+
+/* Phones: the week agenda already lists every day, so the day picker and list stay out. */
+@media (max-width: 767px) {
+  .student-schedule.is-week > :is(.student-week-strip, .student-calendar-agenda) {
+    display: none;
+  }
 }
 @media (max-width: 600px) {
+  .student-view-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    justify-self: stretch;
+    width: auto;
+  }
+  .student-view-tabs button {
+    min-width: 0;
+  }
+  .student-calendar-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .student-calendar-toolbar > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px;
+  }
+  .student-calendar-toolbar strong {
+    min-width: 0;
+    font-size: 0.75rem;
+    text-align: center;
+  }
+  .student-schedule-options label {
+    display: grid;
+    width: 100%;
+  }
   .student-calendar-agenda .student-agenda-row {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
   }
 }

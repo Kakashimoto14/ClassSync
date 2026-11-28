@@ -333,3 +333,19 @@ The Administrator popover and active secondary screen dimensions have fresh foll
 | Triage layout, audit table, one h1 per redesigned page | `triage.css`, `PublicationAuditPage.tsx`; `NoDeadEnds.test.tsx` | VERIFIED in jsdom and sample render |
 | RBAC and optimistic revision checks unchanged | No service, API or route-guard authorization change; 1,127 web tests | VERIFIED by existing tests |
 | WCAG 2.2 AA | E1 tokens retained | PARTIAL: zoom, screen reader, coarse-pointer checks open |
+
+### 28 November 2026 — Phase E, Slice E3 Teacher and Student workspaces
+
+| Requirement | Implementation / evidence | Current status |
+| --- | --- | --- |
+| Up Next hero with one solid action; Teacher prefilled follow-ups only on published university timetables | `UpNextHero.tsx`; `PhaseE3.test.tsx`, `PhaseD2.test.tsx` | VERIFIED in jsdom and sample render |
+| Student Find room and `.ics` export from Home; Today/Week | `StudentHome.tsx`; same tests | VERIFIED locally; live published data IMPLEMENTED-UNVERIFIED |
+| Week matrix with agenda default on phones for Teacher and Student | `WeekGrid.tsx`, `week-entries.ts`, `PublishedTimetable.tsx`; tests and 360px render | VERIFIED locally |
+| Building chips and text-labelled occupancy | `BuildingChips.tsx`, `RoomSlotChecker.tsx`; tests | VERIFIED locally; live availability not contacted |
+| Urgent changes distinct from announcements | `alerts-feed.css`, `AlertsFeed.tsx`; label tests | VERIFIED in jsdom and sample render |
+| Student styles use tokens, no `!important`, lazy | stylesheet tests; `main.tsx` | VERIFIED locally |
+| Autofocus skips coarse pointers | `InstitutionalEntrance.tsx`; entrance tests and 360px render | VERIFIED locally; physical phone open |
+| One h1 per Teacher and Student page | `NoDeadEnds.test.tsx` | VERIFIED for listed routes |
+| Session and role boundaries unchanged | No service, API or route-guard change; 1,162 web tests | VERIFIED by existing tests |
+| Main entry within 98,000 / 101,376 bytes; no new package | 87,712 bytes | VERIFIED locally |
+| WCAG 2.2 AA | E1 tokens retained | PARTIAL: 200% zoom, screen reader and physical touch checks open |

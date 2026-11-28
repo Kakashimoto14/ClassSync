@@ -12,6 +12,8 @@ import { Button } from '../components/ui/Button';
 import { TurnstileWidget } from '../auth/TurnstileWidget';
 import type { TurnstileWidgetHandle } from '../auth/TurnstileWidget';
 import type { UserRole } from '../types/ui';
+import { PageHeader } from '../components/layout/PageHeader';
+import './account-profile.css';
 
 export function AccountProfilePage({
   role,
@@ -94,8 +96,20 @@ export function AccountProfilePage({
     }
   }
   return (
-    <section className="workspace-card" aria-busy={busy}>
-      <h1>{settings ? 'Account settings' : 'Your profile'}</h1>
+    <section className="account-page page-view" aria-busy={busy}>
+      <PageHeader
+        title={settings ? 'Account settings' : 'Your profile'}
+        actions={
+          authorized && (
+            <Link
+              className="button button--secondary"
+              to={base + (settings ? '/profile' : '/settings')}
+            >
+              {settings ? 'Your profile' : 'Account settings'}
+            </Link>
+          )
+        }
+      />
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {!authorized ? (
@@ -105,7 +119,7 @@ export function AccountProfilePage({
           <ClassSyncSkeleton label="Loading your account" />
         )
       ) : (
-        <>
+        <div className="account-surface">
           <dl className="detail-list">
             <dt>Email</dt>
             <dd>{profile.email}</dd>
@@ -127,7 +141,7 @@ export function AccountProfilePage({
               </>
             )}
           </dl>
-          <form onSubmit={save} className="academic-create-period">
+          <form onSubmit={save} className="account-form">
             <label htmlFor="account-display-name">Account name</label>
             <input
               id="account-display-name"
@@ -141,8 +155,10 @@ export function AccountProfilePage({
             <p>Your account name does not change your university record or permissions.</p>
             <Button loading={busy} disabled={busy}>{busy ? 'Saving…' : 'Save account name'}</Button>
           </form>
-          <TurnstileWidget ref={turnstileRef} onToken={setTurnstileToken} />
-          <div className="draft-actions">
+          <div className="account-section">
+            <h2>Password and sign-in</h2>
+            <TurnstileWidget ref={turnstileRef} onToken={setTurnstileToken} />
+            <div className="draft-actions">
             <Button
               disabled={busy || !profile.email || !turnstileToken}
               variant="secondary"
@@ -154,6 +170,8 @@ export function AccountProfilePage({
               Sign out securely
             </Button>
           </div>
+          </div>
+          <div className="account-section">
           <p>
             Schedule dates use Asia/Manila. Choose a term, date and view from your schedule; these
             display choices are remembered on this device. Email and push alerts are not enabled.
@@ -162,11 +180,9 @@ export function AccountProfilePage({
             <Link to={base + (role === 'administrator' ? '/schedule-manager' : '/schedule')}>
               Open schedule options
             </Link>
-            <Link to={base + (settings ? '/profile' : '/settings')}>
-              {settings ? 'Your profile' : 'Account settings'}
-            </Link>
           </nav>
-        </>
+          </div>
+        </div>
       )}
     </section>
   );

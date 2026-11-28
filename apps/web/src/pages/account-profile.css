@@ -1,0 +1,59 @@
+/* Profile and settings: one surface, sections divided by hairlines. Lazy chunk only. */
+.account-surface {
+  display: grid;
+  min-width: 0;
+  max-width: 720px;
+  padding: 4px 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+  box-shadow: var(--shadow-card);
+  overflow-wrap: anywhere;
+}
+.account-surface > * {
+  min-width: 0;
+  padding-block: 16px;
+}
+.account-surface > * + * {
+  border-top: 1px solid var(--border-subtle);
+}
+.account-surface > dl {
+  margin: 0;
+}
+.account-form,
+.account-section {
+  display: grid;
+  gap: 8px;
+}
+.account-form label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.account-form input {
+  width: min(100%, 360px);
+}
+.account-form .button {
+  justify-self: start;
+}
+.account-section h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.account-form p,
+.account-section p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+}
+@media (max-width: 599px) {
+  /* Leaves 300px for the human-verification widget at 360px. */
+  .account-surface {
+    padding-inline: 12px;
+  }
+  .account-form input,
+  .account-form .button,
+  .account-section .draft-actions .button {
+    justify-self: stretch;
+    width: 100%;
+  }
+}

@@ -1,0 +1,113 @@
+/* Room discovery: building chips and slot occupancy. Lazy chunks only. */
+.building-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.building-chips button,
+.room-slot-checker .admin-filter-pills button {
+  min-height: var(--control-h);
+  padding: 4px 14px;
+  border: 1px solid var(--border-control);
+  border-radius: 999px;
+  background: var(--surface-primary);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.building-chips button[aria-pressed='true'],
+.room-slot-checker .admin-filter-pills button[aria-pressed='true'] {
+  border-color: var(--brand-crimson);
+  background: var(--brand-crimson-soft);
+  color: var(--brand-crimson);
+}
+
+.room-slot-checker {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.room-slot-checker h2,
+.room-slot-checker p {
+  margin: 0;
+}
+.room-slot-checker h2 {
+  font-size: 1rem;
+}
+.room-slot-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 8px;
+  align-items: end;
+}
+.room-slot-form label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.room-slot-form :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+.room-slot-checker .admin-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A hairline list, not a card per room. */
+.room-slot-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border-subtle);
+}
+.room-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.room-slot > :not(.room-slot__state) {
+  grid-column: 1;
+}
+.room-slot > span:not(.room-slot__state) {
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+}
+.room-slot__state {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  padding: 3px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.room-slot--free .room-slot__state {
+  border-color: var(--status-success-border);
+  background: var(--status-success-soft);
+  color: var(--status-success-ink);
+}
+.room-slot--occupied .room-slot__state {
+  border-color: var(--status-danger-border);
+  background: var(--status-danger-soft);
+  color: var(--status-danger-ink);
+}
+.room-slot--restricted .room-slot__state {
+  border-color: var(--status-warning-border);
+  background: var(--status-warning-soft);
+  color: var(--status-warning-ink);
+}

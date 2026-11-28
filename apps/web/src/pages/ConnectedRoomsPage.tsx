@@ -8,6 +8,9 @@ import { Button } from '../components/ui/Button';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { ClassSessionDetails } from '../components/scheduling/ClassSessionDetails';
 import { RoomSlotChecker } from '../components/rooms/RoomSlotChecker';
+import { BuildingChips } from '../components/rooms/BuildingChips';
+import { PageHeader } from '../components/layout/PageHeader';
+import { CommandBar, CommandField } from '../components/layout/CommandBar';
 import type { UserRole } from '../types/ui';
 import './student-rooms.css';
 
@@ -15,6 +18,7 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
   const w = useScheduleWorkspace(role, false);
   const [params, setParams] = useSearchParams();
   const [selected, select] = useState('');
+  const [slotBuildings, setSlotBuildings] = useState<string[]>([]);
   const ready = !w.loading && !w.error && w.data?.status !== 'not-published';
   const directory = usePublishedRoomDirectory(
     role,
@@ -24,6 +28,18 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
   const base = role === 'administrator' ? '/admin' : `/${role}`;
   const home = base + (role === 'teacher' ? '/find-room' : '/rooms');
   const query = params.get('q') ?? '';
+  const building = params.get('building') ?? '';
+  function change(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  }
+  const matching = directory.rooms.filter(
+    (item) =>
+      (!building || item.building === building) &&
+      `${item.name} ${item.building}`.toLowerCase().includes(query.trim().toLowerCase()),
+  );
   const path = (target: string, id?: string) =>
     target +
     '?' +
@@ -36,23 +52,38 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
   const sessions = room ? w.records.filter((item) => item.room.id === room.id) : [];
   const current = w.records.find((item) => item.id === selected);
   return (
-    <section className="student-rooms-page" aria-busy={w.loading || directory.loading}>
-      <h1>{detail ? (room?.name ?? 'Room details') : 'Rooms'}</h1>
-      <p>
-        Published university room information. Check a time to see which rooms have a published
-        class.
-      </p>
-      <label>
-        Academic period
-        <select value={w.context.period} onChange={(e) => w.change({ period: e.target.value })}>
-          {!w.periods.length && <option value="">No published term</option>}
-          {w.periods.map((period) => (
-            <option key={period.id} value={period.id}>
-              {period.title}
-            </option>
-          ))}
-        </select>
-      </label>
+    <section className="student-rooms-page page-view" aria-busy={w.loading || directory.loading}>
+      <PageHeader
+        title={detail ? (room?.name ?? 'Room details') : 'Rooms'}
+        meta={
+          <span>
+            Published university room information. Check a time to see which rooms have a published
+            class.
+          </span>
+        }
+      />
+      <CommandBar label="Room filters">
+        <CommandField label="Academic period">
+          <select value={w.context.period} onChange={(e) => w.change({ period: e.target.value })}>
+            {!w.periods.length && <option value="">No published term</option>}
+            {w.periods.map((period) => (
+              <option key={period.id} value={period.id}>
+                {period.title}
+              </option>
+            ))}
+          </select>
+        </CommandField>
+        {!detail && (
+          <CommandField label="Search rooms" wide>
+            <input
+              type="search"
+              placeholder="Search rooms or buildings"
+              value={query}
+              onChange={(e) => change('q', e.target.value)}
+            />
+          </CommandField>
+        )}
+      </CommandBar>
       {w.error || directory.error ? (
         <div role="alert" className="workspace-card">
           <h2>Room information unavailable</h2>
@@ -120,37 +151,28 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
         </>
       ) : (
         <>
-          <RoomSlotChecker role={role} period={w.context.period} initialDate={w.date} />
-          <label>
-            Search rooms
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => {
-                const next = new URLSearchParams(params);
-                next.set('q', e.target.value);
-                setParams(next, { replace: true });
-              }}
-            />
-          </label>
+          <BuildingChips
+            buildings={[...directory.rooms.map((item) => item.building), ...slotBuildings]}
+            value={building}
+            onChange={(value) => change('building', value)}
+          />
+          <RoomSlotChecker
+            role={role}
+            period={w.context.period}
+            initialDate={w.date}
+            building={building}
+            onBuildings={setSlotBuildings}
+          />
           <div className="student-rooms-grid">
-            {directory.rooms
-              .filter((item) =>
-                `${item.name} ${item.building}`.toLowerCase().includes(query.trim().toLowerCase()),
-              )
-              .map((item) => (
-                <article className="student-room-card" key={item.id}>
-                  <h2>{item.name}</h2>
-                  <p>{item.building}</p>
-                  <Link to={path(base + '/rooms/detail', item.id)}>
-                    Room details for {item.name}
-                  </Link>
-                </article>
-              ))}
+            {matching.map((item) => (
+              <article className="student-room-card" key={item.id}>
+                <h2>{item.name}</h2>
+                <p>{item.building}</p>
+                <Link to={path(base + '/rooms/detail', item.id)}>Room details for {item.name}</Link>
+              </article>
+            ))}
           </div>
-          {!directory.rooms.some((item) =>
-            `${item.name} ${item.building}`.toLowerCase().includes(query.trim().toLowerCase()),
-          ) && <p role="status">No matching rooms.</p>}
+          {!matching.length && <p role="status">No matching rooms.</p>}
         </>
       )}
       {current && (

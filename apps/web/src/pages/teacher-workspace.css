@@ -1,0 +1,107 @@
+/* Teacher updates and issue reports. Lazy chunks only. */
+.updates-page > .muted {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.updates-since {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.updates-since input {
+  width: auto;
+  min-width: 0;
+}
+
+/* Hairline sections on the page; no card around each. */
+.teacher-section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-strong);
+  overflow-wrap: anywhere;
+}
+.teacher-section h2,
+.teacher-section p {
+  margin: 0;
+}
+.teacher-section h2,
+.issue-report__form h2 {
+  font-size: 1rem;
+}
+.teacher-section ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.teacher-section li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 0.875rem;
+}
+.teacher-section > a {
+  justify-self: start;
+}
+
+.issue-report {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.issue-report__form {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  max-width: 760px;
+  padding: 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+  box-shadow: var(--shadow-card);
+}
+.issue-report__form :is(h2, p) {
+  margin: 0;
+}
+.issue-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+.issue-form > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+.issue-form label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.issue-form :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+}
+.issue-form__wide {
+  grid-column: 1 / -1;
+}
+.issue-form > .button {
+  justify-self: start;
+}
+@media (max-width: 599px) {
+  .issue-report__form {
+    padding: 16px;
+  }
+  .issue-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .issue-form > .button {
+    justify-self: stretch;
+  }
+}

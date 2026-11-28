@@ -8,7 +8,9 @@ import {
   manilaToday,
   type CalendarOccurrence,
 } from '../lib/calendar-model';
-import { studentOccurrence, studentTime, termLabel, timeRange } from '../lib/student-presentation';
+import { studentOccurrence, termLabel, timeRange } from '../lib/student-presentation';
+import { WeekGrid } from '../components/scheduling/WeekGrid';
+import { clockLabel12, occurrenceEntry, weekDayLabels, weekRecords } from '../lib/week-entries';
 import { periodLabel } from '../lib/workspace-context';
 import { presentationEnabled, presentationOnlyBuild } from '../lib/presentation-sample';
 import { schedulingSandboxEnabled } from '../lib/scheduling-api';
@@ -55,59 +57,23 @@ export function StudentSchedule() {
     w.change({ date });
   }
   const sample = w.context.mode !== 'published' || schedulingSandboxEnabled;
-  const minutes = (value: string) => {
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Manila',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).formatToParts(new Date(value));
-    return (
-      Number(parts.find((part) => part.type === 'hour')?.value) * 60 +
-      Number(parts.find((part) => part.type === 'minute')?.value)
-    );
-  };
-  const duration = (item: CalendarOccurrence) =>
-    (Date.parse(item.ends_at) - Date.parse(item.starts_at)) / 60000;
-  const start = Math.floor(Math.min(480, ...week.map((item) => minutes(item.starts_at))) / 60) * 60;
-  const end =
-    Math.ceil(
-      Math.max(
-        week.length ? 0 : 1020,
-        ...week.map((item) => minutes(item.starts_at) + duration(item)),
-      ) / 60,
-    ) * 60;
-  const hours = Array.from({ length: (end - start) / 60 }, (_, i) => start + i * 60);
-  const event = (item: CalendarOccurrence, grid = false) => (
-    <button
-      key={item.id}
-      className={grid ? 'student-calendar-event' : 'student-agenda-row ux-agenda-row'}
-      onClick={() => setSelected(item)}
-      style={
-        grid
-          ? {
-              top: `${(minutes(item.starts_at) - start) * 1.5}px`,
-              minHeight: Math.min(44, duration(item) * 1.5 - 4),
-              height: duration(item) * 1.5 - 4,
-            }
-          : undefined
-      }
-    >
+  const event = (item: CalendarOccurrence) => (
+    <button key={item.id} className="student-agenda-row ux-agenda-row" onClick={() => setSelected(item)}>
       <span className="student-agenda-time">{timeRange(item.starts_at, item.ends_at)}</span>
       <span>
         <strong>{item.subject.name}</strong>
         <small>{item.room.name}</small>
-        <small className="student-calendar-instructor">{item.teacher.name}</small>
+        <small>{item.teacher.name}</small>
       </span>
     </button>
   );
   return (
     <section
-      className="student-schedule student-home"
+      className={`student-schedule student-home is-${view}`}
       data-published-version={w.data?.version ?? ''}
     >
       <StudentPageHeader title="My Schedule" term={termLabel(w.data?.calendar)} />
-      <div className="student-view-tabs" role="group" aria-label="Calendar views">
+      <div className="segmented student-view-tabs" role="group" aria-label="Calendar views">
         {(['day', 'week', 'month'] as const).map((option) => (
           <button
             key={option}
@@ -267,7 +233,9 @@ export function StudentSchedule() {
             <strong>{Number(day.slice(-2))}</strong>
             <small>
               {records.filter((item) => item.date === day).length}
-              <span className="student-class-word"> classes</span>
+              <span className="student-class-word">
+                {records.filter((item) => item.date === day).length === 1 ? ' class' : ' classes'}
+              </span>
             </small>
           </a>
         ))}
@@ -331,36 +299,17 @@ export function StudentSchedule() {
             </nav>
           )}
           {view === 'week' && (
-            <div className="student-calendar-desktop" aria-label="Weekly schedule">
-              <div className="student-calendar-head">
-                <span>Time</span>
-                {days.map((day) => (
-                  <button
-                    key={day}
-                    onClick={() => w.change({ date: day })}
-                    aria-current={day === manilaToday() ? 'date' : undefined}
-                  >
-                    {calendarDateLabel(day)}
-                  </button>
-                ))}
-              </div>
-              <div className="student-calendar-grid" style={{ height: (end - start) * 1.5 }}>
-                <div className="student-calendar-hours">
-                  {hours.map((minute) => (
-                    <span key={minute} style={{ top: (minute - start) * 1.5 }}>
-                      {studentTime(
-                        `2026-10-26T${String(Math.floor(minute / 60)).padStart(2, '0')}:00:00+08:00`,
-                      )}
-                    </span>
-                  ))}
-                </div>
-                {days.map((day) => (
-                  <div className="student-calendar-day" key={day}>
-                    {week.filter((item) => item.date === day).map((item) => event(item, true))}
-                  </div>
-                ))}
-              </div>
-            </div>
+            <>
+              <WeekGrid
+                label="Weekly schedule"
+                entries={weekRecords(records, w.date).map((item) =>
+                  occurrenceEntry(item, item.teacher.name, () => setSelected(item)),
+                )}
+                dayLabels={weekDayLabels(monday)}
+                clock={clockLabel12}
+              />
+              {!week.length && <p className="student-empty">No classes this week.</p>}
+            </>
           )}
           <section className="student-panel student-calendar-agenda">
             <h2>

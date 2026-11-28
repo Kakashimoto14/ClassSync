@@ -146,9 +146,3 @@
 .is-dashboard .calendar-week-strip {
   display: grid;
 }
-.is-dashboard .next-class {
-  grid-template-columns: minmax(96px, 1fr) 2fr;
-}
-.is-dashboard .next-class h2 {
-  font-size: 1rem;
-}

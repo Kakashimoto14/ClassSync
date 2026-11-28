@@ -5,6 +5,7 @@ import type { DaySchedule } from '../../lib/schedule-preview';
 import { Alert } from '../ui/Alert';
 import { EmptyState } from '../ui/EmptyState';
 import { ScheduleEntry } from './ScheduleEntry';
+import './up-next-hero.css';
 
 export function NextClassSummary({
   schedule,
@@ -22,7 +23,7 @@ export function NextClassSummary({
   const titleId = useId();
   const unavailable = schedule.state === 'unavailable' || schedule.state === 'unpublished';
   return (
-    <section className="next-class" aria-labelledby={titleId}>
+    <section className="next-class up-next-summary" aria-labelledby={titleId}>
       <h2 id={titleId}>{title}</h2>
       {unavailable ? (
         <EmptyState
@@ -80,7 +81,7 @@ export function NextClassSummary({
           )}
         </>
       )}
-      <div className="next-class__actions">
+      <div className="next-class__actions up-next__actions">
         {action && (
           <Link className="button next-class__action" to={action.to} aria-label={action.label}>
             <CalendarDays size={18} aria-hidden="true" /> Schedule

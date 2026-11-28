@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import '../../claude-student.css';
 
 export function StudentPageHeader({
   title,

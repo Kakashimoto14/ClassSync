@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Button } from '../ui/Button';
 import { institutionalRequest } from '../../lib/institutional-api';
 import type { UserRole } from '../../types/ui';
+import './rooms.css';
 
 type SlotRoom = {
   id: string;
@@ -29,10 +30,16 @@ export function RoomSlotChecker({
   role,
   period,
   initialDate,
+  building = '',
+  onBuildings,
 }: {
   role: UserRole;
   period: string;
   initialDate: string;
+  /** Page-level building filter; empty shows every building. */
+  building?: string;
+  /** Reports the buildings in a result so the page's chips can offer them. */
+  onBuildings?: (buildings: string[]) => void;
 }) {
   const [day, setDay] = useState(initialDate);
   const [start, setStart] = useState(480);
@@ -54,6 +61,7 @@ export function RoomSlotChecker({
       );
       // Label results with the slot that was actually queried, not later select changes.
       setResult({ ...value, start, end });
+      onBuildings?.(value.rooms.flatMap((room) => (room.building ? [room.building] : [])));
     } catch (failure) {
       setResult(null);
       setError(failure instanceof Error ? failure.message : 'Room availability is unavailable.');
@@ -61,11 +69,11 @@ export function RoomSlotChecker({
       setBusy(false);
     }
   };
-  const free = result?.rooms.filter((room) => room.occupancy === 'free') ?? [];
-  const shown =
-    result?.rooms.filter((room) =>
-      filter === 'all' ? true : filter === 'free' ? room.occupancy === 'free' : room.occupancy !== 'free',
-    ) ?? [];
+  const scoped = result?.rooms.filter((room) => !building || room.building === building) ?? [];
+  const free = scoped.filter((room) => room.occupancy === 'free');
+  const shown = scoped.filter((room) =>
+    filter === 'all' ? true : filter === 'free' ? room.occupancy === 'free' : room.occupancy !== 'free',
+  );
   return (
     <section className="room-slot-checker workspace-card" aria-labelledby="room-slot-heading">
       <h2 id="room-slot-heading">Check room availability</h2>
@@ -109,7 +117,8 @@ export function RoomSlotChecker({
       {result && (
         <>
           <p role="status" aria-live="polite">
-            {free.length} of {result.rooms.length} rooms have no published class from{' '}
+            {free.length} of {scoped.length} rooms{building && ` in ${building}`} have no published
+            class from{' '}
             {clock(result.start)} to {clock(result.end)}.
             {!result.restrictions_checked &&
               ' Reservations are confirmed by an Administrator when a change is approved.'}

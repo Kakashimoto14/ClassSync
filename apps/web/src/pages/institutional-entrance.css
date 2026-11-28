@@ -28,6 +28,15 @@
   box-shadow: var(--shadow-card);
   animation: entrance-reveal 180ms ease-out;
 }
+/* Narrow phones: keeps the 300px verification widget aligned with the fields. */
+@media (max-width: 374px) {
+  .connected-entrance {
+    padding-inline: 12px;
+  }
+  .connected-entrance__access {
+    padding-inline: 16px;
+  }
+}
 .entrance-showcase {
   display: none;
 }
@@ -171,7 +180,8 @@
 }
 .entrance-password button {
   position: absolute;
-  inset-block: 1px;
+  /* Full input height, so the toggle keeps the 44px touch size. */
+  inset-block: 0;
   right: 1px;
   display: grid;
   place-items: center;
