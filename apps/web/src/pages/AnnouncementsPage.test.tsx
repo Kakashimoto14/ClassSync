@@ -57,3 +57,15 @@ it('keeps the revision-bound edit pending until the server confirms it', async (
   complete({ ...row, title: 'Updated notice', revision: 3 });
   expect(await screen.findByText('Announcement updated.')).toBeInTheDocument();
 });
+
+it('opens the Administrator composer from a visible button rather than a disclosure', async () => {
+  request.mockResolvedValue({ announcements: [] });
+  const { container } = render(<AnnouncementsPage role="administrator" />);
+  const create = await screen.findByRole('button', { name: 'Create announcement' });
+  expect(create).toHaveAttribute('aria-expanded', 'false');
+  expect(container.querySelector('details')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Publish announcement' })).not.toBeInTheDocument();
+  fireEvent.click(create);
+  expect(create).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByRole('button', { name: 'Publish announcement' })).toBeInTheDocument();
+});

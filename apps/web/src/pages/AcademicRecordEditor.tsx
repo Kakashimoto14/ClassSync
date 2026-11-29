@@ -196,6 +196,10 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
   const text = (label: string, name: string, value: string | null | undefined, required = false, disabled = false) => <label>{label} <span className="academic-field-indicator" aria-hidden="true">{required ? 'Required' : 'Optional'}</span><input name={name} required={required} disabled={disabled} value={value ?? ''} placeholder={referencePlaceholders[name] ?? (required ? `Enter ${label.toLowerCase()}` : 'Optional')} onChange={e => update(name, e.target.value || (required ? '' : null))}/></label>;
   const number = (label: string, name: string, value: number | null | undefined, step = 1, min = 0) => <label>{label} <span className="academic-field-indicator" aria-hidden="true">Optional</span><input name={name} type="number" min={min} step={step} value={value ?? ''} placeholder="Optional" onChange={e => update(name, e.target.value === '' ? null : Number(e.target.value))}/></label>;
   const check = (label: string, name: string, value: boolean | undefined) => <label className="academic-checkbox"><input type="checkbox" checked={value ?? false} onChange={e => update(name, e.target.checked)}/>{label} <span className="academic-field-indicator" aria-hidden="true">Optional</span></label>;
+  // A required input inside a closed section opens it, so its message can be seen and focused.
+  function openSections(event: FormEvent) {
+    for (let node = (event.target as HTMLElement).closest('details'); node; node = node.parentElement?.closest('details') ?? null) node.open = true;
+  }
   async function submit(event: FormEvent) {
     event.preventDefault(); if (active.current) return;
     active.current = true; setBusy(true); setError('');
@@ -212,7 +216,7 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
   const savedPrograms = academicRecords(snapshot, 'programs');
   const customSection = program?.kind === 'programs' && program.section_policy === 'custom';
   const cdm = record.kind === 'resources' && record.id.startsWith('cdm-');
-  return <form className="workspace-card academic-record-form" onSubmit={submit} aria-label={`${existing ? 'Edit' : 'New'} ${kind} record`} aria-busy={busy}>
+  return <form className="workspace-card academic-record-form" onSubmit={submit} onInvalidCapture={openSections} aria-label={`${existing ? 'Edit' : 'New'} ${kind} record`} aria-busy={busy}>
     <h2>{existing ? 'Edit' : 'New'} {kind === 'faculty' ? 'faculty member' : kind === 'constraints' ? 'scheduling constraints' : kind === 'offerings' ? 'subject offering' : kind.replace(/s$/, '')}</h2>
     <fieldset disabled={busy} className="academic-form-fields">
       {record.kind === 'programs' && <>

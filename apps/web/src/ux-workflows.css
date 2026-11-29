@@ -15,28 +15,21 @@
   flex: 1;
   min-width: 130px;
 }
-.ux-context-settings > summary {
-  cursor: pointer;
-  color: var(--primary);
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  color: var(--ink);
-  border: 1px solid var(--control-border);
-  border-radius: 9px;
-  padding: 8px 12px;
-  background: var(--surface);
-}
-.ux-context-settings[open] {
-  flex-basis: 100%;
-}
 .ux-context-controls {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
   gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  border-radius: 12px;
+  min-width: 0;
+}
+.ux-context-controls > label {
+  display: grid;
+  gap: 4px;
+  width: min(100%, 260px);
+}
+.ux-context-controls select {
+  width: 100%;
+  min-width: 0;
 }
 .ux-section-heading {
   display: flex;
@@ -194,7 +187,6 @@
 .ux-validation > p {
   font-size: 12px;
 }
-.ux-timetable-filters summary,
 .ux-generation-flow summary,
 .ux-scheduled-rooms > summary {
   cursor: pointer;
@@ -275,12 +267,6 @@
 @media (min-width: 768px) {
   .ux-scope-stats {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .ux-context-controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .ux-context-controls > details {
-    grid-column: 1/-1;
   }
 }
 @media (max-width: 767px) {

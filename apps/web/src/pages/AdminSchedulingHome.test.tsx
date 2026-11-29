@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import * as academic from '../lib/academic-api';
@@ -169,4 +170,24 @@ it('does not label publication as unpublished when its status request fails', as
   expect(await screen.findByText('Publication status is unavailable.')).toBeInTheDocument();
   expect(screen.getByText('Unavailable')).toBeInTheDocument();
   expect(screen.queryByText('Unpublished')).not.toBeInTheDocument();
+});
+
+it('re-renders from cache with no skeleton after switching away, while revalidating', async () => {
+  const client = new QueryClient();
+  const page = (
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <AdminSchedulingHome />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  const first = render(page);
+  expect(await screen.findByRole('link', { name: 'Generate weekly schedule' })).toBeInTheDocument();
+  first.unmount();
+  vi.mocked(academic.listAcademicPeriods).mockClear().mockReturnValue(new Promise(() => {}));
+  vi.mocked(academic.checkAcademicReadiness).mockReturnValue(new Promise(() => {}));
+  render(page);
+  expect(screen.getByRole('link', { name: 'Generate weekly schedule' })).toBeInTheDocument();
+  expect(screen.queryByText('Loading scheduling data')).not.toBeInTheDocument();
+  await waitFor(() => expect(academic.listAcademicPeriods).toHaveBeenCalledOnce());
 });

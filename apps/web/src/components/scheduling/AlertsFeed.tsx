@@ -1,5 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { institutionalRequest } from '../../lib/institutional-api';
+import { isDenied, useAppQuery, useAuthorityKey } from '../../lib/app-query';
 import { calendarDateLabel, type CalendarOccurrence } from '../../lib/calendar-model';
 import { timeRange } from '../../lib/student-presentation';
 import { ClassSyncSkeleton } from '../loading/ClassSyncLoading';
@@ -35,26 +36,17 @@ export function AlertsFeed({
   scheduleReady: boolean;
   action: (item: CalendarOccurrence) => ReactNode;
 }) {
-  const [notices, setNotices] = useState<Notice[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [reload, setReload] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setNotices(null);
-    setFailed(false);
-    institutionalRequest<{ announcements?: Notice[] }>('community/announcements', {
-      role,
-      signal: controller.signal,
-    })
-      .then((value) => {
-        if (!controller.signal.aborted)
-          setNotices((value.announcements ?? []).filter((item) => item.audience.includes(role)));
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      });
-    return () => controller.abort();
-  }, [role, reload]);
+  const authority = useAuthorityKey();
+  const query = useAppQuery<Notice[]>({
+    queryKey: ['alerts', authority, role],
+    queryFn: ({ signal }) =>
+      institutionalRequest<{ announcements?: Notice[] }>('community/announcements', {
+        role,
+        signal,
+      }).then((value) => (value.announcements ?? []).filter((item) => item.audience.includes(role))),
+  });
+  const failed = !!query.error && (!query.data || isDenied(query.error));
+  const notices = failed ? null : (query.data ?? null);
 
   const entries = [
     ...changes.map((item) => ({
@@ -104,7 +96,7 @@ export function AlertsFeed({
           title="Couldn't load announcements"
           message="Class changes from your timetable are still listed."
           retryLabel="Retry announcements"
-          onRetry={() => setReload((value) => value + 1)}
+          onRetry={() => void query.refetch()}
         />
       )}
       {!notices && !failed && <ClassSyncSkeleton rows={2} label="Loading announcements" />}

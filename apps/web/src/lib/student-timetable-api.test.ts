@@ -17,7 +17,7 @@ it('times out a stalled token refresh before starting a request', async () => {
   const fetcher = vi.fn();
   vi.stubGlobal('fetch', fetcher);
   const result = expect(studentTimetableRequest('periods')).rejects.toThrow('timed out');
-  await vi.advanceTimersByTimeAsync(10000);
+  await vi.advanceTimersByTimeAsync(20000);
   await result;
   expect(fetcher).not.toHaveBeenCalled();
 });

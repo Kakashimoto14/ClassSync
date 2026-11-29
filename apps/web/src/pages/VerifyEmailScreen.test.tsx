@@ -44,7 +44,13 @@ beforeEach(() => {
 
 it('has one heading, the address, three actions and no clutter', async () => {
   screenAt();
-  const heading = await screen.findByRole('heading', { level: 1, name: 'Verify your email' });
+  const heading = await screen.findByRole(
+    'heading',
+    { level: 1, name: 'Verify your email' },
+    { timeout: 5000 },
+  );
+  // The showcase loads separately; count headings only after it has arrived.
+  await screen.findByRole('complementary', { name: 'ClassSync campus services' });
   expect(screen.getAllByRole('heading')).toHaveLength(1);
   expect(heading).toHaveFocus();
   // The address may break only at the at-sign, so it is read from the whole pill.

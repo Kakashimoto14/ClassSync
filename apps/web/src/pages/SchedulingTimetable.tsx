@@ -73,8 +73,7 @@ export function SchedulingTimetable({
         // A program or section from another institute would silently empty the grid.
         onChange={(code) => setFilters({ ...filters, institute: code, program: '', section: '' })}
       />
-      <details className="ux-timetable-filters">
-        <summary>Filter timetable · Program, section, teacher, room and day</summary>
+      <div className="ux-timetable-filters" role="group" aria-label="Filter timetable">
         <div className="scheduler-filters" aria-label="Timetable filters">
           {(
             [
@@ -107,7 +106,7 @@ export function SchedulingTimetable({
           Showing {filtered.length} of {result.assignments.length} generated sessions. Coverage
           below always describes the complete run.
         </p>
-      </details>
+      </div>
       <WeekGrid
         label="Weekly timetable"
         entries={filtered.map(entry)}

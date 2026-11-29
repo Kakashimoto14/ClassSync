@@ -81,8 +81,10 @@ function ConnectedSessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
   const signOut = useCallback(() => {
+    // Shared campus computers: drop every cached record before anything else happens.
+    queryClient.clear();
     void current.current?.signOut();
-  }, []);
+  }, [queryClient]);
   const value = useMemo(
     () => ({ available, state, refresh, signOut }),
     [available, state, refresh, signOut],

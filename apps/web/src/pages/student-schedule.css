@@ -30,32 +30,36 @@
   font-variant-numeric: tabular-nums;
 }
 
-.student-schedule-options {
-  min-width: 0;
-  color: var(--ink-secondary);
-  font-size: 0.8125rem;
+.student-schedule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
 }
-.student-schedule-options summary {
-  width: fit-content;
-  min-height: var(--control-h);
-  align-content: center;
-  font-weight: 600;
-  cursor: pointer;
-}
-.student-schedule-options label {
-  display: inline-grid;
+.student-period-select {
+  display: grid;
   gap: 4px;
   width: min(100%, 260px);
-  margin: 4px 12px 8px 0;
-  vertical-align: top;
 }
-.student-schedule-options select {
+.student-period-select select {
   width: 100%;
   min-width: 0;
 }
 .student-preview-tools {
-  padding-top: 4px;
-  border-top: 1px solid var(--border-subtle);
+  min-width: 0;
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+}
+.student-preview-tools label {
+  display: inline-grid;
+  gap: 4px;
+  width: min(100%, 260px);
+  margin: 8px 12px 8px 0;
+  vertical-align: top;
+}
+.student-preview-tools select {
+  width: 100%;
+  min-width: 0;
 }
 
 .student-month-grid {
@@ -139,7 +143,8 @@
     font-size: 0.75rem;
     text-align: center;
   }
-  .student-schedule-options label {
+  .student-period-select,
+  .student-preview-tools label {
     display: grid;
     width: 100%;
   }

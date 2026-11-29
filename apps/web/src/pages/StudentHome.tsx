@@ -21,6 +21,7 @@ import {
 import { StudentPageHeader } from '../components/ui/StudentPageHeader';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import './student-home.css';
+import { WakingNotice } from '../components/loading/WakingNotice';
 import { AlertsFeed } from '../components/scheduling/AlertsFeed';
 import { appMode } from '../config/runtime-config';
 import { ExportIcsButton } from '../components/scheduling/ExportIcsButton';
@@ -196,6 +197,7 @@ export function StudentHome({
         </div>
       ) : w.loading && !w.data ? (
         <div className="student-panel student-loading" aria-busy="true">
+          <WakingNotice show={w.status === 'waking'} />
           <ClassSyncSkeleton layout="kpis" label="Loading your timetable" />
           <div />
           <div />

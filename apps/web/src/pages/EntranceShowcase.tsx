@@ -18,7 +18,10 @@ export function EntranceShowcase() {
   return (
     <aside className="entrance-showcase" aria-label="ClassSync campus services">
       <p className="entrance-showcase__school">Colegio de Montalban</p>
-      <h2>Your classes, rooms and schedule changes in one place.</h2>
+      {/* Decorative copy, not a heading: the form's h1 is the page's only heading. */}
+      <p className="entrance-showcase__headline">
+        Your classes, rooms and schedule changes in one place.
+      </p>
       <p className="entrance-showcase__lead">
         ClassSync is the college&rsquo;s timetable service for students, teachers and administrators.
       </p>

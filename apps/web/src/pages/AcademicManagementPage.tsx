@@ -28,6 +28,8 @@ import { periodLabel } from '../lib/workspace-context';
 import { AcademicCalendarEditor } from './AcademicCalendarEditor';
 import { AcademicPeriodSetup } from './AcademicPeriodSetup';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
+import { WakingNotice } from '../components/loading/WakingNotice';
+import { isDenied, useAppQueryClient, useAuthorityKey, useSlow } from '../lib/app-query';
 import { InlineError } from '../components/ui/InlineError';
 import { provisionalCdmRooms } from '../data/cdm-room-inventory';
 import { INSTITUTES, programScope, type ScopedRecord } from '../lib/program-scope';
@@ -75,12 +77,27 @@ function ManagementContent({
   onPeriod: (id: string) => void;
 }) {
   const location = useLocation();
-  const [periods, setPeriods] = useState<AcademicPeriod[]>([]);
-  const [snapshot, setSnapshot] = useState<AcademicSnapshot | null>(null);
+  // Reads are cached per signed-in identity so returning here paints at once.
+  const client = useAppQueryClient();
+  const authority = useAuthorityKey();
+  const periodsKey = ['admin', authority, 'academic-periods'];
+  const snapshotKey = ['admin', authority, 'academic-period', periodId];
+  const isCached = () =>
+    !!client.getQueryData(periodsKey) && (!periodId || !!client.getQueryData(snapshotKey));
+  const [periods, setPeriods] = useState<AcademicPeriod[]>(
+    () => client.getQueryData<AcademicPeriod[]>(periodsKey) ?? [],
+  );
+  const [snapshot, setSnapshot] = useState<AcademicSnapshot | null>(
+    () => client.getQueryData<AcademicSnapshot>(snapshotKey) ?? null,
+  );
+  // Cached records stay read-only until the server confirms their revisions.
+  const [revalidating, setRevalidating] = useState(isCached);
+  // Bumped when the server differs from the cache, so forms never keep superseded values.
+  const [epoch, setEpoch] = useState(0);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !isCached());
   const [busy, setBusy] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState('AY 2026-2027 · 1st Semester');
@@ -96,17 +113,23 @@ function ManagementContent({
   const [editingKind, setEditingKind] = useState<AcademicKind>(kind);
   const [checked, setChecked] = useState<AcademicReadiness | null>(null);
   const [retry, setRetry] = useState(0);
+  const waking = useSlow(loading);
   const active = useRef(false);
   const feedback = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (!schedulingSandboxEnabled) return;
     let ignore = false;
-    setLoading(true);
+    const warm = isCached();
+    const held = warm ? client.getQueryData<AcademicSnapshot>(snapshotKey) : undefined;
+    setRevalidating(warm);
+    if (held) setSnapshot(held);
+    if (!warm) setLoading(true);
     setError('');
     setLoadError('');
     const periodsRequest = listAcademicPeriods(true)
       .then((data) => {
         if (!ignore) {
+          client.setQueryData(periodsKey, data.periods);
           setPeriods(data.periods);
           if (periodId && !data.periods.some((period) => period.id === periodId)) {
             onPeriod(data.periods[0]?.id ?? '');
@@ -114,18 +137,28 @@ function ManagementContent({
         }
       })
       .catch((e) => {
-        if (!ignore) setLoadError(e.message);
+        if (ignore) return;
+        if (isDenied(e)) {
+          client.removeQueries({ queryKey: periodsKey });
+          setPeriods([]);
+        }
+        setLoadError(e.message);
       });
     const selectedPeriodRequest = periodId
       ? loadAcademicPeriod(periodId)
           .then((period) => {
             if (!ignore) {
+              if (held && JSON.stringify(held) !== JSON.stringify(period)) setEpoch((n) => n + 1);
               setSnapshot(period);
             }
           })
           .catch((e) => {
             if (!ignore) {
-              setSnapshot(null);
+              // A transient refresh failure keeps the cached records; a denial removes them.
+              if (!warm || isDenied(e)) {
+                client.removeQueries({ queryKey: snapshotKey });
+                setSnapshot(null);
+              }
               setLoadError(e instanceof Error ? e.message : 'Academic period could not be loaded.');
             }
           })
@@ -133,12 +166,22 @@ function ManagementContent({
           if (!ignore) setSnapshot(null);
         });
     void Promise.all([periodsRequest, selectedPeriodRequest]).finally(() => {
-        if (!ignore) setLoading(false);
+        if (!ignore) {
+          setLoading(false);
+          setRevalidating(false);
+        }
       });
     return () => {
       ignore = true;
     };
+    // The cache keys and client derive from periodId and the signed-in identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodId, retry, onPeriod]);
+  // Every confirmed load or save writes through to the cache.
+  useEffect(() => {
+    if (snapshot && snapshot.period.id === periodId) client.setQueryData(snapshotKey, snapshot);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snapshot]);
   useEffect(() => {
     if (notice) feedback.current?.focus({ preventScroll: true });
   }, [notice]);
@@ -470,6 +513,7 @@ function ManagementContent({
             </section>
           </div>
         )}
+        <WakingNotice show={waking} />
         {loading && <ClassSyncSkeleton label="Loading academic records" />}
         {createOpen && (
           <form className="academic-create-period" onSubmit={create}>
@@ -535,8 +579,13 @@ function ManagementContent({
           </Button>
         </div>
       )}
+      {revalidating && snapshot && (
+        <p role="status" className="muted">
+          Updating saved records…
+        </p>
+      )}
       {snapshot && (
-        <>
+        <div className="academic-snapshot" key={epoch} inert={revalidating}>
           {checked && !setupLanding && <ReadinessSummary checked={checked} />}
           {setupLanding ? (
             <AcademicPeriodSetup
@@ -712,7 +761,7 @@ function ManagementContent({
               </MetaDetails>
             </>
           )}
-        </>
+        </div>
       )}
       {!unified && (
         <MetaDetails summary="About this workspace">

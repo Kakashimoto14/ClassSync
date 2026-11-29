@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AcademicManagementPage } from './AcademicManagementPage';
 import { AcademicRecordEditor } from './AcademicRecordEditor';
 import { ReadinessSummary, SchedulingSourcePage } from './AcademicGenerationPage';
@@ -831,4 +832,60 @@ describe('persisted academic data management', () => {
       sessionStorage.clear();
     },
   );
+});
+
+it('paints the Admin dashboard from cache, read-only until the server confirms it', async () => {
+  vi.mocked(api.listAcademicPeriods).mockResolvedValue({ periods: [period] });
+  vi.mocked(api.loadAcademicPeriod).mockResolvedValue(snapshot);
+  const client = new QueryClient();
+  const page = (
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/admin/dashboard?period=period-a']}>
+        <AcademicManagementPage />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  const first = render(page);
+  await waitFor(() => expect(document.querySelector('.academic-snapshot')).toBeInTheDocument());
+  first.unmount();
+  let confirm!: (value: AcademicSnapshot) => void;
+  vi.mocked(api.loadAcademicPeriod).mockReturnValue(
+    new Promise((resolve) => {
+      confirm = resolve;
+    }),
+  );
+  render(page);
+  const records = document.querySelector('.academic-snapshot')!;
+  expect(records).toHaveAttribute('inert');
+  expect(screen.queryByText('Loading academic records')).not.toBeInTheDocument();
+  expect(screen.getByText('Updating saved records…')).toBeInTheDocument();
+  await act(async () => confirm(snapshot));
+  expect(records).not.toHaveAttribute('inert');
+  expect(screen.queryByText('Updating saved records…')).not.toBeInTheDocument();
+  // Unchanged records keep the same view; changed ones rebuild it from the server's values.
+  expect(document.querySelector('.academic-snapshot')).toBe(records);
+});
+
+it('rebuilds the cached dashboard when the server returns a newer revision', async () => {
+  vi.mocked(api.listAcademicPeriods).mockResolvedValue({ periods: [period] });
+  vi.mocked(api.loadAcademicPeriod).mockResolvedValue(snapshot);
+  const client = new QueryClient();
+  const page = (
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/admin/dashboard?period=period-a']}>
+        <AcademicManagementPage />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  const first = render(page);
+  await waitFor(() => expect(document.querySelector('.academic-snapshot')).toBeInTheDocument());
+  first.unmount();
+  vi.mocked(api.loadAcademicPeriod).mockResolvedValue({
+    ...snapshot,
+    period: { ...period, revision: 3 },
+  });
+  render(page);
+  const stale = document.querySelector('.academic-snapshot');
+  await waitFor(() => expect(document.querySelector('.academic-snapshot')).not.toBe(stale));
+  expect(document.querySelector('.academic-snapshot')).not.toHaveAttribute('inert');
 });

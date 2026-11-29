@@ -1,7 +1,7 @@
 import { appMode } from '../config/runtime-config';
 import { env } from './env';
 import { firebaseApp } from './firebase';
-import { retryTransientRead, transientFailure } from './transient';
+import { READ_TIMEOUT_MS, retryTransientRead, transientFailure } from './transient';
 
 export function studentTimetableRequest<T>(path: string, signal?: AbortSignal): Promise<T> {
   return retryTransientRead(() => read<T>(path, signal), signal);
@@ -24,7 +24,7 @@ async function read<T>(path: string, signal?: AbortSignal): Promise<T> {
   const controller = new AbortController();
   const cancel = () => controller.abort();
   signal?.addEventListener('abort', cancel, { once: true });
-  const timeout = window.setTimeout(cancel, 10000);
+  const timeout = window.setTimeout(cancel, READ_TIMEOUT_MS);
   const aborted = new Promise<never>((_, reject) => {
     controller.signal.addEventListener(
       'abort',

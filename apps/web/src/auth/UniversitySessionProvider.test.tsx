@@ -4,7 +4,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { UniversitySessionProvider } from './UniversitySessionProvider';
 import { useUniversitySession } from './university-session-context';
-import type { UniversityIdentity, UniversitySessionDriver } from './university-session';
+import {
+  UniversitySessionError,
+  type UniversityIdentity,
+  type UniversitySessionDriver,
+} from './university-session';
 
 const source = vi.hoisted(() => ({ mode: 'institutional', load: vi.fn() }));
 vi.mock('../config/runtime-config', () => ({
@@ -145,3 +149,55 @@ it('keeps the page and cached data across focus, visibility and resize events', 
   expect(queryClient.getQueryData(['private'])).toBe('kept');
   expect(driver.lookup).toHaveBeenCalledTimes(1);
 });
+
+it.each(['sign-out', 'account switch', 'expiry'])(
+  'leaves no cached record behind after %s',
+  async (event) => {
+    let next!: (identity: UniversityIdentity | null) => void;
+    const member = (uid: string) => ({
+      uid,
+      tenant_id: 't',
+      role: 'student' as const,
+      student_id: 's',
+      membership_revision: 1,
+    });
+    const lookup = vi.fn().mockImplementation(async (identity: UniversityIdentity) =>
+      member(identity.uid),
+    );
+    source.load.mockResolvedValue({
+      observe: (listener: typeof next) => {
+        next = listener;
+        return () => {};
+      },
+      lookup,
+      // The provider's own sign-out never settles: the cache must already be empty.
+      signOut: vi.fn(() => new Promise<void>(() => {})),
+    });
+    const queryClient = new QueryClient();
+    let session!: ReturnType<typeof useUniversitySession>;
+    function Probe() {
+      session = useUniversitySession();
+      return <p>{session.state.status}</p>;
+    }
+    render(
+      <QueryClientProvider client={queryClient}>
+        <UniversitySessionProvider>
+          <Probe />
+        </UniversitySessionProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(source.load).toHaveBeenCalled());
+    await act(async () => next({ uid: 'first', getIdToken: vi.fn() }));
+    queryClient.setQueryData(['timetable', 'first'], 'private');
+    queryClient.setQueryData(['alerts', 'first'], 'private');
+    await act(async () => {
+      if (event === 'sign-out') session.signOut();
+      else if (event === 'account switch') next({ uid: 'second', getIdToken: vi.fn() });
+      else {
+        lookup.mockRejectedValue(new UniversitySessionError('expired'));
+        session.refresh();
+      }
+    });
+    expect(queryClient.getQueryCache().getAll()).toEqual([]);
+  },
+);

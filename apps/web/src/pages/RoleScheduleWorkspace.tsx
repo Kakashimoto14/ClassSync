@@ -6,6 +6,7 @@ import { Button } from '../components/ui/Button';
 import { ClassSessionDetails } from '../components/scheduling/ClassSessionDetails';
 import { ExportIcsButton } from '../components/scheduling/ExportIcsButton';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
+import { WakingNotice } from '../components/loading/WakingNotice';
 import {
   addDays,
   calendarDateLabel,
@@ -66,7 +67,7 @@ export function RoleScheduleWorkspace({
   const teaching = role === 'teacher' && !dashboard;
   const isPresentation = context.mode === 'presentation';
   const isSample = schedulingSandboxEnabled || isPresentation;
-  const settings = useRef<HTMLDetailsElement>(null);
+  const settings = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<CalendarOccurrence | null>(null);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -193,9 +194,7 @@ export function RoleScheduleWorkspace({
               : 'University timetable'}
           {loading ? ' · Loading…' : ''}
         </span>
-        <details className="ux-context-settings" ref={settings}>
-          <summary>Change context</summary>
-          <div className="ux-context-controls">
+        <div className="ux-context-controls" ref={settings}>
             {role === 'administrator' && !campus && (data?.sections.length ?? 0) > 0 && (
               <>
                 <label>
@@ -221,7 +220,7 @@ export function RoleScheduleWorkspace({
                   value={context.period}
                   onChange={(e) => change({ period: e.target.value, identity: '' })}
                 >
-                  <option value="">Choose a period</option>
+                  {!context.period && <option value="">Choose a period</option>}
                   {w.periods.map((p) => (
                     <option key={p.id} value={p.id}>
                       {periodLabel(p)}
@@ -302,8 +301,7 @@ export function RoleScheduleWorkspace({
                 )}
               </details>
             )}
-          </div>
-        </details>
+        </div>
       </div>
       {w.notice && (
         <p role="status" className="ux-update">
@@ -346,10 +344,9 @@ export function RoleScheduleWorkspace({
             <Button
               variant="secondary"
               onClick={() => {
-                if (settings.current) {
-                  settings.current.open = true;
-                  settings.current.querySelector('summary')?.focus();
-                }
+                const source = settings.current?.querySelector('details');
+                if (source) source.open = true;
+                settings.current?.querySelector('select')?.focus();
               }}
             >
               Change sample
@@ -369,6 +366,7 @@ export function RoleScheduleWorkspace({
           </details>
         </div>
       )}
+      <WakingNotice show={w.status === 'waking'} />
       {loading && !data && <ClassSyncSkeleton layout="timetable" label="Loading your timetable" />}
       {!loading && !error && (unpublished || !data) && (
         <div className="workspace-card ux-empty">
@@ -389,10 +387,10 @@ export function RoleScheduleWorkspace({
           </h2>
           <p>
             {unpublished
-              ? 'Change context to another sample period or open an existing generated sample.'
+              ? 'Choose another sample period above or open an existing generated sample.'
               : context.mode === 'review'
                 ? 'An Administrator can generate and save a sample, or you can return to published timetables.'
-                : 'Choose an academic period in Change context. Missing records are never replaced by invented classes.'}
+                : 'Choose an academic period above. Missing records are never replaced by invented classes.'}
           </p>
           {schedulingSandboxEnabled &&
             (context.mode === 'review' ? (

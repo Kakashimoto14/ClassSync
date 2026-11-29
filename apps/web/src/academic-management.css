@@ -54,3 +54,5 @@
 .academic-day-options .academic-checkbox { min-height: 40px; padding: 5px 9px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .academic-day-options .academic-checkbox.is-selected { border-color: var(--primary); background: var(--primary-soft); }
 .academic-field-indicator { color: var(--ink-soft); font-size: .75rem; font-weight: 600; }
+/* Wraps loaded records only to make them inert while revalidating; adds no box. */
+.academic-snapshot { display: contents; }

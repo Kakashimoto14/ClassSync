@@ -59,7 +59,7 @@ describe('presentation journey integrity', () => {
   it('opens the structured Student calendar without legacy published fixtures', async () => {
     open('/student/dashboard', 'student');
     fireEvent.click(screen.getByRole('link', { name: 'View my schedule' }));
-    expect(await screen.findByText('Schedule options')).toBeInTheDocument();
+    expect(await screen.findByText('Preview tools')).toBeInTheDocument();
     expect(screen.getByRole('main').querySelectorAll('[data-assignment-id]')).toHaveLength(0);
     expect(screen.queryByText('Database Management Systems')).not.toBeInTheDocument();
   });

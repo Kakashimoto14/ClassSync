@@ -52,7 +52,6 @@ it('announces an unloaded month as pending instead of an empty schedule', async 
 it('opens saved samples deliberately from a fresh workspace', async () => {
   show();
   await waitFor(() => expect(document.querySelectorAll('.ux-agenda-row')).toHaveLength(3));
-  fireEvent.click(screen.getByText('Schedule options'));
   fireEvent.click(screen.getByText('Preview tools'));
   fireEvent.click(screen.getByRole('button', { name: 'Choose saved sample' }));
   expect(await screen.findByRole('option', { name: 'Rich sample' })).toBeInTheDocument();

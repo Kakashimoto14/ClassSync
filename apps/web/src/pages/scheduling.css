@@ -193,9 +193,6 @@
 .scheduling-page .draft-save > .button {
   justify-self: start;
 }
-.ux-calendar .ux-context-settings > summary {
-  padding-inline: 12px;
-}
 .scheduling-page .draft-editor > .button {
   justify-self: start;
 }

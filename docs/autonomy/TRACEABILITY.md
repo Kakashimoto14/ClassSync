@@ -374,3 +374,17 @@ The Administrator popover and active secondary screen dimensions have fresh foll
 | Session and role boundaries unchanged | No service, API or route-guard change; 1,162 web tests | VERIFIED by existing tests |
 | Main entry within 98,000 / 101,376 bytes; no new package | 87,712 bytes | VERIFIED locally |
 | WCAG 2.2 AA | E1 tokens retained | PARTIAL: 200% zoom, screen reader and physical touch checks open |
+
+### 29 November 2026 — Phase F, Slice F2 data layer and control cleanup
+
+| Requirement | Implementation / evidence | Current status |
+| --- | --- | --- |
+| One heading on Verify Email | `EntranceShowcase.tsx`; `VerifyEmailScreen.test.tsx` | VERIFIED in jsdom and stub render |
+| Cached return to Student Home/Schedule, Teacher and Admin dashboards with no skeleton | `use-schedule-workspace.ts`, `app-query.ts`, `AcademicManagementPage.tsx`; `PhaseF2.test.tsx`, `AdminSchedulingHome.test.tsx`, `AcademicManagementPage.test.tsx` | VERIFIED in jsdom; live data IMPLEMENTED-UNVERIFIED |
+| No empty state before term list and schedule settle; no placeholder 0 counts | `view-state.ts`; `PhaseF2.test.tsx`, `view-state.test.ts` | VERIFIED in jsdom and stub render |
+| Background failure keeps data; denial removes it | `use-schedule-workspace.ts`; `PhaseF2.test.tsx`, hook tests | VERIFIED in jsdom |
+| Cache cleared on sign-out, account switch, expiry; keys scoped to identity | `UniversitySessionProvider.tsx`; provider tests | VERIFIED in jsdom |
+| Cold start: longer reads, two retries, waking message before error | `transient.ts`, `institutional-api.ts`, `WakingNotice.tsx`; transport and F2 tests | VERIFIED locally; live Render cold start open |
+| No hidden primary controls or duplicate view picker; `.ics` always visible | `StudentSchedule.tsx`, `RoleScheduleWorkspace.tsx`, `AnnouncementsPage.tsx`, `operational-ui.css`; F2 and announcement tests, stub render | VERIFIED locally; publication/term promotion deferred to F3 |
+| Main entry within 98,000 / 101,376 bytes; no new package | 90,764 bytes; `package.json` unchanged | VERIFIED locally |
+| WCAG 2.2 AA | 44 px disclosures at 360 px; F1 focus and error primitives unchanged | PARTIAL: 200% zoom, screen reader, physical touch open |

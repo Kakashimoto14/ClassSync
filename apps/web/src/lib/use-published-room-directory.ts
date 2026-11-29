@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
 import { useUniversitySession } from '../auth/university-session-context';
 import { institutionalRequest } from './institutional-api';
+import { isDenied, useAppQuery, useAuthorityKey } from './app-query';
 import type { UserRole } from '../types/ui';
 
 export interface PublishedRoom {
@@ -16,43 +16,31 @@ export interface PublishedRoom {
 
 export function usePublishedRoomDirectory(role: UserRole, period: string, version?: string | null) {
   const { state } = useUniversitySession();
-  const authority =
-    state.status === 'authorized' && state.membership.role === role
-      ? `${state.membership.uid}:${role}:${state.membership.membership_revision}`
+  const authority = useAuthorityKey();
+  const scoped =
+    state.status === 'authorized' && state.membership.role === role && !!period && !!version;
+  const query = useAppQuery<{ version: string; rooms: PublishedRoom[] }>({
+    queryKey: ['rooms', authority, role, period, version],
+    enabled: scoped,
+    queryFn: ({ signal }) =>
+      institutionalRequest(`timetables/rooms/${encodeURIComponent(period)}`, { role, signal }),
+  });
+  const value = scoped ? query.data : undefined;
+  // A transient refresh failure keeps the listed rooms; a denial removes them.
+  const failure = scoped && query.error && (!value || isDenied(query.error)) ? query.error : null;
+  const changed = !failure && !!value && value.version !== version;
+  const error = failure
+    ? failure.message
+    : changed
+      ? 'The timetable changed. Refresh your schedule to load current rooms.'
       : '';
-  const scope = authority && period && version ? `${authority}:${period}:${version}` : '';
-  const [result, setResult] = useState<{ scope: string; rooms: PublishedRoom[]; error: string }>();
-  const [attempt, retry] = useState(0);
-  useEffect(() => {
-    if (!scope) return;
-    const controller = new AbortController();
-    setResult(undefined);
-    institutionalRequest<{ version: string; rooms: PublishedRoom[] }>(
-      `timetables/rooms/${encodeURIComponent(period)}`,
-      { role, signal: controller.signal },
-    )
-      .then((value) => {
-        if (!controller.signal.aborted)
-          setResult({
-            scope,
-            rooms: value.version === version ? value.rooms : [],
-            error:
-              value.version === version
-                ? ''
-                : 'The timetable changed. Refresh your schedule to load current rooms.',
-          });
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) setResult({ scope, rooms: [], error: error.message });
-      });
-    return () => controller.abort();
-  }, [scope, role, period, version, attempt]);
-  const current = scope && result?.scope === scope ? result : undefined;
   return {
-    rooms: current?.rooms ?? [],
-    error: current?.error ?? '',
-    loading: !!scope && !current,
-    available: !!scope && !!current && !current.error,
-    retry: () => retry((value) => value + 1),
+    rooms: !error && value ? value.rooms : [],
+    error,
+    loading: scoped && !value && !failure,
+    available: !!value && !error,
+    retry: () => {
+      if (scoped) void query.refetch();
+    },
   };
 }

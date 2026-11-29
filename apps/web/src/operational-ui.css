@@ -737,3 +737,59 @@ details[open] > summary::after {
   .admin-kpi-card { transition: none; }
   .admin-kpi-card:hover { transform: none; }
 }
+
+/*
+ * Every disclosure in page content reads as a button: bordered, with a chevron, sized to the
+ * control height (44px on coarse pointers). The `#_` raises specificity above the older
+ * per-page summary rules; the sidebar groups and header menus sit outside `main`.
+ */
+:is(main, #_) details > summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px 10px;
+  width: fit-content;
+  max-width: 100%;
+  min-height: var(--control-h);
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-primary);
+  color: var(--ink-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  list-style: none;
+  cursor: pointer;
+}
+:is(main, #_) details > summary::-webkit-details-marker {
+  display: none;
+}
+:is(main, #_) details > summary:hover {
+  background: var(--surface-subtle);
+  border-color: var(--ink-muted);
+}
+:is(main, #_) details > summary::after {
+  content: '';
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+:is(main, #_) details[open] > summary {
+  margin-bottom: 8px;
+}
+:is(main, #_) details[open] > summary::after {
+  transform: translateY(1px) rotate(225deg);
+}
+/* Text-style buttons are underlined so they never read as plain copy. */
+:is(main, #_) button.text-action {
+  min-height: var(--control-h);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

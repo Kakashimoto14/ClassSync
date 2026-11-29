@@ -3655,3 +3655,64 @@ Risks and open items:
 - Student-number sign-in also needs `FIREBASE_WEB_API_KEY` on the Gateway; check it in Render.
 - IMPLEMENTED-UNVERIFIED: a real reset email, link and save; live verification; physical devices,
   200% zoom and screen readers. Next: owner retests reset on the deployed build.
+
+## 29 November 2026 — CI hotfix (Step 0) and Phase F / Slice F2 (local only)
+
+Worktree `C:\Projects\ClassSync`, branch `main`, base/current HEAD `bd41c9d`, uncommitted. Approval:
+`APPROVALS.md` Phase F entry and the owner's F2 instruction. No commit, push, deployment, backend
+change, migration or new package; no live service contact. F3 and F4 not started. The system clock
+used for this entry reads 29 November 2026.
+
+**Step 0.** The extra heading on Verify Email was not empty: it was the lazy `EntranceShowcase`
+headline (`<h2></h2>` is how the assertion printed it), so the test depended on load timing. The
+headline is now styled text on every entrance screen, and the test waits for the showcase before
+counting headings. Reproduced failing first, then passed three consecutive runs.
+
+**F2 data layer.** `lib/app-query.ts` and `lib/view-state.ts` add the shared query defaults,
+identity-scoped keys and the `loading_initial | waking | ready | refreshing | empty_confirmed |
+error` states. On `useQuery`: schedule terms and calendar, room directory, announcements feed,
+Teacher request and issue updates, and the preview Admin overview. The connected `/admin/dashboard`
+is `AcademicManagementPage`, not `AdminSchedulingHome`; it uses the same query cache directly, paints
+cached records at once, keeps them `inert` until the server confirms them, and rebuilds the view if
+they changed, so an old form is not paired with a newer revision. Cache is memory only (10 minute
+`gcTime`; `staleTime` 30 s, 0 for Administrator and Teacher decision reads) and is cleared on
+sign-out, account switch and session expiry.
+
+**Cold start.** GET timeout 10 s to 20 s with retries after 1.5 s and 5 s (was one retry); mutations
+unchanged. A first load past 4 s shows `Waking campus server…`. Administrator academic reads keep
+their own 50 s timeout, so their worst case before an error is now about 157 s (was about 102 s).
+
+**Controls.** `Schedule options` and the duplicate `Calendar view` select are gone; term picker is
+visible when there is more than one term; `.ics` is always shown, disabled with a reason until data
+is ready; week-strip counts wait for data. `Change context` is now visible controls; `Create
+announcement` is a button; timetable filters are no longer collapsed; every disclosure in page
+content has one bordered, chevron style; sidebar groups no longer remount on navigation; a required
+field inside a closed academic editor section opens it.
+
+**VERIFIED locally.** Eight of nine new `PhaseF2.test.tsx` cases failed against the old code first
+(the settled-empty case already passed). Sign-out, switch and expiry cache tests were added after
+the code and the old provider already cleared on those state changes. `npm run lint`, `typecheck`,
+`test:web` (101 files, 1,230 passed), `build`, `check_bundle_budget.mjs` (main entry **90,764 bytes**,
++110; soft stop 98,000), `git diff --check`. Python tests not run (no backend change).
+`ui-vendor` grew to 56,980 bytes (the plan recorded 47,714): query code is now actually used and is
+loaded at startup, outside the main-entry budget.
+
+**Rendered check** (temporary harness with stubbed identity and data, removed with
+`.claude/launch.json`): 1440 px and 360 px for Verify Email (one `h1`), Student Home and Schedule,
+Teacher Dashboard and Schedule, Admin Dashboard; 360 px for Rooms, Alerts and Announcements. No
+horizontal overflow; no empty-state text during delayed loads; waking message seen; Admin disclosures
+36 px desktop and 44 px phone. One 28 px title button remains on desktop Up Next (from E3).
+
+**Existing assertions changed.** `Schedule options` lookups now use `Preview tools` or none; the
+period picker is expected visible; the stalled-token read bound is 20 s. Three browser qualification
+scripts were updated for the new controls and **not run**.
+
+**Not done from the audit's F2 line.** Parallel term/calendar prefetch, idle route-chunk prefetch,
+`/student/calendar` and `/teacher/calendar` redirects, the Teacher room-route merge or rename, and
+"n required" badges. `Review publication` and calendar setup are restyled only (promotion is F3).
+No visible "Updating…" text except on the Admin Dashboard. Other pages (request lists, roster,
+reports, announcements editor, slot checker) still fetch directly. Sidebar persistence has no
+dedicated test. The session check still says `Waking university services…`.
+
+**Open.** IMPLEMENTED-UNVERIFIED: live cold start and live data; physical devices, 200% zoom, screen
+readers. Next: owner review, then F3.

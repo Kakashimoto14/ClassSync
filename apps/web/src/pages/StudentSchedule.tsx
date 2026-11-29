@@ -20,6 +20,7 @@ import { Button } from '../components/ui/Button';
 import { StudentPageHeader } from '../components/ui/StudentPageHeader';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import './student-schedule.css';
+import { WakingNotice } from '../components/loading/WakingNotice';
 
 export function StudentSchedule() {
   const w = useScheduleWorkspace('student');
@@ -57,6 +58,16 @@ export function StudentSchedule() {
     w.change({ date });
   }
   const sample = w.context.mode !== 'published' || schedulingSandboxEnabled;
+  // Counts and export wait for real records; a placeholder zero would be a false statement.
+  const counted = !!w.data && !w.error;
+  const exportBlocked =
+    w.loading && !w.data
+      ? 'Available once your schedule loads.'
+      : w.error
+        ? 'Unavailable until your schedule loads.'
+        : !w.data || w.data.status === 'not-published'
+          ? 'No published schedule to export yet.'
+          : undefined;
   const event = (item: CalendarOccurrence) => (
     <button key={item.id} className="student-agenda-row ux-agenda-row" onClick={() => setSelected(item)}>
       <span className="student-agenda-time">{timeRange(item.starts_at, item.ends_at)}</span>
@@ -116,102 +127,94 @@ export function StudentSchedule() {
           Today
         </Button>
       </div>
-      {w.context.mode === 'published' &&
-        !w.error &&
-        !w.loading &&
-        w.data &&
-        w.data.status !== 'not-published' && (
-          <ExportIcsButton records={records} role="student" view={view} date={w.date} />
+      <div className="student-schedule-actions">
+        {w.periods.length > 1 && (
+          <label className="student-period-select">
+            Academic period
+            <select
+              value={w.context.period}
+              onChange={(e) => w.change({ period: e.target.value, identity: '' })}
+            >
+              {w.periods.map((period) => (
+                <option key={period.id} value={period.id}>
+                  {periodLabel(period)}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
-      <details className="student-schedule-options">
-        <summary>Schedule options</summary>
-        <label>
-          Academic period
-          <select
-            value={w.context.period}
-            onChange={(e) => w.change({ period: e.target.value, identity: '' })}
-          >
-            {w.periods.map((period) => (
-              <option key={period.id} value={period.id}>
-                {periodLabel(period)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Calendar view
-          <select
-            value={view}
-            onChange={(e) => w.change({ view: e.target.value as 'day' | 'week' | 'month' })}
-          >
-            <option value="week">Week</option>
-            <option value="day">Day</option>
-            <option value="month">Month</option>
-          </select>
-        </label>
-        {sample && (
-          <details className="student-preview-tools">
-            <summary>Preview tools</summary>
-            {w.data && (
+        {w.context.mode === 'published' && (
+          <ExportIcsButton
+            records={records}
+            role="student"
+            view={view}
+            date={w.date}
+            disabledReason={exportBlocked}
+          />
+        )}
+      </div>
+      {sample && (
+        <details className="student-preview-tools">
+          <summary>Preview tools</summary>
+          {w.data && (
+            <label>
+              Sample section
+              <select
+                value={w.context.identity}
+                onChange={(e) => w.change({ identity: e.target.value })}
+              >
+                {w.data.sections.map((section) => (
+                  <option key={section.id} value={section.id}>
+                    {section.custom_label ??
+                      `${section.program_id.toUpperCase()} ${section.year_level ?? ''}${section.section_letter ?? ''}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {presentationEnabled && !presentationOnlyBuild && (
+            <Button
+              variant="secondary"
+              onClick={() => w.change({ mode: 'presentation', identity: '', draft: '' })}
+            >
+              Open sample schedule
+            </Button>
+          )}
+          {schedulingSandboxEnabled && !presentationOnlyBuild && (
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => w.change({ mode: 'published', identity: '', draft: '' })}
+              >
+                Use local published schedule
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => w.change({ mode: 'review', draft: '', identity: '' })}
+              >
+                Choose saved sample
+              </Button>
               <label>
-                Sample section
+                Saved sample
                 <select
-                  value={w.context.identity}
-                  onChange={(e) => w.change({ identity: e.target.value })}
+                  value={w.context.draft}
+                  onChange={(e) => {
+                    if (e.target.value !== w.context.draft)
+                      w.change({ mode: 'review', draft: e.target.value, identity: '' });
+                  }}
                 >
-                  {w.data.sections.map((section) => (
-                    <option key={section.id} value={section.id}>
-                      {section.custom_label ??
-                        `${section.program_id.toUpperCase()} ${section.year_level ?? ''}${section.section_letter ?? ''}`}
+                  <option value="">Choose a sample</option>
+                  {w.drafts.map((draft) => (
+                    <option key={draft.id} value={draft.id}>
+                      {draft.title}
                     </option>
                   ))}
                 </select>
               </label>
-            )}
-            {presentationEnabled && !presentationOnlyBuild && (
-              <Button
-                variant="secondary"
-                onClick={() => w.change({ mode: 'presentation', identity: '', draft: '' })}
-              >
-                Open sample schedule
-              </Button>
-            )}
-            {schedulingSandboxEnabled && !presentationOnlyBuild && (
-              <>
-                <Button
-                  variant="secondary"
-                  onClick={() => w.change({ mode: 'published', identity: '', draft: '' })}
-                >
-                  Use local published schedule
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => w.change({ mode: 'review', draft: '', identity: '' })}
-                >
-                  Choose saved sample
-                </Button>
-                <label>
-                  Saved sample
-                  <select
-                    value={w.context.draft}
-                    onChange={(e) => {
-                      if (e.target.value !== w.context.draft)
-                        w.change({ mode: 'review', draft: e.target.value, identity: '' });
-                    }}
-                  >
-                    <option value="">Choose a sample</option>
-                    {w.drafts.map((draft) => (
-                      <option key={draft.id} value={draft.id}>
-                        {draft.title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </>
-            )}
-          </details>
-        )}
-      </details>
+            </>
+          )}
+        </details>
+      )}
       <nav className="student-week-strip" aria-label="Select a day">
         {days.map((day) => (
           <a
@@ -231,12 +234,16 @@ export function StudentSchedule() {
               })}
             </span>
             <strong>{Number(day.slice(-2))}</strong>
-            <small>
-              {records.filter((item) => item.date === day).length}
-              <span className="student-class-word">
-                {records.filter((item) => item.date === day).length === 1 ? ' class' : ' classes'}
-              </span>
-            </small>
+            {counted ? (
+              <small>
+                {records.filter((item) => item.date === day).length}
+                <span className="student-class-word">
+                  {records.filter((item) => item.date === day).length === 1 ? ' class' : ' classes'}
+                </span>
+              </small>
+            ) : (
+              <small aria-hidden="true">&nbsp;</small>
+            )}
           </a>
         ))}
       </nav>
@@ -256,6 +263,7 @@ export function StudentSchedule() {
         </section>
       ) : w.loading ? (
         <div aria-busy="true">
+          <WakingNotice show={w.status === 'waking'} />
           <ClassSyncSkeleton layout="timetable" label="Loading your schedule" />
         </div>
       ) : !w.data || w.data.status === 'not-published' ? (

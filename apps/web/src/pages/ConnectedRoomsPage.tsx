@@ -12,6 +12,8 @@ import { BuildingChips } from '../components/rooms/BuildingChips';
 import { PageHeader } from '../components/layout/PageHeader';
 import { CommandBar, CommandField } from '../components/layout/CommandBar';
 import type { UserRole } from '../types/ui';
+import { WakingNotice } from '../components/loading/WakingNotice';
+import { useSlow } from '../lib/app-query';
 import './student-rooms.css';
 
 export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; detail?: boolean }) {
@@ -25,6 +27,7 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
     w.context.period,
     ready ? w.data?.version : null,
   );
+  const waking = useSlow(w.loading || directory.loading);
   const base = role === 'administrator' ? '/admin' : `/${role}`;
   const home = base + (role === 'teacher' ? '/find-room' : '/rooms');
   const query = params.get('q') ?? '';
@@ -98,7 +101,10 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
           </Button>
         </div>
       ) : w.loading || directory.loading ? (
-        <ClassSyncSkeleton layout="rows" label="Loading rooms" />
+        <>
+          <WakingNotice show={waking} />
+          <ClassSyncSkeleton layout="rows" label="Loading rooms" />
+        </>
       ) : !w.data || w.data.status === 'not-published' ? (
         <p>No authorized published rooms yet.</p>
       ) : detail ? (

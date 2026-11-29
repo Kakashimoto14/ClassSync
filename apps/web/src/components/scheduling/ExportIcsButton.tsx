@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Button } from '../ui/Button';
 import type { CalendarRange } from '../../lib/calendar-ics';
 import type { CalendarOccurrence } from '../../lib/calendar-model';
@@ -9,12 +9,16 @@ export function ExportIcsButton({
   role,
   view,
   date,
+  disabledReason,
 }: {
   records: readonly CalendarOccurrence[];
   role: UserRole;
   view: CalendarRange;
   date: string;
+  /** Keeps the action visible, disabled and explained, while there is nothing to export. */
+  disabledReason?: string;
 }) {
+  const reason = useId();
   const [message, setMessage] = useState('');
   useEffect(() => setMessage(''), [view, date]);
   async function save() {
@@ -32,9 +36,19 @@ export function ExportIcsButton({
   }
   return (
     <div className="draft-actions">
-      <Button variant="secondary" onClick={() => void save()}>
+      <Button
+        variant="secondary"
+        disabled={!!disabledReason}
+        aria-describedby={disabledReason ? reason : undefined}
+        onClick={() => void save()}
+      >
         Export .ics ({view})
       </Button>
+      {disabledReason && (
+        <span id={reason} className="muted">
+          {disabledReason}
+        </span>
+      )}
       <span aria-live="polite">{message}</span>
     </div>
   );

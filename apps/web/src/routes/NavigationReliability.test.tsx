@@ -58,7 +58,7 @@ describe('real route tree preview continuity', () => {
       for (const path of paths) {
         await act(() => restored.router.navigate(path));
         if (path === '/student/schedule')
-          await screen.findByText('Schedule options', {}, { timeout: 10_000 });
+          await screen.findByText('Preview tools', {}, { timeout: 10_000 });
         const expectedPath =
           path === '/student/schedule'
             ? `${path}?date=${new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())}`

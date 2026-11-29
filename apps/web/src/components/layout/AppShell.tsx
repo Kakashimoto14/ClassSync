@@ -254,7 +254,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         'nav-group' +
         (group.items.some((route) => route.id === owner) ? ' nav-group--active' : '')
       }
-      key={group.title + location.pathname}
+      key={group.title}
       open={group.items.some((route) => route.id === owner)}
     >
       <summary>

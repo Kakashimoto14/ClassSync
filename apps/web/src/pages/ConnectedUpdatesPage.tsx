@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { institutionalRequest } from '../lib/institutional-api';
 import { useScheduleWorkspace } from '../lib/use-schedule-workspace';
@@ -7,6 +6,7 @@ import { timeRange } from '../lib/student-presentation';
 import { Button } from '../components/ui/Button';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import type { UserRole } from '../types/ui';
+import { WakingNotice } from '../components/loading/WakingNotice';
 import { PageHeader } from '../components/layout/PageHeader';
 import { CommandBar, CommandField } from '../components/layout/CommandBar';
 import './teacher-workspace.css';
@@ -19,7 +19,8 @@ import {
   type FacilityIssue,
 } from '../lib/facility-issues';
 import { FailureBanner } from '../components/ui/AlertBanner';
-import { useFailure } from '../lib/failure';
+import { describeFailure } from '../lib/failure';
+import { isDenied, useAppQuery, useAuthorityKey } from '../lib/app-query';
 
 type DecidedRequest = {
   id: string;
@@ -39,30 +40,26 @@ const decisionLabel = {
 
 /** Teacher-only: Administrator decisions on this Teacher's own classroom requests. */
 function RequestDecisions() {
-  const [decided, setDecided] = useState<DecidedRequest[] | null>(null);
-  const [error, setError] = useFailure();
-  const [reload, setReload] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    institutionalRequest<{ requests: DecidedRequest[] }>('timetables/requests', {
-      role: 'teacher',
-      signal: controller.signal,
-    })
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        setDecided(
-          data.requests
-            .filter((item) => item.status !== 'pending')
-            .sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))
-            .slice(0, 10),
-        );
-      })
-      .catch((failure) => {
-        if (!controller.signal.aborted)
-          setError(failure, 'Request decisions unavailable.');
-      });
-    return () => controller.abort();
-  }, [reload, setError]);
+  const authority = useAuthorityKey();
+  const query = useAppQuery<DecidedRequest[]>({
+    queryKey: ['teacher', authority, 'requests'],
+    staleTime: 0,
+    queryFn: ({ signal }) =>
+      institutionalRequest<{ requests: DecidedRequest[] }>('timetables/requests', {
+        role: 'teacher',
+        signal,
+      }).then((data) =>
+        data.requests
+          .filter((item) => item.status !== 'pending')
+          .sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))
+          .slice(0, 10),
+      ),
+  });
+  const error =
+    query.error && (!query.data || isDenied(query.error))
+      ? describeFailure(query.error, 'Request decisions unavailable.')
+      : null;
+  const decided = query.data;
   return (
     <section className="teacher-section" aria-labelledby="request-decisions-heading">
       <h2 id="request-decisions-heading">Classroom request decisions</h2>
@@ -70,10 +67,7 @@ function RequestDecisions() {
         <FailureBanner
         failure={error}
         focus={false}
-        onRetry={() => {
-          setError('');
-          setReload((value) => value + 1);
-        }}
+        onRetry={() => void query.refetch()}
       />
       ) : !decided ? (
         <ClassSyncSkeleton rows={2} label="Loading request decisions" />
@@ -98,27 +92,23 @@ function RequestDecisions() {
 
 /** Teacher-only: status changes on this Teacher's own facility issue reports. */
 function IssueUpdates() {
-  const [issues, setIssues] = useState<FacilityIssue[] | null>(null);
-  const [error, setError] = useFailure();
-  const [reload, setReload] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    listIssues('teacher', controller.signal)
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        setIssues(
-          (data.issues ?? [])
-            .filter((item) => item.status !== 'open')
-            .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-            .slice(0, 10),
-        );
-      })
-      .catch((failure) => {
-        if (!controller.signal.aborted)
-          setError(failure, 'Issue updates unavailable.');
-      });
-    return () => controller.abort();
-  }, [reload, setError]);
+  const authority = useAuthorityKey();
+  const query = useAppQuery<FacilityIssue[]>({
+    queryKey: ['teacher', authority, 'issues'],
+    staleTime: 0,
+    queryFn: ({ signal }) =>
+      listIssues('teacher', signal).then((data) =>
+        (data.issues ?? [])
+          .filter((item) => item.status !== 'open')
+          .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+          .slice(0, 10),
+      ),
+  });
+  const error =
+    query.error && (!query.data || isDenied(query.error))
+      ? describeFailure(query.error, 'Issue updates unavailable.')
+      : null;
+  const issues = query.data;
   return (
     <section className="teacher-section" aria-labelledby="issue-updates-heading">
       <h2 id="issue-updates-heading">Issue report updates</h2>
@@ -126,10 +116,7 @@ function IssueUpdates() {
         <FailureBanner
         failure={error}
         focus={false}
-        onRetry={() => {
-          setError('');
-          setReload((value) => value + 1);
-        }}
+        onRetry={() => void query.refetch()}
       />
       ) : !issues ? (
         <ClassSyncSkeleton rows={2} label="Loading issue report updates" />
@@ -172,7 +159,10 @@ export function ConnectedUpdatesPage({ role }: { role: UserRole }) {
           <Button onClick={w.retry}>Try again</Button>
         </div>
       ) : w.loading ? (
-        <ClassSyncSkeleton layout="rows" label="Loading schedule updates" />
+        <>
+          <WakingNotice show={w.status === 'waking'} />
+          <ClassSyncSkeleton layout="rows" label="Loading schedule updates" />
+        </>
       ) : (
         <>
           <CommandBar label="Update filters">

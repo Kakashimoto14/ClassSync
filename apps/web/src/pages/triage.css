@@ -58,16 +58,19 @@
   color: var(--ink-secondary);
 }
 .notice-composer {
-  padding: 4px 16px 16px;
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.notice-composer > form {
+  justify-self: stretch;
+  padding: 16px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
   background: var(--surface-primary);
 }
-.notice-composer > summary {
-  min-height: var(--control-h);
-  padding: 10px 0 6px;
-  cursor: pointer;
-  font-weight: 600;
+.notice-composer > form[hidden] {
+  display: none;
 }
 .notice-composer fieldset {
   display: flex;

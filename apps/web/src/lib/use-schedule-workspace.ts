@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { listCalendarSamples, loadSampleCalendar } from './sample-calendar-api';
 import { addDays, manilaToday, type CalendarData } from './calendar-model';
@@ -22,6 +22,13 @@ import type { UserRole } from '../types/ui';
 import { appMode } from '../config/runtime-config';
 import { studentTimetableRequest } from './student-timetable-api';
 import { institutionalRequest } from './institutional-api';
+import { isDenied, useAppQuery, useAppQueryClient, useAuthorityKey, useSlow } from './app-query';
+import { viewState } from './view-state';
+
+type Listing = {
+  periods: WorkspacePeriod[];
+  drafts: Array<{ id: string; title: string; period_id?: string }>;
+};
 
 function readTimetable<T>(path: string, role: UserRole, signal?: AbortSignal) {
   return appMode === 'institutional'
@@ -74,24 +81,11 @@ export function useScheduleWorkspace(role: UserRole, dashboard = false) {
     };
   });
   const initialDate = useRef(context.date);
-  const [periods, setPeriods] = useState<WorkspacePeriod[]>([]);
-  const [drafts, setDrafts] = useState<Array<{ id: string; title: string; period_id?: string }>>(
-    [],
-  );
-  const [data, setData] = useState<CalendarData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [errorStatus, setErrorStatus] = useState(0);
+  const client = useAppQueryClient();
+  const authority = useAuthorityKey();
   const [notice, setNotice] = useState('');
   const [connected, setConnected] = useState(true);
-  const [refresh, setRefresh] = useState(0);
-  const listed = useRef('');
-  const previous = useRef<{
-    scope: string;
-    sequence: number;
-    hash: string;
-    version: string | null;
-  }>(null);
+  const previous = useRef<{ scope: string; version: string | null; hash: string }>(null);
   const prefix = schedulingSandboxEnabled ? 'sandbox/' : '';
   const date = dashboard ? manilaToday() : context.date;
   const month = date.slice(0, 7);
@@ -109,7 +103,7 @@ export function useScheduleWorkspace(role: UserRole, dashboard = false) {
   const end = dashboard
     ? addDays(start, 62)
     : addDays(last, (7 - new Date(last + 'T00:00:00Z').getUTCDay()) % 7);
-  const { period, identity, mode, draft } = context;
+  const { identity, mode } = context;
   const query = new URLSearchParams({
     start,
     end,
@@ -117,6 +111,96 @@ export function useScheduleWorkspace(role: UserRole, dashboard = false) {
     section: role === 'student' ? identity : '',
     teacher: role === 'teacher' ? identity : '',
   }).toString();
+  const live = appMode === 'institutional' && mode === 'published';
+  // Administrators change these records, so their screens revalidate on every visit.
+  const staleTime = role === 'administrator' ? 0 : 30_000;
+  // A failed first load keeps its error and Retry on screen rather than flashing a skeleton.
+  const poll = (data: unknown) => (live && data !== undefined ? 30_000 : false);
+  const listing = useAppQuery<Listing>({
+    queryKey: ['timetable', authority, 'list', mode, prefix, role],
+    staleTime,
+    refetchInterval: (q) => poll(q.state.data),
+    queryFn: async ({ signal }) => {
+      if (mode === 'presentation' && presentationEnabled) {
+        const sample = await presentationData();
+        return {
+          periods: [
+            {
+              id: presentationVersion,
+              title: 'Read-only presentation',
+              calendar: sample.calendar.calendar,
+            },
+          ],
+          drafts: [],
+        };
+      }
+      if (mode === 'review' && schedulingSandboxEnabled)
+        return { periods: [], drafts: await listCalendarSamples() };
+      const value = await readTimetable<{ periods: WorkspacePeriod[] }>(
+        prefix + 'periods',
+        role,
+        signal,
+      );
+      return { periods: value.periods, drafts: [] };
+    },
+  });
+  const listed = listing.data;
+  const periods = listed?.periods ?? [];
+  const drafts: Listing['drafts'] = listed?.drafts ?? [];
+  // Resolved during render: a settled term list never leaves one frame with no term selected.
+  let { period, draft } = context;
+  if (listed) {
+    if (mode === 'presentation') period = presentationVersion;
+    else if (mode === 'review') {
+      const selected = draft
+        ? drafts.find((d) => d.id === draft)
+        : (drafts.find((d) => d.period_id === period) ?? drafts[0]);
+      draft = selected?.id ?? draft;
+      period = selected?.period_id ?? period;
+    } else period = defaultPeriod(listed.periods, period);
+  }
+  useEffect(() => {
+    setContext((c) => (c.period === period && c.draft === draft ? c : { ...c, period, draft }));
+  }, [period, draft]);
+  const enabled =
+    mode === 'review'
+      ? !!draft && drafts.some((d) => d.id === draft)
+      : !!period && (!live || periods.some((item) => item.id === period));
+  const calendarKey = [
+    'timetable',
+    authority,
+    'calendar',
+    mode,
+    prefix,
+    role,
+    mode === 'review' ? draft : period,
+    query,
+  ];
+  const calendar = useAppQuery<CalendarData>({
+    queryKey: calendarKey,
+    enabled,
+    staleTime,
+    refetchInterval: (q) => poll(q.state.data),
+    // Sample modes hold the previous answer (still marked loading) while identity or dates change.
+    placeholderData: (held, from) =>
+      appMode !== 'institutional' && from?.queryKey[3] === mode && from.queryKey[6] === calendarKey[6]
+        ? held
+        : undefined,
+    queryFn: async ({ signal }) => {
+      const value = await (mode === 'presentation' && presentationEnabled
+        ? presentationCalendar(role, identity, start, end)
+        : mode === 'review' && schedulingSandboxEnabled
+          ? loadSampleCalendar(draft, query, signal)
+          : readTimetable<CalendarData>(
+              `${prefix}calendar/${encodeURIComponent(period)}?${query}`,
+              role,
+              signal,
+            ));
+      // A late, older publication never replaces a newer one.
+      const held = client.getQueryData<CalendarData>(calendarKey);
+      return held && (value.sequence ?? 0) < (held.sequence ?? 0) ? held : value;
+    },
+  });
   function change(patch: Partial<WorkspaceContext>) {
     if (presentationOnlyBuild)
       patch = { ...patch, mode: 'presentation', period: presentationVersion, draft: '' };
@@ -126,14 +210,6 @@ export function useScheduleWorkspace(role: UserRole, dashboard = false) {
         period: drafts.find((d) => d.id === patch.draft)?.period_id ?? context.period,
       };
     setContext((c) => ({ ...c, ...patch }));
-    if (
-      (['period', 'mode', 'draft', 'identity'] as const).some(
-        (key) => patch[key] !== undefined && patch[key] !== context[key],
-      )
-    ) {
-      setData(null);
-      previous.current = null;
-    }
     const next = new URLSearchParams(params);
     if (patch.date !== undefined) next.set('date', patch.date);
     if (patch.period !== undefined) next.set('period', patch.period);
@@ -167,171 +243,77 @@ export function useScheduleWorkspace(role: UserRole, dashboard = false) {
   useEffect(() => {
     rememberWorkspace(role, context);
   }, [context, role]);
+  const refetchList = listing.refetch;
+  const refetchCalendar = calendar.refetch;
+  const retry = useCallback(() => {
+    void refetchList();
+    if (enabled) void refetchCalendar();
+  }, [enabled, refetchList, refetchCalendar]);
+  const reload = useRef(retry);
+  reload.current = retry;
   useEffect(() => {
-    let ignore = false;
-    // Re-reading an already listed institutional workspace is a silent background refresh.
-    const key = [mode, prefix, draft, role].join(':');
-    const quiet = appMode === 'institutional' && mode === 'published' && listed.current === key;
-    if (!quiet) {
-      setLoading(true);
-      setError('');
-    }
-    const load =
-      mode === 'presentation' && presentationEnabled
-        ? presentationData().then((p) => {
-            if (!ignore) {
-              setPeriods([
-                {
-                  id: presentationVersion,
-                  title: 'Read-only presentation',
-                  calendar: p.calendar.calendar,
-                },
-              ]);
-              setContext((c) => ({ ...c, period: presentationVersion }));
-            }
-          })
-        : mode === 'review' && schedulingSandboxEnabled
-          ? listCalendarSamples().then((p) => {
-              if (!ignore) {
-                setDrafts(p);
-                if (draft && !p.some((d) => d.id === draft)) {
-                  setError('That saved synthetic timetable is unavailable. Choose another sample.');
-                  setErrorStatus(404);
-                }
-                setContext((c) => {
-                  const available = p;
-                  const selected = c.draft
-                    ? available?.find((d) => d.id === c.draft)
-                    : (available?.find((d) => d.period_id === c.period) ?? available?.[0]);
-                  return {
-                    ...c,
-                    draft: selected?.id ?? c.draft,
-                    period: selected?.period_id ?? c.period,
-                  };
-                });
-              }
-            })
-          : readTimetable<{ periods: WorkspacePeriod[] }>(prefix + 'periods', role).then((p) => {
-              if (!ignore) {
-                setPeriods(p.periods);
-                setContext((c) => ({ ...c, period: defaultPeriod(p.periods, c.period) }));
-              }
-            });
-    load
-      .then(() => {
-        if (!ignore) listed.current = key;
-      })
-      .catch((e) => {
-        if (!ignore && !(quiet && ![401, 403].includes(e.status))) {
-          listed.current = '';
-          previous.current = null;
-          setError(e.message);
-          setErrorStatus(e.status ?? 0);
-          setData(null);
-        }
-      })
-      .finally(() => {
-        if (!ignore && !quiet) setLoading(false);
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [mode, prefix, refresh, draft, role]);
-  useEffect(() => {
-    if (mode !== 'published' || !period) return;
-    if (appMode === 'institutional') {
-      const resume = () => setRefresh((n) => n + 1);
-      const timer = window.setInterval(resume, 30000);
-      window.addEventListener('online', resume);
-      return () => {
-        clearInterval(timer);
-        window.removeEventListener('online', resume);
-      };
-    }
+    if (appMode === 'institutional' || mode !== 'published' || !period) return;
     return subscribeTimetable(
       `${prefix}events/${encodeURIComponent(period)}?${query}`,
-      () => setRefresh((n) => n + 1),
+      () => reload.current(),
       setConnected,
     );
   }, [mode, period, prefix, query]);
-  // Only institutional published reads depend on the period list. Depending on the array
-  // itself would reload (and clear a shown error) whenever a sample list arrived late.
-  const periodUnlisted =
-    appMode === 'institutional' &&
-    mode === 'published' &&
-    !periods.some((item) => item.id === period);
+
+  const failures = [listing.error, enabled ? calendar.error : null];
+  const denial = failures.find(isDenied);
+  // A failed background refresh keeps the shown university timetable; a denial removes it.
+  const blocking =
+    denial ??
+    (live
+      ? ((listed ? null : listing.error) ?? (enabled && !calendar.data ? calendar.error : null))
+      : failures.find(Boolean));
+  const missingSample =
+    mode === 'review' && !!listed && !!draft && !drafts.some((d) => d.id === draft);
+  const error =
+    blocking?.message ??
+    (missingSample ? 'That saved synthetic timetable is unavailable. Choose another sample.' : '');
+  const errorStatus = blocking
+    ? ((blocking as Error & { status?: number }).status ?? 0)
+    : missingSample
+      ? 404
+      : 0;
+  const data = !error && enabled ? (calendar.data ?? null) : null;
+  const loading =
+    !error &&
+    ((!data && listing.isPending) ||
+      (enabled && (calendar.isPending || calendar.isPlaceholderData)));
+
+  const scope = [mode, period, draft, role, identity, start, end].join(':');
   useEffect(() => {
-    if (periodUnlisted) {
-      setData(null);
-      previous.current = null;
-      setLoading(false);
+    if (!data) {
+      if (error) previous.current = null;
       return;
     }
-    if (mode === 'review' ? !draft || !drafts.some((d) => d.id === draft) : !period) return;
-    const scope = [mode, period, draft, role, identity, start, end].join(':');
-    if (appMode === 'institutional' && previous.current?.scope !== scope) {
-      setData(null);
-      previous.current = null;
+    const hash = JSON.stringify(data.occurrences.map((o) => ({ ...o, version: undefined })));
+    const last = previous.current;
+    if (last?.scope === scope && last.version && data.version !== last.version && hash !== last.hash)
+      setNotice('Your schedule has been updated.');
+    previous.current = { scope, version: data.version, hash };
+    if ((schedulingSandboxEnabled || mode === 'presentation') && role !== 'administrator') {
+      const choices = role === 'teacher' ? data.teachers : data.sections;
+      if (!choices.some((c) => c.id === identity) && choices.length) {
+        const choice =
+          role === 'student'
+            ? (choices.find((c) => c.id === 'syn-bsit-3-A') ?? choices[0])
+            : choices[0];
+        setContext((c) => ({ ...c, identity: choice.id }));
+      }
     }
-    const controller = new AbortController();
-    const quiet =
-      appMode === 'institutional' && mode === 'published' && previous.current?.scope === scope;
-    if (!quiet) {
-      setLoading(true);
-      setError('');
-    }
-    const load =
-      mode === 'presentation' && presentationEnabled
-        ? presentationCalendar(role, identity, start, end)
-        : mode === 'review' && schedulingSandboxEnabled
-          ? loadSampleCalendar(draft, query, controller.signal)
-          : readTimetable<CalendarData>(
-              `${prefix}calendar/${encodeURIComponent(period)}?${query}`,
-              role,
-              controller.signal,
-            );
-    load
-      .then((value) => {
-        if (controller.signal.aborted) return;
-        if ((schedulingSandboxEnabled || mode === 'presentation') && role !== 'administrator') {
-          const choices = role === 'teacher' ? value.teachers : value.sections;
-          if (!choices.some((c) => c.id === identity) && choices.length) {
-            const choice =
-              role === 'student'
-                ? (choices.find((c) => c.id === 'syn-bsit-3-A') ?? choices[0])
-                : choices[0];
-            setContext((c) => ({ ...c, identity: choice.id }));
-          }
-        }
-        const sequence = value.sequence ?? 0;
-        if (previous.current?.scope === scope && sequence < previous.current.sequence) return;
-        const hash = JSON.stringify(value.occurrences.map((o) => ({ ...o, version: undefined })));
-        if (
-          previous.current?.scope === scope &&
-          previous.current.version &&
-          value.version !== previous.current.version &&
-          hash !== previous.current.hash
-        )
-          setNotice('Your schedule has been updated.');
-        previous.current = { scope, sequence, hash, version: value.version };
-        setError('');
-        setData(value);
-      })
-      .catch((e) => {
-        // A failed background refresh keeps the shown timetable; a denial still removes it.
-        if (quiet && ![401, 403].includes(e.status)) return;
-        if (!controller.signal.aborted && e.name !== 'AbortError') {
-          previous.current = null;
-          setError(e.message);
-          setErrorStatus(e.status ?? 0);
-          setData(null);
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [draft, drafts, end, identity, mode, period, periodUnlisted, prefix, query, refresh, role, start]);
+  }, [data, error, scope, mode, role, identity]);
+  const slow = useSlow(loading);
+  const status = viewState({
+    failed: !!error,
+    settled: !loading,
+    empty: !data || data.status === 'not-published' || !data.occurrences?.length,
+    fetching: listing.isFetching || calendar.isFetching,
+    slow,
+  });
   const records =
     data?.occurrences.filter(
       (o) =>
@@ -346,12 +328,13 @@ export function useScheduleWorkspace(role: UserRole, dashboard = false) {
     drafts,
     data,
     records,
+    status,
     loading,
     error,
     errorStatus,
     notice,
-    connected,
+    connected: connected && !(live && !!data && failures.some(Boolean)),
     date,
-    retry: () => setRefresh((n) => n + 1),
+    retry,
   };
 }

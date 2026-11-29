@@ -33,6 +33,8 @@ import { readinessActionForIssue } from '../lib/readiness-navigation';
 import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { ClassSyncInlineSpinner, ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
+import { WakingNotice } from '../components/loading/WakingNotice';
+import { isDenied, useAppQuery, useAuthorityKey, useSlow } from '../lib/app-query';
 
 export function AdminSchedulingHome() {
   return presentationOnlyBuild ? <PresentationOverview /> : <ConnectedOverview />;
@@ -93,76 +95,67 @@ function PresentationOverview() {
   );
 }
 function ConnectedOverview() {
-  const [periods, setPeriods] = useState<WorkspacePeriod[]>([]),
-    [period, setPeriod] = useState(readWorkspace('administrator').period);
-  const [drafts, setDrafts] = useState<DraftList>(),
-    [checked, setChecked] = useState<AcademicReadiness>();
-  const [published, setPublished] = useState<WorkspacePeriod[]>(),
-    [publicationError, setPublicationError] = useState(false);
-  const [error, setError] = useState(''),
-    [loading, setLoading] = useState(true),
-    [checking, setChecking] = useState(false),
-    [retry, setRetry] = useState(0);
+  const authority = useAuthorityKey();
+  // null means "not chosen yet": the remembered or current term applies once terms arrive.
+  const [chosen, setPeriod] = useState<string | null>(null);
+  const [saved] = useState(() => readWorkspace('administrator').period);
+  // Administrators edit these records elsewhere: show the cache, then always revalidate.
+  const periodsQuery = useAppQuery({
+    queryKey: ['admin', authority, 'periods'],
+    staleTime: 0,
+    queryFn: () => listAcademicPeriods(),
+  });
+  const draftsQuery = useAppQuery({
+    queryKey: ['admin', authority, 'drafts'],
+    staleTime: 0,
+    queryFn: () => listSchedulingDrafts(0, 'academic'),
+  });
+  const periods: WorkspacePeriod[] = periodsQuery.data?.periods ?? [];
+  const period =
+    chosen === ''
+      ? ''
+      : periodsQuery.data
+        ? defaultPeriod(periods, chosen ?? saved)
+        : (chosen ?? saved);
+  const readinessQuery = useAppQuery({
+    queryKey: ['admin', authority, 'readiness', period],
+    staleTime: 0,
+    enabled: !!period,
+    queryFn: () => checkAcademicReadiness(period),
+  });
+  const publishedQuery = useAppQuery({
+    queryKey: ['admin', authority, 'published'],
+    staleTime: 0,
+    enabled: !!period,
+    queryFn: () =>
+      timetableRequest<{ periods: WorkspacePeriod[] }>(
+        appMode === 'sandbox' ? 'sandbox/periods' : 'periods',
+      ),
+  });
   useEffect(() => {
-    let ignore = false;
-    setLoading(true);
-    setError('');
-    Promise.all([listAcademicPeriods(), listSchedulingDrafts(0, 'academic')])
-      .then(([p, d]) => {
-        if (!ignore) {
-          setPeriods(p.periods);
-          setPeriod((old) => defaultPeriod(p.periods, old));
-          setDrafts(d);
-        }
-      })
-      .catch((e) => {
-        if (!ignore) setError(e.message);
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [retry]);
-  useEffect(() => {
-    if (!period) {
-      setChecked(undefined);
-      setPublished(undefined);
-      setChecking(false);
-      return;
+    if (period)
+      rememberWorkspace('administrator', { ...readWorkspace('administrator'), period });
+  }, [period]);
+  const drafts: DraftList | undefined = draftsQuery.data;
+  const checked: AcademicReadiness | undefined = period ? readinessQuery.data : undefined;
+  const published = publishedQuery.data?.periods;
+  const publicationError = publishedQuery.isError && !published;
+  // A failed background refresh keeps the shown figures; a denial or first load does not.
+  const failed = [periodsQuery, draftsQuery, ...(period ? [readinessQuery] : [])].find(
+    (query) => query.error && (!query.data || isDenied(query.error)),
+  );
+  const error = failed?.error?.message ?? '';
+  const loading = !error && (periodsQuery.isPending || draftsQuery.isPending);
+  const checking = !!period && readinessQuery.isFetching;
+  const waking = useSlow(loading || (!!period && !error && readinessQuery.isPending));
+  function reload() {
+    void periodsQuery.refetch();
+    void draftsQuery.refetch();
+    if (period) {
+      void readinessQuery.refetch();
+      void publishedQuery.refetch();
     }
-    let ignore = false;
-    setChecking(true);
-    setChecked(undefined);
-    setError('');
-    setPublished(undefined);
-    setPublicationError(false);
-    rememberWorkspace('administrator', { ...readWorkspace('administrator'), period });
-    const readinessRequest = checkAcademicReadiness(period);
-    readinessRequest
-      .then((v) => {
-        if (!ignore) setChecked(v);
-      })
-      .catch((e) => {
-        if (!ignore) setError(e.message);
-      })
-      .finally(() => {
-        if (!ignore) setChecking(false);
-      });
-    timetableRequest<{ periods: WorkspacePeriod[] }>(
-      appMode === 'sandbox' ? 'sandbox/periods' : 'periods',
-    )
-      .then((v) => {
-        if (!ignore) setPublished(v.periods);
-      })
-      .catch(() => {
-        if (!ignore) setPublicationError(true);
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [period, retry]);
+  }
   const selected = periods.find((p) => p.id === period);
   const currentReadiness = checked?.period.id === period ? checked : undefined;
   const periodDrafts = useMemo(
@@ -262,7 +255,7 @@ function ConnectedOverview() {
             aria-label="Refresh scheduling readiness"
             title="Refresh scheduling data"
             disabled={loading || checking}
-            onClick={() => setRetry((value) => value + 1)}
+            onClick={reload}
           >
             <RefreshCw size={16} aria-hidden="true" />
             <span>Refresh</span>
@@ -288,6 +281,7 @@ function ConnectedOverview() {
         })}
       </nav>
 
+      <WakingNotice show={waking} />
       {loading && <ClassSyncSkeleton layout="kpis" label="Loading scheduling data" />}
 
       {error && (
@@ -296,7 +290,7 @@ function ConnectedOverview() {
             <h2>Scheduling data is unavailable</h2>
             <p>{error}</p>
           </div>
-          <Button variant="secondary" onClick={() => setRetry((value) => value + 1)}>
+          <Button variant="secondary" onClick={reload}>
             Retry
           </Button>
         </div>

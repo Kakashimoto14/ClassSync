@@ -26,6 +26,7 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
   const [refresh, reload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [editing, edit] = useState<Announcement | null>(null);
+  const [composing, setComposing] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [audience, setAudience] = useState<UserRole[]>(['student', 'teacher']);
@@ -47,6 +48,7 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
   }, [role, refresh, setError]);
   function clear() {
     edit(null);
+    setComposing(false);
     setTitle('');
     setBody('');
     setAudience(['student', 'teacher']);
@@ -158,9 +160,25 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
       {notice && <p role="status">{notice}</p>}
       {!campus && refreshButton}
       {campus && (
-        <details className="notice-composer" open={!!editing}>
-          <summary>{editing ? 'Edit announcement' : 'Create announcement'}</summary>
-          <form onSubmit={save} className="academic-create-period">
+        <div className="notice-composer">
+          {editing ? (
+            <h2>Edit announcement</h2>
+          ) : (
+            <Button
+              type="button"
+              aria-expanded={composing}
+              aria-controls="announcement-composer"
+              onClick={() => setComposing((open) => !open)}
+            >
+              Create announcement
+            </Button>
+          )}
+          <form
+            id="announcement-composer"
+            hidden={!composing && !editing}
+            onSubmit={save}
+            className="academic-create-period"
+          >
             <label htmlFor="announcement-title">Title</label>
             <input
               id="announcement-title"
@@ -213,7 +231,7 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
               </Button>
             )}
           </form>
-        </details>
+        </div>
       )}
       {!rows && !error && <ClassSyncSkeleton layout="table" label="Loading announcements" />}
       {rows?.length === 0 && <p>No announcements yet.</p>}

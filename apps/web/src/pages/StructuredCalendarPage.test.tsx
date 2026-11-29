@@ -124,7 +124,7 @@ describe('shared role schedule context', () => {
     expect(await screen.findByRole('heading', { name: event.subject.name })).toBeInTheDocument();
     expect(screen.getByLabelText('Next class')).toHaveTextContent('Synthetic facility');
     expect(screen.getByLabelText('Next class')).toHaveTextContent('Sample Instructor A');
-    expect(screen.getByRole('combobox', { name: 'Academic period' })).not.toBeVisible();
+    expect(screen.getByRole('combobox', { name: 'Academic period' })).toBeVisible();
     await waitFor(() => expect(readWorkspace('student').identity).toBe('syn-bsit-3-A'));
     fireEvent.click(screen.getByRole('link', { name: 'Open Schedule' }));
     fireEvent.click(screen.getByRole('button', { name: `${calendarDateLabel(date)}, 1 classes` }));

@@ -17,6 +17,7 @@ import { studentOccurrence, timeRange } from '../lib/student-presentation';
 import { StudentPageHeader } from '../components/ui/StudentPageHeader';
 import { ClassSessionDetails } from '../components/scheduling/ClassSessionDetails';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
+import { WakingNotice } from '../components/loading/WakingNotice';
 import { Button } from '../components/ui/Button';
 import { usePublishedRoomDirectory } from '../lib/use-published-room-directory';
 import './student-rooms.css';
@@ -95,6 +96,7 @@ export function StudentRooms({ detail = false }: { detail?: boolean }) {
     </div>
   ) : w.loading ? (
     <div className="student-rooms-state" aria-busy="true">
+      <WakingNotice show={w.status === 'waking'} />
       <ClassSyncSkeleton label="Loading your rooms" />
     </div>
   ) : null;

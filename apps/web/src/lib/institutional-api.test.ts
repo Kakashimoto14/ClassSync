@@ -119,3 +119,26 @@ it('retries one cold-start read but never repeats a mutation', async () => {
   ).rejects.toMatchObject({ status: 503 });
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
+it('gives a cold start two backed-off retries and a longer read timeout', async () => {
+  vi.useFakeTimers();
+  auth.user = { getIdToken: vi.fn().mockResolvedValue('synthetic-token') };
+  const fetcher = vi.fn(
+    (_url: string, init: RequestInit) =>
+      new Promise<Response>((_, reject) =>
+        init.signal!.addEventListener('abort', () =>
+          reject(new DOMException('aborted', 'AbortError')),
+        ),
+      ),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  const failure = expect(institutionalRequest('timetables/periods')).rejects.toThrow('timed out');
+  await vi.advanceTimersByTimeAsync(19_999);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1 + 1_500);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(20_000 + 5_000);
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  await vi.advanceTimersByTimeAsync(20_000);
+  await failure;
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});
