@@ -3716,3 +3716,74 @@ dedicated test. The session check still says `Waking university services…`.
 
 **Open.** IMPLEMENTED-UNVERIFIED: live cold start and live data; physical devices, 200% zoom, screen
 readers. Next: owner review, then F3.
+
+## 29 November 2026 — Phase F / Slice F3: guided lifecycle, campus-scale AI review, honest mail (local only)
+
+Worktree `C:\Projects\ClassSync`, branch `main`, base/current HEAD `662cbdb`, uncommitted. Approval:
+`APPROVALS.md` Phase F entry and the owner's F3 instruction. No commit, push, deployment, migration
+or new package; no Neon, Firebase, Render, Resend, Brevo or Gemini contact. F4 not started.
+`docs/reference/` untouched. The three browser scripts already modified at the start were left as found.
+
+**Admin lifecycle.** `/admin/dashboard` shows stages 0–7 (`lib/guided-stages.ts`,
+`pages/GuidedStageRail.tsx`) with Done / Needs attention / Locked, counts, "n required" badges and
+readiness blockers linking to the named record (`?record=` opens its editor). Server readiness is
+the authority: once ready, local field checks no longer apply. The term calendar is open in Stage 0
+(no disclosure). Review and publish is a visible section with effective-date validation and an
+explicit confirmation. `academic_input_changed` shows why publication is blocked and regenerates and
+saves a fresh draft in one action. In connected mode `/admin/schedule-manager` and
+`/admin/schedule-manager/create` redirect to their canonical pages.
+
+**AI review.** The 120-assignment cap is gone. Whole-draft review sends aggregates and a few
+server-issued findings; repair sends one class's neighbourhood and at most 5 moves already validated
+by the full validator, spread across days. A returned move is validated again before it is offered.
+The key is sent only in `x-goog-api-key`. Gemini failures fall back to labelled deterministic
+results. The UI shows model, latency, AI-Analyzed / Deterministic Fallback, rationale and
+before/after cards, with a search picker instead of the all-sessions list.
+
+**Mail and logging.** Verification and reset requests wait for the provider (20 s bound) and return
+`email_delivery_failed` or `email_delivery_unconfirmed`; the verify screen says when nothing was
+confirmed. Found while reviewing: the SDK raises `EmailNotFoundError` for an unknown reset address,
+which would have returned an error only for unknown accounts; both unknown-account classes now give
+the generic success (test first). Plain-text parts carry the real link; no "click here". All four
+services write one-line JSON logs with allow-listed, redacted fields, and `httpx` request logging is
+held at WARNING. `POST /api/v1/auth/complete-password-reset` is removed.
+
+**F2 carry-overs.** Student and Teacher calendar routes redirect; Teachers have one "Rooms" entry
+(connected `/teacher/room-availability` redirects; the sample-mode availability view remains inside
+Rooms); the 50 s Administrator academic read retries once.
+
+**VERIFIED locally.** New cases were run against the previous code first and failed, except the
+mail success and unknown-account cases (already true) and the campus measurements added to the
+seeded test. Admin helper text was trimmed on the setup, calendar, generation, draft and
+publication screens only; other Admin screens were not swept. `npm run lint`, `typecheck`, `test:web` (108 files, 1,262 passed), `build`,
+`check_bundle_budget.mjs` (main entry **92,134 bytes**, was 90,764; soft stop 98,000),
+`ruff check services packages`, full `pytest` (1,534 passed), `git diff --check`. Campus repair on a
+250-session synthetic draft: 0.82 s. Seeded 247-offering campus: 265 sessions, 1,372-character summary, 5 validated moves in 1.76 s (2.87 s with 8, so the limit was lowered to meet the 2 s target).
+An earlier Python run reported 731 errors because pytest's default temp folder was not accessible;
+the recorded run uses `--basetemp` in the session scratch folder.
+
+**Rendered check** (temporary harness with stubbed identity and data, removed with
+`.claude/launch.json`): 1440, 1280 and 360 px for the stage rail, AI review, Review and publish,
+Teacher Rooms and Teacher schedule. No horizontal overflow; one `h1` where checked; AI and publish
+controls at least 44 px at 360 px.
+
+**Existing assertions changed.** Six-step checklist and "Calendar setup" cases now assert the
+stages; publication tests no longer open a disclosure; advisor tests use the search picker and the
+header key; resend copy says "sent"; template tests require the link in plain text; the weak-password
+case targets the surviving contract. `scripts/connected_browser.cjs` was updated for the new publish,
+calendar and generation controls and **not run**.
+
+**Limits and open risks.**
+- Because reset now waits for delivery, a mail outage or response timing can distinguish an existing
+  address from an unknown one. Turnstile and the IP rate limit bound probing.
+- A slow Notification cold start can report "unconfirmed" for mail that later arrives.
+- The admin dashboard now runs a readiness check, draft list and publication history on open.
+- Stage 6 looks only at the newest 25 saved drafts across periods.
+- The web main entry grew by the sign-up delivery handling; Admin and AI code stay in lazy chunks.
+- The seeded campus determinism assertion failed once in a full run made while Vitest and the dev
+  server were also running (260 sessions then, 265 in later runs); it passed alone and in the final
+  full run. Solver, polish and seed files are unchanged, but generation looks sensitive to load.
+- No live Gemini call has been made (owner step D6). Real mail delivery, deliverability, hosted log
+  output, 200% zoom, screen readers, physical devices and 390/768/1024 px remain unverified.
+
+Next: owner review, then F4.

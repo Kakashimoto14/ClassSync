@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import './academic-setup.css';
 import { Button } from '../components/ui/Button';
 import type { ActivityType, Assignment, SessionPattern, Window } from '../../../../packages/shared-types/src/scheduling';
 import { saveAcademicRecord, type AcademicKind, type AcademicRecord, type AcademicSnapshot } from '../lib/academic-api';
@@ -11,6 +12,7 @@ import { suppliedAcademicProgramCatalog } from '../data/academic-program-catalog
 import { PatternPolicySelect, ShapeRuleFields } from './SchedulingRuleFields';
 import { FailureBanner, FieldError } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
+import { requiredGaps } from '../lib/academic-required';
 
 const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const activityOptions: Array<{ value: ActivityType; label: string }> = [
@@ -216,8 +218,18 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
   const savedPrograms = academicRecords(snapshot, 'programs');
   const customSection = program?.kind === 'programs' && program.section_policy === 'custom';
   const cdm = record.kind === 'resources' && record.id.startsWith('cdm-');
+  // Counted from the unsaved form, so the badges fall away as fields are completed.
+  const gaps = requiredGaps(record);
+  const sectionBadge = (title: string) => {
+    const count = gaps.filter(gap => gap.section === title).length;
+    return count > 0 && <span className="required-badge">{count} required</span>;
+  };
   return <form className="workspace-card academic-record-form" onSubmit={submit} onInvalidCapture={openSections} aria-label={`${existing ? 'Edit' : 'New'} ${kind} record`} aria-busy={busy}>
     <h2>{existing ? 'Edit' : 'New'} {kind === 'faculty' ? 'faculty member' : kind === 'constraints' ? 'scheduling constraints' : kind === 'offerings' ? 'subject offering' : kind.replace(/s$/, '')}</h2>
+    {gaps.length > 0 && <div className="editor-required" role="group" aria-label="Required before scheduling">
+      <span className="required-badge">{gaps.length} required</span>
+      <span>{gaps.map(gap => gap.label).join(' · ')}</span>
+    </div>}
     <fieldset disabled={busy} className="academic-form-fields">
       {record.kind === 'programs' && <>
         {existing && !catalogProgram ? <>
@@ -259,8 +271,8 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
         <label>Program<select required value={record.program_id} onChange={e => { update('program_id', e.target.value); update('custom_label', null); }}><option value="">Choose program</option>{choices('programs').map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
         {customSection ? text('Program-specific section label', 'custom_label', record.custom_label, true) : <div className="academic-field-grid"><label>Year level<select required value={record.year_level ?? ''} onChange={e => update('year_level', e.target.value ? Number(e.target.value) : null)}><option value="">Choose year level</option>{[1, 2, 3, 4].map(year => <option key={year} value={year}>{year}</option>)}</select></label><label>Section identifier<select required value={record.section_letter ?? ''} onChange={e => update('section_letter', e.target.value || null)}><option value="">Choose section</option>{'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(letter => <option key={letter} value={letter}>{letter}</option>)}</select></label></div>}
         <p className="muted">Belongs to {snapshot.period.title}. Section identifiers are separate from stable database IDs.</p>
-        <details><summary>Section capacity and student population</summary>{number('Section capacity', 'capacity', record.capacity, 1, 1)}{number('Student population', 'population', record.population, 1, 1)}{check('Population is verified', 'population_verified', record.population_verified)}</details>
-        <details><summary>Institutional section verification</summary>{number('Entry cohort year', 'entry_cohort_year', record.entry_cohort_year, 1, 1900)}{check('Cohort-to-curriculum assignment is verified', 'cohort_assignment_verified', record.cohort_assignment_verified)}{check('Official section identity is verified', 'identity_verified', record.identity_verified)}{text('Verification source/reference', 'verification_reference', record.verification_reference, record.cohort_assignment_verified || record.identity_verified || record.population_verified)}</details>
+        <details><summary>Section capacity and student population {sectionBadge('Section capacity and student population')}</summary>{number('Section capacity', 'capacity', record.capacity, 1, 1)}{number('Student population', 'population', record.population, 1, 1)}{check('Population is verified', 'population_verified', record.population_verified)}</details>
+        <details><summary>Institutional section verification {sectionBadge('Institutional section verification')}</summary>{number('Entry cohort year', 'entry_cohort_year', record.entry_cohort_year, 1, 1900)}{check('Cohort-to-curriculum assignment is verified', 'cohort_assignment_verified', record.cohort_assignment_verified)}{check('Official section identity is verified', 'identity_verified', record.identity_verified)}{text('Verification source/reference', 'verification_reference', record.verification_reference, record.cohort_assignment_verified || record.identity_verified || record.population_verified)}</details>
       </>}
       {record.kind === 'faculty' && <>
         {record.synthetic && <p role="status">Synthetic candidate · cannot satisfy institutional scheduling or publication.</p>}
@@ -296,7 +308,7 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
         <p className="muted">One selected faculty member is assigned for all sessions. Empty selections are incomplete and block readiness. Subject contact-hour patterns apply unless explicitly overridden.</p>
         <p className="muted">Create an offering only when that subject is confirmed for this term and section. A prospectus requirement does not create a current offering.</p>
         {check('This is an actual approved offering for this period/section', 'term_offering_verified', record.term_offering_verified)}{text('Term offering source/reference', 'verification_reference', record.verification_reference, record.term_offering_verified || record.override_requirements_verified)}
-        <details><summary>Offering-specific requirements</summary>{number('Weekly contact-minute override', 'weekly_minutes_override', record.weekly_minutes_override, 30, 30)}
+        <details><summary>Offering-specific requirements {sectionBadge('Offering-specific requirements')}</summary>{number('Weekly contact-minute override', 'weekly_minutes_override', record.weekly_minutes_override, 30, 30)}
           <label className="academic-checkbox"><input type="checkbox" checked={record.patterns_override != null} onChange={e => { const subject = academicRecords(snapshot, 'subjects').find(s => s.id === record.subject_id); update('patterns_override', e.target.checked && subject?.kind === 'subjects' ? structuredClone(subject.patterns ?? []) : null); update('override_requirements_verified', false); }}/>Override allowed meeting patterns</label>
           {record.patterns_override != null && <Patterns weekly={record.weekly_minutes_override ?? (academicRecords(snapshot, 'subjects').find(s => s.id === record.subject_id) as { required_weekly_minutes?: number } | undefined)?.required_weekly_minutes ?? null} value={record.patterns_override} onChange={v => update('patterns_override', v)}/>}
           <PatternPolicySelect label="180-minute pattern policy override" emptyLabel="Follow the subject or period" value={record.pattern_policy} onChange={v => update('pattern_policy', v)}/>

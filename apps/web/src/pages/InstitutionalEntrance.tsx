@@ -425,8 +425,9 @@ function CredentialsForm({
         setCooldownSeconds(startCooldown('password-reset', normalizedEmail, 30));
         setNotice('If your account can receive a reset link, check your email for the next steps.');
       } else if (signup) {
-        await createStudentAccount(normalizedEmail, password);
-        startCooldown('verification-email', normalizedEmail, 30);
+        // A failed send is reported on the verify screen, which then offers Resend at once.
+        if ((await createStudentAccount(normalizedEmail, password)) !== false)
+          startCooldown('verification-email', normalizedEmail, 30);
       }
       else {
         if (studentNumberLogin) {
@@ -461,6 +462,8 @@ function CredentialsForm({
             ? 'We could not reach the sign-in service. Check your connection, then try again.'
           : mode === 'login'
             ? 'We could not sign you in. Check your email and password, or try resetting your password.'
+          : String((failure as { serverCode?: string }).serverCode).startsWith('email_delivery_')
+            ? (failure as Error).message
           : recovery
             ? 'We could not reach the reset service. Please try again in a moment.'
           : accountError(failure),

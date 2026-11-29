@@ -1,0 +1,22 @@
+.publication-recovery,
+.publication-confirm {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-left: 3px solid #d97706;
+  background: #fffbeb;
+}
+
+.publication-recovery h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.publication-recovery p,
+.publication-confirm p {
+  margin: 0 0 10px;
+}
+
+.publication-panel:focus-visible {
+  outline: 2px solid var(--focus-ring, #1e40af);
+  outline-offset: 2px;
+}

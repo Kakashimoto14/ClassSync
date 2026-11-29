@@ -9,10 +9,12 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 from classync_contracts.email_address import normalize_email
 from classync_contracts.models import HealthResponse
+from classync_contracts.service_logging import configure_logging
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+configure_logging()
 logger = logging.getLogger(__name__)
 
 class Settings(BaseSettings):

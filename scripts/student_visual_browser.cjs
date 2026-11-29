@@ -44,7 +44,7 @@ async function main() {
         }
         if (scene === 'home') await page.locator('.student-next h3 button').waitFor();
         if (scene === 'schedule' || scene === 'options') await page.locator('.ux-agenda-row').first().waitFor();
-        if (scene === 'options') await page.getByText('Schedule options', { exact: true }).click();
+        if (scene === 'options') await page.getByText('Preview tools', { exact: true }).click();
         await page.evaluate(() => document.fonts.ready);
         if (phase === 'after') assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), scene + ':' + width);
         const file = path.join(imageRoot, `campus-companion-${tag}-${phase}-${scene}-${width}.png`);

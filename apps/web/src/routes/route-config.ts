@@ -59,6 +59,8 @@ export interface RouteDefinition {
   description: string;
   kind: ScreenKind;
   roomMode?: 'directory' | 'availability';
+  /** A duplicate address kept for old links; it opens this canonical page instead. */
+  redirectTo?: `/${string}`;
   navigationGroup?: string;
   navigationLabel?: string;
   icon: LucideIcon;
@@ -96,6 +98,7 @@ export const routeDefinitions = [
   make({
     id: 'student.calendar',
     path: '/student/calendar',
+    redirectTo: '/student/schedule',
     role: 'student',
     title: 'My Calendar',
     description: 'Browse your classes and schedule changes by date.',
@@ -217,6 +220,7 @@ export const routeDefinitions = [
   make({
     id: 'teacher.calendar',
     path: '/teacher/calendar',
+    redirectTo: '/teacher/schedule',
     role: 'teacher',
     title: 'Teaching Calendar',
     description: 'Browse your teaching assignments and room changes by date.',
@@ -231,20 +235,18 @@ export const routeDefinitions = [
     description: 'Check planned classroom availability for a teaching period.',
     kind: 'rooms',
     roomMode: 'availability',
-    navigationGroup: 'Rooms',
-    navigationLabel: 'Room Availability',
     icon: DoorOpen,
   }),
   make({
     id: 'teacher.find-room',
     path: '/teacher/find-room',
     role: 'teacher',
-    title: 'Room Directory',
-    description: 'Find classroom locations, capacity, and equipment.',
+    title: 'Rooms',
+    description: 'Find classroom locations and check published room occupancy.',
     kind: 'rooms',
     roomMode: 'directory',
     navigationGroup: 'Rooms',
-    navigationLabel: 'Room Directory',
+    navigationLabel: 'Rooms',
     mobileLabel: 'Rooms',
     icon: MapPin,
   }),

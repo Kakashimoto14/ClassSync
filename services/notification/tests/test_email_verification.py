@@ -8,11 +8,10 @@ from services.notification.app.email_templates import render_email_action_email
 def test_personal_email_action_contract_and_branded_email_content():
     action_url = "https://class-sync-bhiv.vercel.app/auth/action?mode=resetPassword&oobCode=opaque"
     html, text = render_email_action_email("resetPassword", action_url)
-    assert "Reset Password" in html
-    assert "click here" in html
+    assert "Reset password" in html
     assert "firebaseapp.com" not in html + text
     assert "classsync-8af14" not in html + text
-    assert action_url not in text
+    assert action_url in text
 
     body = main.EmailAction.model_validate({
         "email": " Student.Demo@Gmail.com ",
@@ -101,7 +100,7 @@ def test_verification_email_sends_only_to_configured_resend_endpoint(monkeypatch
     assert "123456" in observed["payload"]["text"]
     assert observed["headers"]["Authorization"] == "Bearer resend-secret"
     assert "html" in observed["payload"]
-    assert "click here to continue" in observed["payload"]["html"]
+    assert "Open ClassSync sign-in" in observed["payload"]["html"]
 
 
 def test_verification_email_can_use_brevo_with_configured_sender(monkeypatch):
@@ -188,6 +187,6 @@ def test_password_reset_email_uses_configured_transactional_provider(monkeypatch
     assert result.status_code == 202
     assert observed["url"] == "https://api.brevo.com/v3/smtp/email"
     assert observed["payload"]["to"] == [{"email": "juan.delacruz@student.pnm.edu.ph"}]
-    assert "Reset Password" in observed["payload"]["htmlContent"]
+    assert "Reset password" in observed["payload"]["htmlContent"]
     assert "opaque-code" in observed["payload"]["htmlContent"]
-    assert "https://class-sync-bhiv.vercel.app" not in observed["payload"]["textContent"]
+    assert "mode=resetPassword&oobCode=opaque-code" in observed["payload"]["textContent"]

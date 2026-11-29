@@ -51,7 +51,7 @@ export async function timetableRequest<T>(
       : typeof detail === 'string'
         ? detail
         : 'Timetable request rejected';
-    throw Object.assign(new Error(message), { status: response.status });
+    throw Object.assign(new Error(message), { status: response.status, serverCode: p.error?.code });
   }
   return p.data as T;
 }

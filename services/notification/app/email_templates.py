@@ -4,6 +4,7 @@
 # ruff: noqa: E501
 
 from html import escape
+from urllib.parse import quote
 
 
 def render_email_action_email(mode: str, action_url: str) -> tuple[str, str]:
@@ -11,7 +12,7 @@ def render_email_action_email(mode: str, action_url: str) -> tuple[str, str]:
         raise ValueError("Unsupported account email action")
     verify = mode == "verifyEmail"
     title = "Verify your email" if verify else "Reset your password"
-    button = "Verify Email" if verify else "Reset Password"
+    button = "Verify email address" if verify else "Reset password"
     explanation = (
         "Confirm this email address to continue setting up your ClassSync account."
         if verify else "Choose a new password for your ClassSync account."
@@ -27,16 +28,22 @@ def render_email_action_email(mode: str, action_url: str) -> tuple[str, str]:
 <tr><td style="padding:28px"><h1 style="margin:0 0 10px;font-size:22px;color:#0F172A">{title}</h1>
 <p style="margin:0 0 22px;color:#475569;font-size:14px;line-height:1.6">{explanation}</p>
 <p style="margin:0 0 18px;text-align:center"><a href="{safe_url}" style="display:inline-block;padding:12px 26px;border-radius:9px;background:#7A1C32;color:#FFFFFF;font-size:14px;font-weight:bold;text-decoration:none">{button}</a></p>
-<p style="margin:0;color:#475569;font-size:13px;text-align:center">If the button does not work, <a href="{safe_url}" style="color:#7A1C32;font-weight:bold">click here</a>.</p></td></tr>
+<p style="margin:0;color:#475569;font-size:12px;line-height:1.6;word-break:break-all">Button not working? Open this address in your browser:<br/><a href="{safe_url}" style="color:#7A1C32">{safe_url}</a></p></td></tr>
 <tr><td align="center" style="padding:17px 24px;background:#F8FAFC;border-top:1px solid #F1F5F9;color:#64748B;font-size:11px">ClassSync · Academic &amp; Scheduling Services<br/>If you did not request this, you can ignore this email.</td></tr>
 </table></td></tr></table></body></html>"""
-    text = f"{title}. {explanation} Open the {button} button in the HTML version of this email. If you did not request this, ignore this message."
+    text = (
+        f"{title}\n\n{explanation}\n\n{button}:\n{action_url}\n\n"
+        "If you did not request this, you can ignore this email.\n"
+        "ClassSync · Colegio de Montalban"
+    )
     return html, text
 
 
 def render_verification_email(code: str, app_url: str) -> tuple[str, str]:
     safe_code = escape(code, quote=True)
-    safe_login_url = escape(app_url.rstrip("/") + "/auth/login", quote=True)
+    # Percent-encodes anything that is not URL syntax; a configured origin is unchanged.
+    login_url = quote(app_url.rstrip("/") + "/auth/login", safe=":/?=&#%")
+    safe_login_url = escape(login_url, quote=True)
     html = f"""<!doctype html>
 <html lang="en"><body style="margin:0;padding:24px 12px;background:#F5F7FA;color:#1E293B;font-family:Arial,Helvetica,sans-serif">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F5F7FA"><tr><td align="center">
@@ -51,15 +58,14 @@ def render_verification_email(code: str, app_url: str) -> tuple[str, str]:
 <div style="margin-bottom:8px;color:#64748B;font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase">Your verification code</div>
 <div style="font-family:'Courier New',monospace;color:#0F172A;font-size:30px;font-weight:bold;letter-spacing:8px;padding-left:8px">{safe_code}</div>
 <div style="margin-top:8px;color:#64748B;font-size:12px">This code expires in <strong>5 minutes</strong> · Single use</div></td></tr></table>
-<p style="margin:0 0 18px;text-align:center"><a href="{safe_login_url}" style="display:inline-block;padding:11px 24px;border-radius:9px;background:#872E49;color:#FFFFFF;font-size:14px;font-weight:bold;text-decoration:none">Open ClassSync</a></p>
-<p style="margin:0 0 18px;color:#475569;font-size:13px;text-align:center">If the button does not work, <a href="{safe_login_url}" style="color:#872E49;font-weight:bold">click here to continue</a>.</p>
+<p style="margin:0 0 18px;text-align:center"><a href="{safe_login_url}" style="display:inline-block;padding:11px 24px;border-radius:9px;background:#872E49;color:#FFFFFF;font-size:14px;font-weight:bold;text-decoration:none">Open ClassSync sign-in</a></p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:9px"><tr><td style="padding:11px 13px;color:#92400E;font-size:12px;line-height:1.5"><strong>Did not request this?</strong> Ignore this email. Never share your code or password.</td></tr></table></td></tr>
 <tr><td align="center" style="padding:17px 24px;background:#F8FAFC;border-top:1px solid #F1F5F9;color:#64748B;font-size:11px">ClassSync · Academic &amp; Scheduling Services<br/>Need help? Contact the Office of the Registrar.</td></tr>
 </table></td></tr></table></body></html>"""
     text = (
         f"Your ClassSync verification code is {code}. It expires in 5 minutes and can only be "
-        "used once. Open ClassSync from this email, or click here to continue. If you did not "
-        "request this, ignore this message."
+        f"used once.\n\nClassSync sign-in:\n{login_url}\n\n"
+        "If you did not request this, ignore this email. Never share your code or password."
     )
     return html, text
 
@@ -76,14 +82,14 @@ def render_password_reset_email(reset_url: str) -> tuple[str, str]:
 <div style="margin-top:4px;color:#64748B;font-size:11px;letter-spacing:1px;text-transform:uppercase">Colegio de Montalban · Campus Scheduling Portal</div></td></tr>
 <tr><td style="padding:26px 28px"><h1 style="margin:0 0 10px;font-size:22px;color:#0F172A">Reset your password</h1>
 <p style="margin:0 0 20px;color:#475569;font-size:14px;line-height:1.6">Use the button below to choose a new ClassSync password. If you did not request this change, you can ignore this message.</p>
-<p style="margin:0 0 18px;text-align:center"><a href="{safe_reset_url}" style="display:inline-block;padding:12px 26px;border-radius:9px;background:#872E49;color:#FFFFFF;font-size:14px;font-weight:bold;text-decoration:none">Reset Password</a></p>
-<p style="margin:0;color:#475569;font-size:13px;text-align:center">If the button does not work, <a href="{safe_reset_url}" style="color:#872E49;font-weight:bold">click here to continue</a>.</p></td></tr>
+<p style="margin:0 0 18px;text-align:center"><a href="{safe_reset_url}" style="display:inline-block;padding:12px 26px;border-radius:9px;background:#872E49;color:#FFFFFF;font-size:14px;font-weight:bold;text-decoration:none">Reset password</a></p>
+<p style="margin:0;color:#475569;font-size:12px;line-height:1.6;word-break:break-all">Button not working? Open this address in your browser:<br/><a href="{safe_reset_url}" style="color:#872E49">{safe_reset_url}</a></p></td></tr>
 <tr><td align="center" style="padding:17px 24px;background:#F8FAFC;border-top:1px solid #F1F5F9;color:#64748B;font-size:11px">ClassSync · Academic &amp; Scheduling Services<br/>Need help? Contact the Office of the Registrar.</td></tr>
 </table></td></tr></table></body></html>"""
     text = (
-        "A request was made to reset your ClassSync password. Open the Reset Password button "
-        "in the HTML version of this email to continue. If you did not request this, ignore "
-        "this message."
+        "A request was made to reset your ClassSync password.\n\n"
+        f"Reset password:\n{reset_url}\n\n"
+        "If you did not request this, you can ignore this email."
     )
     return html, text
 

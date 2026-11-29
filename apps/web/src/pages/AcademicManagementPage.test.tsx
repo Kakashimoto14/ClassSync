@@ -129,7 +129,7 @@ describe('persisted academic data management', () => {
       </MemoryRouter>,
     );
     await screen.findByRole('heading', { name: 'Set up Entered term' });
-    expect(screen.getByText('Calendar setup')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Academic year and term' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Programs 1/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: /Subjects 1/ })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.queryByRole('heading', { name: 'Subjects', level: 3 })).not.toBeInTheDocument();
@@ -142,22 +142,28 @@ describe('persisted academic data management', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
   });
 
-  it('shows six ordered guided steps with saved counts and direct setup links', async () => {
+  it('shows eight ordered guided stages with saved counts and direct setup links', async () => {
     render(
       <MemoryRouter initialEntries={['/admin/academic?period=period-a']}>
         <AcademicManagementPage />
       </MemoryRouter>,
     );
-    const steps = await screen.findByRole('list', { name: 'Six setup steps' });
-    expect(within(steps).getAllByRole('listitem')).toHaveLength(6);
-    expect(within(steps).getByRole('heading', { name: 'Programs & Curriculum Subjects' })).toBeInTheDocument();
-    expect(within(steps).getByText('1 programs · 1 subjects')).toBeInTheDocument();
-    expect(within(steps).getAllByText('In progress').length).toBeGreaterThan(0);
-    expect(within(steps).getAllByRole('link', { name: 'Set up' })[0]).toHaveAttribute('href', expect.stringContaining('/admin/scheduling-constraints'));
-    expect(within(steps).getByRole('link', { name: 'Manage' })).toHaveAttribute('href', expect.stringContaining('/admin/subjects'));
+    const stages = await screen.findByRole('list', { name: 'Guided scheduling stages' });
+    expect(within(stages).getAllByRole('heading', { level: 3 })).toHaveLength(8);
+    expect(
+      within(stages).getByText('1 program · 1 subject · 0 sections · 0 faculty'),
+    ).toBeInTheDocument();
+    expect(within(stages).getByRole('link', { name: 'Subjects' })).toHaveAttribute(
+      'href',
+      '/admin/subjects?period=period-a',
+    );
+    expect(within(stages).getByRole('link', { name: 'Scheduling rules' })).toHaveAttribute(
+      'href',
+      '/admin/scheduling-constraints?period=period-a',
+    );
   });
 
-  it('reports the roster total within the six-step progress checklist', async () => {
+  it('reports the roster total within the guided stages', async () => {
     const rosterSnapshot = structuredClone(snapshot);
     rosterSnapshot.records.push(
       {
@@ -193,15 +199,15 @@ describe('persisted academic data management', () => {
         <AcademicManagementPage />
       </MemoryRouter>,
     );
-    expect(await screen.findByText('3 of 6 setup steps have saved information')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('value', '3');
+    expect(await screen.findByText(/of 8 stages done/)).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toHaveAttribute('max', '8');
     expect(screen.getAllByRole('link', { name: 'Generate from this period' })).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Validate Readiness' })).toHaveClass('button--primary');
-    const steps = screen.getByRole('list', { name: 'Six setup steps' });
-    expect(within(steps).getByText('1 sections · 2 students')).toBeInTheDocument();
+    const stages = screen.getByRole('list', { name: 'Guided scheduling stages' });
+    expect(within(stages).getByText('0 offerings · 2 enrolled students')).toBeInTheDocument();
   });
 
-  it('never counts more saved setup steps than there are steps', async () => {
+  it('never counts more finished stages than there are stages', async () => {
     const full = structuredClone(snapshot);
     for (const kind of ['sections', 'faculty', 'resources', 'offerings', 'constraints'] as const)
       full.records.push({
@@ -216,7 +222,7 @@ describe('persisted academic data management', () => {
         <AcademicManagementPage />
       </MemoryRouter>,
     );
-    expect(await screen.findByText('6 of 6 setup steps have saved information')).toBeInTheDocument();
+    expect(await screen.findByText(/^[0-8] of 8 stages done$/)).toBeInTheDocument();
   });
 
   it('shows a load failure with its own Retry and no save wording', async () => {

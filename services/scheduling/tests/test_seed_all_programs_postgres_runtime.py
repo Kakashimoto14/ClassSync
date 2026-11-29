@@ -7,6 +7,7 @@ wall ceiling was widened from 10 s to 20 s for slow runners (Slice C2 instructio
 deterministic search budget and memory gate are unchanged.
 """
 
+import json
 import sys
 from time import perf_counter
 
@@ -19,6 +20,7 @@ from classync_persistence.memberships import identity_context
 
 from scripts.seed_campus_data import PERIOD_ID, apply_seed
 from services.academic.app.postgres_repository import PostgresAcademicRepository
+from services.scheduling.app import ai_review
 from services.scheduling.app.academic_input import academic_readiness
 from services.scheduling.app.engine import generate_week
 from services.scheduling.app.validation import validate_timetable
@@ -106,6 +108,22 @@ def test_campus_generation_is_complete_valid_deterministic_and_in_budget(campus)
     assert report.after.short_section_days <= report.before.short_section_days
     assert report.after.over_span_section_days <= report.before.over_span_section_days
     assert report.after.orphan_section_days == 0
+
+    # AI review at real campus size: the summary stays small and repair stays bounded.
+    validation = validate_timetable(inputs, first.assignments)
+    summary = ai_review.summary_prompt(
+        *ai_review.diagnostics(inputs, first.assignments, validation)
+    )
+    started = perf_counter()
+    moves = ai_review.neighbourhood_options(inputs, first.assignments, first.assignments[0])
+    searched = perf_counter() - started
+    print(f"AI review: {len(first.assignments)} sessions, summary {len(json.dumps(summary))} "
+          f"characters, {len(moves)} validated moves in {searched:.2f} s")
+    assert len(json.dumps(summary)) < 6000
+    for move in moves:
+        applied = [move if a.id == move.id else a for a in first.assignments]
+        assert validate_timetable(inputs, applied).valid
+    assert searched <= WALL_SECONDS
     if sys.platform.startswith("linux"):
         import resource
 

@@ -11,11 +11,9 @@ import { useFailure } from '../lib/failure';
 export function AcademicCalendarEditor({
   snapshot,
   onSaved,
-  open,
 }: {
   snapshot: AcademicSnapshot;
   onSaved: (snapshot: AcademicSnapshot) => void;
-  open?: boolean;
 }) {
   const c = snapshot.period.calendar;
   const [year, setYear] = useState(c?.academic_year ?? '2026-2027');
@@ -82,15 +80,10 @@ export function AcademicCalendarEditor({
     }
   }
   return (
-      <details className="workspace-card" open={open ?? !c}>
-      <summary>Academic year, semester and instructional calendar</summary>
+    <section className="academic-calendar" aria-label="Academic year, semester and calendar">
       <form className="academic-create-period" onSubmit={submit}>
-        <p>
-          Timezone is Asia/Manila. Year, semester, and Monday–Saturday are editable starting values;
-          verify them against the approved institutional calendar. Effective dates must come from
-          that source. Midterm and
-          Final Term are phases inside the semester. Changing these dates versions the academic
-          inputs; existing drafts stay intact and require revalidation.
+        <p className="muted">
+          Asia/Manila. Use the approved dates; saving a change requires drafts to be revalidated.
         </p>
         {!c && <p role="note">No academic calendar is saved for this period yet.</p>}
         <label>
@@ -147,13 +140,13 @@ export function AcademicCalendarEditor({
           )}
         </fieldset>
         <p id="academic-calendar-days-help" className="muted">
-          Select the actual teaching days, including Saturday/Sunday only if they are approved.
+          Include Saturday or Sunday only if approved.
         </p>
         <FailureBanner failure={error} />
         <Button disabled={busy || days.length === 0} loading={busy}>
           {busy ? 'Saving calendar…' : 'Save academic calendar'}
         </Button>
       </form>
-    </details>
+    </section>
   );
 }

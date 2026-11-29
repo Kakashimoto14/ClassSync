@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+import time
 from typing import Literal
 
 import httpx
@@ -13,10 +14,22 @@ logger = logging.getLogger(__name__)
 MODEL_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,80}$")
 
 
+class AIRun(BaseModel):
+    """Evidence of what produced a review: Gemini, or the deterministic fallback and why."""
+
+    source: Literal["gemini", "deterministic"]
+    model: str | None = None
+    latency_ms: int | None = None
+    reason_code: str | None = None
+
+
 class Advice(BaseModel):
     available: bool
     message: str
-    suggestions: list[str] = Field(default_factory=list, max_length=3)
+    suggestions: list[str] = Field(default_factory=list, max_length=5)
+    # Gemini rationale keyed by the server-issued finding id it explains.
+    observations: dict[str, str] = Field(default_factory=dict)
+    ai: AIRun | None = None
 
 
 class ConflictPrompt(BaseModel):
@@ -34,16 +47,11 @@ class ConflictAdvice(BaseModel):
     available: bool
     message: str
     suggestions: list[ConflictSuggestion] = Field(default_factory=list, max_length=3)
+    ai: AIRun | None = None
 
 
-class HealthPrompt(BaseModel):
-    room_utilization_percent: int = Field(ge=0, le=100)
-    faculty_load_min_hours: int = Field(ge=0)
-    faculty_load_max_hours: int = Field(ge=0)
-    faculty_load_average_hours: int = Field(ge=0)
-    idle_gap_count: int = Field(ge=0)
-    publish_ready: bool
-    blocking_conflicts: int = Field(ge=0)
+def fallback(reason_code: str) -> AIRun:
+    return AIRun(source="deterministic", reason_code=reason_code)
 
 
 async def _advise(
@@ -52,31 +60,37 @@ async def _advise(
     *,
     shape: Literal["conflict", "health"],
     option_assignments: dict[str, Assignment] | None = None,
+    finding_ids: set[str] | None = None,
 ) -> Advice | ConflictAdvice:
     response_model = ConflictAdvice if shape == "conflict" else Advice
 
-    def unavailable(message):
-        return response_model(available=False, message=message)
+    def unavailable(message, reason_code):
+        return response_model(available=False, message=message, ai=fallback(reason_code))
 
+    temporary = (
+        "AI advice is temporarily unavailable. Deterministic schedule checks remain available."
+    )
     key = settings.gemini_api_key
     if key is None or not key.get_secret_value().strip():
         return unavailable(
-            "AI advice is not configured. Deterministic schedule checks remain available."
+            "AI advice is not configured. Deterministic schedule checks remain available.",
+            "not_configured",
         )
     model = settings.gemini_model
     if not MODEL_PATTERN.fullmatch(model):
-        logger.warning("scheduling_advisor_invalid_model")
-        return unavailable(
-            "AI advice is temporarily unavailable. Deterministic schedule checks remain available."
-        )
+        logger.warning("scheduling_advisor_invalid_model", extra={"reason_code": "invalid_model"})
+        return unavailable(temporary, "invalid_model")
     schema = (
-        '{"suggestions":[{"option_id":"candidate id","reason":"brief reason"}]}'
+        '{"suggestions":[{"option_id":"id from options","reason":"brief reason"}]}'
+        " with 1 to 3 items"
         if shape == "conflict"
-        else '{"suggestions":["short health observation"]}'
+        else '{"observations":[{"finding_id":"id from findings","rationale":"brief advice"}]}'
+        " with 1 to 5 items"
     )
     system = (
         "You advise a university scheduling administrator. The administrator makes every decision. "
-        "Use only supplied facts, do not invent availability, and return JSON matching " + schema
+        "Use only supplied facts and do not invent availability. Days are 0=Monday and times are "
+        "minutes after midnight. Return JSON matching " + schema
     )
     payload = {
         "system_instruction": {"parts": [{"text": system}]},
@@ -84,15 +98,17 @@ async def _advise(
         "generationConfig": {
             "responseMimeType": "application/json",
             "temperature": 0.2,
-            "maxOutputTokens": 300,
+            "maxOutputTokens": 1024,
         },
     }
+    started = time.perf_counter()
     try:
         async with httpx.AsyncClient(timeout=10.0, trust_env=False) as client:
             async with client.stream(
                 "POST",
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                params={"key": key.get_secret_value()},
+                # Never in the URL: request URLs are routinely written to client and proxy logs.
+                headers={"x-goog-api-key": key.get_secret_value()},
                 json=payload,
             ) as response:
                 response.raise_for_status()
@@ -103,42 +119,57 @@ async def _advise(
                     chunks.extend(chunk)
         text = json.loads(chunks)["candidates"][0]["content"]["parts"][0]["text"]
         value = json.loads(text)
-        suggestions = value.get("suggestions")
-        if not isinstance(suggestions, list) or not 1 <= len(suggestions) <= 3:
+        items = value.get("suggestions" if shape == "conflict" else "observations")
+        if not isinstance(items, list) or not 1 <= len(items) <= (3 if shape == "conflict" else 5):
             raise ValueError("invalid response shape")
+        ran = AIRun(
+            source="gemini",
+            model=model,
+            latency_ms=round((time.perf_counter() - started) * 1000),
+        )
         if shape == "conflict":
             options = option_assignments or {}
-            selected = []
-            for item in suggestions:
-                option = options.get(str(item.get("option_id")))
+            selected = {}
+            for item in items:
+                option_id = str(item.get("option_id"))
+                option = options.get(option_id)
                 reason = item.get("reason")
                 if option is None or not isinstance(reason, str) or not reason.strip():
                     raise ValueError("unknown conflict option")
-                selected.append(ConflictSuggestion(assignment=option, reason=reason[:240]))
+                selected[option_id] = ConflictSuggestion(assignment=option, reason=reason[:240])
             return ConflictAdvice(
                 available=True,
-                message="Suggestions are advisory. Apply creates a separately validated draft.",
-                suggestions=selected,
+                message="Ranked by Gemini. Each move already passed deterministic validation.",
+                suggestions=list(selected.values()),
+                ai=ran,
             )
-        if any(
-            not isinstance(item, str) or not item.strip() or len(item) > 300 for item in suggestions
-        ):
-            raise ValueError("invalid suggestion")
+        observations = {}
+        for item in items:
+            finding_id = item.get("finding_id")
+            rationale = item.get("rationale")
+            if finding_id not in (finding_ids or set()):
+                raise ValueError("unknown finding")
+            if not isinstance(rationale, str) or not rationale.strip():
+                raise ValueError("invalid rationale")
+            observations[finding_id] = rationale.strip()[:300]
         return Advice(
             available=True,
-            message="AI suggestions are advisory; verify each change before saving.",
-            suggestions=[item.strip() for item in suggestions],
+            message="Gemini notes are advisory; verify each change before saving.",
+            suggestions=list(observations.values()),
+            observations=observations,
+            ai=ran,
         )
-    except (
-        httpx.HTTPError,
-        AttributeError,
-        KeyError,
-        IndexError,
-        TypeError,
-        ValueError,
-        ValidationError,
-    ) as error:
-        logger.info("scheduling_advisor_unavailable", extra={"reason_type": type(error).__name__})
-        return unavailable(
-            "AI advice is temporarily unavailable. Deterministic schedule checks remain available."
-        )
+    except httpx.HTTPStatusError as error:
+        reason_code = f"provider_http_{error.response.status_code}"
+        failure_type = type(error).__name__
+    except httpx.TimeoutException as error:
+        reason_code, failure_type = "provider_timeout", type(error).__name__
+    except httpx.HTTPError as error:
+        reason_code, failure_type = "provider_unavailable", type(error).__name__
+    except (AttributeError, KeyError, IndexError, TypeError, ValueError, ValidationError) as error:
+        reason_code, failure_type = "invalid_response", type(error).__name__
+    logger.warning(
+        "scheduling_advisor_unavailable",
+        extra={"reason_code": reason_code, "failure_type": failure_type},
+    )
+    return unavailable(temporary, reason_code)

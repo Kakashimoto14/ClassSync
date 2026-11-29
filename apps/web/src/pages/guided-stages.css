@@ -1,0 +1,91 @@
+/* Administrator 0–7 stage rail. One surface: rows on a hairline spine, no nested cards. */
+.guided-stages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface-primary, #fff);
+  border: 1px solid var(--border-subtle, #e5e7eb);
+  border-radius: 8px;
+}
+
+.guided-stage {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 14px 16px;
+  border-left: 3px solid transparent;
+  min-width: 0;
+}
+
+.guided-stage + .guided-stage {
+  border-top: 1px solid var(--border-subtle, #e5e7eb);
+}
+
+.guided-stage--done {
+  border-left-color: #059669;
+}
+
+.guided-stage--attention {
+  border-left-color: #d97706;
+}
+
+.guided-stage[aria-current='step'] {
+  background: var(--surface-subtle, #f1f3f6);
+}
+
+.guided-stage__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.guided-stage__head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.guided-stage__number {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-secondary, #334155);
+  min-width: 52px;
+}
+
+.guided-stage__summary {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-secondary, #334155);
+  font-variant-numeric: tabular-nums;
+}
+
+.guided-stage__blockers {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.guided-stage__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.guided-stage__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.guided-stage__link .text-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h, 36px);
+}
+
+.guided-stage .academic-calendar {
+  width: 100%;
+  min-width: 0;
+}

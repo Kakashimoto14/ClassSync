@@ -4,16 +4,24 @@ import { identityEndpoint } from './university-session-driver';
 import { RateLimitError } from './cooldown';
 import { passwordResetProblem } from './password-reset';
 import { normalizeAccountEmail } from './student-number';
+import { recordVerificationDelivery } from './verification-delivery';
 import * as firebaseAuthSdk from 'firebase/auth';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, type User } from 'firebase/auth';
 
 const AUTH_TIMEOUT_MS = 45_000;
 const GOOGLE_CHALLENGE_KEY = 'classsync.google.challenge';
 
+// A send the server already answered for is not repeated: it could mail twice or spend a check twice.
+async function deliveryReported(response: Response) {
+  if (response.status !== 503 || !response.clone) return false;
+  const body = await response.clone().json().catch(() => null);
+  return String(body?.error?.code).startsWith('email_delivery_');
+}
+
 async function fetchAuthWithRetry(input: RequestInfo | URL, init: RequestInit) {
   for (let attempt = 0; ; attempt += 1) {
     const response = await fetch(input, { ...init, signal: AbortSignal.timeout(AUTH_TIMEOUT_MS) });
-    if (attempt === 0 && [502, 503, 504].includes(response.status)) {
+    if (attempt === 0 && [502, 503, 504].includes(response.status) && !(await deliveryReported(response))) {
       await new Promise((resolve) => globalThis.setTimeout(resolve, 800));
       continue;
     }
@@ -107,10 +115,29 @@ export async function completeGoogleRedirectSignIn() {
   }
 }
 
+/** The account exists once this resolves; the result says whether the email was accepted. */
 export async function createStudentAccount(email: string, password: string) {
   const { auth, sdk } = await provider();
-  const result = await sdk.createUserWithEmailAndPassword(auth, normalizeAccountEmail(email), password);
-  await accountRequest('send-verification-email', 'POST', {}, AUTH_TIMEOUT_MS, result.user.uid);
+  const address = normalizeAccountEmail(email);
+  recordVerificationDelivery(address, 'sending');
+  let uid: string;
+  try {
+    uid = (await sdk.createUserWithEmailAndPassword(auth, address, password)).user.uid;
+  } catch (error) {
+    recordVerificationDelivery(address, null);
+    throw error;
+  }
+  try {
+    await accountRequest('send-verification-email', 'POST', {}, AUTH_TIMEOUT_MS, uid);
+    recordVerificationDelivery(address, null);
+    return true;
+  } catch (error) {
+    const reported = (error as { status?: number }).status ? (error as Error).message : '';
+    recordVerificationDelivery(address, {
+      failed: reported || 'We could not confirm that the verification email was sent.',
+    });
+    return false;
+  }
 }
 
 export async function recoverPassword(email: string, turnstileToken: string) {
@@ -151,7 +178,7 @@ function emailRequestError(
     : typeof payload.detail === 'string' ? payload.detail : undefined;
   return Object.assign(
     new Error(message ? safeAccountServiceMessage(message) : 'Account service unavailable. Please try again later.'),
-    { status: response.status },
+    { status: response.status, serverCode: payload.error?.code },
   );
 }
 
@@ -324,7 +351,7 @@ export async function accountRequest<T>(
       ...request,
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (attempt === 0 && [502, 503, 504].includes(response.status)) {
+    if (attempt === 0 && [502, 503, 504].includes(response.status) && !(await deliveryReported(response))) {
       await new Promise((resolve) => globalThis.setTimeout(resolve, 800));
       continue;
     }

@@ -98,7 +98,9 @@ def test_advisor_validates_json_and_uses_ten_second_timeout(monkeypatch):
     assert captured["timeout"] == 10.0 and captured["trust_env"] is False
     assert captured["method"] == "POST"
     assert "/v1beta/models/gemini-3.5-flash-lite:generateContent" in captured["url"]
-    assert captured["request"]["params"] == {"key": "test-secret"}
+    assert captured["request"]["headers"] == {"x-goog-api-key": "test-secret"}
+    assert "params" not in captured["request"] and "test-secret" not in captured["url"]
+    assert result.ai.source == "gemini" and result.ai.model == "gemini-3.5-flash-lite"
 
 
 @pytest.mark.parametrize("failure", [httpx.TimeoutException("timeout"), ValueError("bad json")])

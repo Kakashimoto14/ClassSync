@@ -1,16 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '../components/ui/Button';
 import { InlineError } from '../components/ui/InlineError';
 import { timetableRequest } from '../lib/publication-api';
 import { env } from '../lib/env';
 import { appMode, liveFetch } from '../config/runtime-config';
 import { loadAcademicPeriod } from '../lib/academic-api';
+import { PublicationRecovery } from './PublicationRecovery';
+import './publication.css';
 import { OccurrenceExceptionEditor } from './OccurrenceExceptionEditor';
 import type { DraftDetail } from '../lib/scheduling-api';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { institutionalRequest } from '../lib/institutional-api';
 import type { ClassroomRequest } from './ClassroomRequestsPage';
-import { FailureBanner } from '../components/ui/AlertBanner';
+import { FailureBanner, FieldError } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
 
 type Version = {
@@ -30,17 +32,30 @@ export function PublicationPanel({
   draft: DraftDetail;
   source: 'synthetic' | 'academic';
 }) {
-  const [open, setOpen] = useState(false);
   const [params] = useSearchParams();
   const requestScope = appMode === 'institutional' ? (params.get('request') ?? '') : '';
-  return (
-    <details className="workspace-card" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>Review publication</summary>
-      {open && (
-        <PublicationContent key={`${draft.id}:${requestScope}`} draft={draft} source={source} />
-      )}
-    </details>
-  );
+  return <PublicationContent key={`${draft.id}:${requestScope}`} draft={draft} source={source} />;
+}
+/** Why the chosen effective dates cannot be published, per field. */
+function dateProblems(
+  calendar: Record<string, unknown> | null,
+  term: { effective_start?: unknown; effective_end?: unknown } | null,
+) {
+  const start = String(calendar?.effective_start ?? '');
+  const end = String(calendar?.effective_end ?? '');
+  const first = String(term?.effective_start ?? '');
+  const last = String(term?.effective_end ?? '');
+  const outside = (value: string) =>
+    !value
+      ? 'Choose a date.'
+      : first && last && (value < first || value > last)
+        ? `Choose a date within the term, ${first} to ${last}.`
+        : undefined;
+  if (!calendar) return {};
+  return {
+    start: outside(start),
+    end: end && start && end < start ? 'The end date must not be before the start.' : outside(end),
+  };
 }
 function PublicationContent({
   draft,
@@ -63,6 +78,28 @@ function PublicationContent({
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<Version['review'] | null>(null);
   const [key, setKey] = useState(() => crypto.randomUUID());
+  const [term, setTerm] = useState<Record<string, unknown> | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [stale, setStale] = useState(false);
+  const { hash } = useLocation();
+  const panel = useRef<HTMLElement>(null);
+  const confirmButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (hash !== '#publication') return;
+    panel.current?.focus({ preventScroll: true });
+    panel.current?.scrollIntoView?.({ block: 'start' });
+  }, [hash]);
+  useEffect(() => {
+    if (confirming) confirmButton.current?.focus();
+  }, [confirming]);
+  const problems = dateProblems(calendar, term);
+  const invalidDates = Boolean(problems.start || problems.end);
+  // Any edit to what was reviewed requires another revalidation.
+  const reopen = () => {
+    setState('draft');
+    setReport(null);
+    setConfirming(false);
+  };
   const dataset = draft.input_snapshot.synthetic ? 'synthetic' : 'institutional';
   useEffect(() => {
     let ignore = false;
@@ -128,6 +165,7 @@ function PublicationContent({
           setCalendar(currentCalendar);
           if (h.versions[0]?.draft_id === draft.id) setState('published');
         }
+        setTerm(period.calendar);
         setAcademicRevision(period.revision);
         setVersions(h.versions);
         setRevision(h.versions[0]?.revision ?? 0);
@@ -143,6 +181,8 @@ function PublicationContent({
     if (!calendar || busy) return;
     setBusy(true);
     setError('');
+    setStale(false);
+    setConfirming(false);
     if (publish) setState('publishing');
     try {
       const body = {
@@ -190,7 +230,11 @@ function PublicationContent({
         }
       }
     } catch (e) {
-      setError(e, 'Publication not confirmed');
+      const changed = (e as { serverCode?: string }).serverCode === 'academic_input_changed';
+      setStale(changed);
+      // The recovery panel explains this one in full.
+      if (changed) setReport(null);
+      else setError(e, 'Publication not confirmed');
       const status = (e as { status?: number }).status;
       setState(
         status === 409 || status === 422
@@ -204,8 +248,15 @@ function PublicationContent({
     }
   }
   return (
-    <section className="workspace-card publication-panel" aria-busy={busy}>
-      <h2>Schedule publication</h2>
+    <section
+      id="publication"
+      ref={panel}
+      tabIndex={-1}
+      className="workspace-card publication-panel"
+      aria-labelledby="publication-heading"
+      aria-busy={busy}
+    >
+      <h2 id="publication-heading">Review and publish</h2>
       <p role="status">{state.replaceAll('-', ' ')}</p>
       {classroomRequest && (
         <p>
@@ -217,37 +268,30 @@ function PublicationContent({
       )}
       <p>
         {appMode === 'institutional'
-          ? 'Review the validated classes and effective dates before publishing. Publication updates the official Student and Teacher timetables.'
+          ? 'Publishing updates the official Student and Teacher timetables.'
           : 'Publication requires a verified Administrator token. Selecting Administrator in the preview never grants this permission. Synthetic publication is restricted to the explicitly enabled local service.'}
       </p>
       {calendar && (
         <div className="academic-field-grid">
-          <label>
-            Effective start
-            <input
-              type="date"
-              value={String(calendar.effective_start)}
-              disabled={busy || state === 'published'}
-              onChange={(e) => {
-                setCalendar({ ...calendar, effective_start: e.target.value });
-                setState('draft');
-                setReport(null);
-              }}
-            />
-          </label>
-          <label>
-            Effective end
-            <input
-              type="date"
-              value={String(calendar.effective_end)}
-              disabled={busy || state === 'published'}
-              onChange={(e) => {
-                setCalendar({ ...calendar, effective_end: e.target.value });
-                setState('draft');
-                setReport(null);
-              }}
-            />
-          </label>
+          {(['start', 'end'] as const).map((side) => (
+            <div key={side}>
+              <label>
+                {side === 'start' ? 'Effective start' : 'Effective end'}
+                <input
+                  type="date"
+                  value={String(calendar[`effective_${side}`])}
+                  disabled={busy || state === 'published'}
+                  aria-invalid={Boolean(problems[side])}
+                  aria-describedby={problems[side] ? `publication-${side}-error` : undefined}
+                  onChange={(e) => {
+                    setCalendar({ ...calendar, [`effective_${side}`]: e.target.value });
+                    reopen();
+                  }}
+                />
+              </label>
+              <FieldError id={`publication-${side}-error`}>{problems[side]}</FieldError>
+            </div>
+          ))}
         </div>
       )}
       {source !== 'academic' && (
@@ -265,8 +309,7 @@ function PublicationContent({
           disabled={busy || state === 'published'}
           onChange={(exceptions) => {
             setCalendar({ ...calendar, exceptions });
-            setState('draft');
-            setReport(null);
+            reopen();
           }}
         />
       )}
@@ -290,6 +333,12 @@ function PublicationContent({
         />
       )}
       <FailureBanner failure={error} />
+      {(error as { title?: string } | null) && !stale && state === 'validation-failed' && (
+        <Button variant="secondary" disabled={busy} onClick={() => setAttempt((value) => value + 1)}>
+          Reload publication details
+        </Button>
+      )}
+      {stale && <PublicationRecovery periodId={draft.period_id} title={draft.title} />}
       {appMode === 'institutional' && (
         <p>
           <Link to="/admin/requests">Review Teacher classroom requests</Link>
@@ -304,15 +353,42 @@ function PublicationContent({
       <div className="draft-actions">
         <Button
           variant="secondary"
-          disabled={!calendar || busy || state === 'published'}
+          disabled={!calendar || busy || state === 'published' || invalidDates}
           onClick={() => void act(false)}
         >
           Revalidate for publication
         </Button>
-        <Button loading={busy} disabled={state !== 'ready-for-review' || busy} onClick={() => void act(true)}>
+        <Button
+          loading={busy}
+          disabled={state !== 'ready-for-review' || busy || confirming}
+          onClick={() => setConfirming(true)}
+        >
           {busy ? 'Publishing…' : 'Publish reviewed timetable'}
         </Button>
       </div>
+      {confirming && calendar && (
+        <div className="publication-confirm" role="group" aria-label="Confirm publication">
+          <p>
+            Publish for {String(calendar.effective_start)} to {String(calendar.effective_end)}
+            {report ? ` · ${report.occurrences} dated sessions` : ''}? Students and Teachers see it
+            immediately.
+          </p>
+          <div className="draft-actions">
+            <button
+              ref={confirmButton}
+              type="button"
+              className="button"
+              disabled={busy}
+              onClick={() => void act(true)}
+            >
+              Confirm and publish
+            </button>
+            <Button variant="secondary" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
       {versions.length > 0 && (
         <details open={state === 'published'}>
           <summary>Publication history and audit</summary>

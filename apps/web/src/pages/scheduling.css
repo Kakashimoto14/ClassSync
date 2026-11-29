@@ -95,27 +95,6 @@
 }
 
 /* Advisor suggestions as before/after diff cards. */
-.advice-list {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.advice-list > li {
-  display: grid;
-  gap: 6px;
-  justify-items: start;
-  padding: 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-}
-.diff-label {
-  color: var(--ink-secondary);
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
 /* Hairline-separated panels under a timetable; no boxes inside boxes. */
 .panel-form {
   display: grid;

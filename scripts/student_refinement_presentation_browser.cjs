@@ -71,10 +71,10 @@ async function main() {
       await page.getByRole('link', { name: 'Sat, Oct 31' }).click();
       await page.getByText('No classes on this day.').waitFor();
       await page.getByRole('button', { name: 'Today', exact: true }).click();
-      await page.getByText('Schedule options', { exact: true }).click();
-      await page.getByLabel('Calendar view').selectOption('month');
+      const views = page.getByRole('group', { name: 'Calendar views' });
+      await views.getByRole('button', { name: 'Month' }).click();
       await page.getByRole('navigation', { name: 'Month dates' }).waitFor();
-      await page.getByLabel('Calendar view').selectOption('day');
+      await views.getByRole('button', { name: 'Day' }).click();
       assert.equal(await page.locator('.ux-agenda-row').count(), 3);
       await page.goto('http://127.0.0.1:5188/student/rooms?schedule=1');
       await page.getByRole('searchbox', { name: 'Search rooms' }).fill('LAB-201');

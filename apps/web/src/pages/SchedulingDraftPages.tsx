@@ -12,7 +12,8 @@ import {
   type GenerationResult,
   type Assignment,
 } from '../lib/scheduling-api';
-import { requestDraftAdvice, saveDraftRevision } from '../lib/scheduling-api';
+import { saveDraftRevision } from '../lib/scheduling-api';
+import { DraftAiReview } from './DraftAiReview';
 import { appMode } from '../config/runtime-config';
 const schedulingWorkspaceEnabled = appMode === 'institutional' || schedulingSandboxEnabled;
 import { SchedulingTimetable } from './SchedulingTimetable';
@@ -22,8 +23,6 @@ import {
   DAY_NAMES,
   draftPath,
   readableText,
-  roomLabel,
-  slotLabel,
 } from '../lib/scheduling-labels';
 import { InlineError } from '../components/ui/InlineError';
 import { PageHeader } from '../components/layout/PageHeader';
@@ -205,8 +204,8 @@ function DraftListContent({
         meta={<span>Unpublished timetables awaiting review.</span>}
         actions={
           <>
-            <Link className="button button--secondary" to="/admin/schedule-manager">
-              Back to Schedule Manager
+            <Link className="button button--secondary" to="/admin/dashboard">
+              Guided stages
             </Link>
             <Link className="button" to="/admin/ai-scheduling">
               Generate Weekly Schedule
@@ -404,7 +403,7 @@ function DraftDetailContent({
                 : undefined
             }
           />
-          {editable && <DraftAdvisorPanel draft={draft} />}
+          {editable && <DraftAiReview draft={draft} />}
           {editable && <DraftAssignmentEditor draft={draft} target={editTarget} onSaved={(value) => navigate(draftPath(value.id, 'academic'))} />}
           <PublicationPanel draft={draft} source={source} />
           {source === 'academic' && draft.input_snapshot.synthetic && (
@@ -450,108 +449,6 @@ function DraftDetailContent({
         </>
       )}
     </div>
-  );
-}
-
-function DraftAdvisorPanel({ draft }: { draft: DraftDetail }) {
-  const [busy, setBusy] = useState(false);
-  const [advice, setAdvice] = useState<{
-    message: string;
-    suggestions: Array<string | { assignment: Assignment; reason: string; also_moves?: Assignment | null }>;
-  } | null>(null);
-  const [error, setError] = useFailure();
-  const [targetId, setTargetId] = useState(draft.generation_result.assignments[0]?.id ?? '');
-  const readable = (text: string) =>
-    readableText(text, draft.generation_result.assignments, draft.input_snapshot);
-  async function analyze(kind: 'health' | 'conflict') {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      const result = await requestDraftAdvice(
-        draft.id,
-        kind,
-        kind === 'conflict'
-          ? { assignment_id: targetId }
-          : undefined,
-      );
-      setAdvice(result);
-    } catch (e) {
-      setError(e, 'Advisor is unavailable.');
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function apply(assignment: Assignment, alsoMoves?: Assignment | null) {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      // A two-step repair moves both sessions together; the server revalidates the whole draft.
-      const moves = new Map([assignment, ...(alsoMoves ? [alsoMoves] : [])].map((item) => [item.id, item]));
-      const assignments = draft.generation_result.assignments.map((item) => moves.get(item.id) ?? item);
-      const value = await saveDraftRevision(draft.id, {
-        assignments,
-        title: `${draft.title} · revised`,
-        idempotency_key: crypto.randomUUID(),
-      });
-      window.location.assign(draftPath(value.id, 'academic'));
-    } catch (e) {
-      setError(e, 'The proposed move failed deterministic validation.');
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <section className="workspace-card" aria-labelledby="draft-advisor-heading" aria-busy={busy}>
-      <h2 id="draft-advisor-heading">Optional schedule advisor</h2>
-      <p>Suggestions are advisory. Deterministic validation remains the authority.</p>
-      <div className="panel-form"><label>Assignment to review<select value={targetId} onChange={(event) => setTargetId(event.target.value)}>
-        {draft.generation_result.assignments.map((item) => <option key={item.id} value={item.id}>
-          {assignmentLabel(item, draft.input_snapshot)}
-        </option>)}
-      </select></label></div>
-      <div className="draft-actions">
-        <Button variant="secondary" loading={busy} disabled={busy} onClick={() => void analyze('conflict')}>Ask AI for conflict options</Button>
-        <Button variant="secondary" loading={busy} disabled={busy} onClick={() => void analyze('health')}>Analyze Draft with AI</Button>
-      </div>
-      <FailureBanner failure={error} message={error ? readable(error.message) : undefined} />
-      {advice && <div role="status"><p>{readable(advice.message)}</p><ul className="advice-list">{advice.suggestions.map((item, index) => <li key={typeof item === 'string' ? item : `${item.assignment.id}-${index}`}>
-        {typeof item === 'string' ? readable(item) : <>
-          <span>{readable(item.reason)}</span>
-          {[item.assignment, ...(item.also_moves ? [item.also_moves] : [])].map((move) => <MoveSummary key={move.id} move={move} draft={draft} />)}
-          <Button variant="secondary" loading={busy} disabled={busy} onClick={() => void apply(item.assignment, item.also_moves)}>Apply as validated revision</Button>
-        </>}
-      </li>)}</ul></div>}
-    </section>
-  );
-}
-
-/** Before and after of one proposed move, e.g. `NB-204 → NB-301`. */
-function MoveSummary({ move, draft }: { move: Assignment; draft: DraftDetail }) {
-  const input = draft.input_snapshot;
-  const before = draft.generation_result.assignments.find((item) => item.id === move.id);
-  if (!before) return null;
-  const changes = [
-    before.room_id !== move.room_id && [
-      'Room',
-      `${roomLabel(before.room_id, input)} → ${roomLabel(move.room_id, input)}`,
-    ],
-    (before.day !== move.day || before.start !== move.start) && [
-      'Time',
-      `${slotLabel(before)} → ${slotLabel(move)}`,
-    ],
-  ].filter((change): change is string[] => Boolean(change));
-  return (
-    <p className="move-summary">
-      <span>{input.offerings?.find((item) => item.id === move.offering_id)?.subject_name}</span>
-      {changes.map(([kind, text]) => (
-        <span className="move-change" key={kind}>
-          <span className="diff-label">{kind}</span> <span className="move-pill">{text}</span>
-        </span>
-      ))}
-      {!changes.length && <span className="move-pill">No change</span>}
-    </p>
   );
 }
 
@@ -614,7 +511,7 @@ function DraftAssignmentEditor({
   return (
     <section ref={section} className="workspace-card draft-editor" aria-labelledby="draft-edit-heading" aria-busy={busy}>
       <h2 id="draft-edit-heading">Edit draft assignment</h2>
-      <p>Changes create a separate draft. The original remains unchanged until you review and publish the revision.</p>
+      <p>Saving creates a separate draft. This one stays unchanged.</p>
       <div className="panel-form"><label>Class assignment<select ref={picker} value={selectedId} onChange={(event) => select(event.target.value)}>{assignments.map((item) => <option key={item.id} value={item.id}>{assignmentLabel(item, draft.input_snapshot)}</option>)}</select></label>
       {selected && <>
         <label>Room<select value={room} onChange={(event) => setRoom(event.target.value)}>{(draft.input_snapshot.rooms ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -625,7 +522,7 @@ function DraftAssignmentEditor({
         failure={error}
         message={error ? readableText(error.message, assignments, draft.input_snapshot) : undefined}
       />
-      <Button loading={busy} disabled={busy || !selected} onClick={() => void save()}>Save validated revision</Button>
+      <Button variant="secondary" loading={busy} disabled={busy || !selected} onClick={() => void save()}>Save validated revision</Button>
     </section>
   );
 }

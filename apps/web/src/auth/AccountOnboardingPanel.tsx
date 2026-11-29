@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Button } from '../components/ui/Button';
 import { Link } from 'react-router-dom';
 import { useUniversitySession } from './university-session-context';
@@ -19,6 +19,11 @@ import { formatStudentNumber } from './student-number';
 import { PasswordInput } from './PasswordInput';
 import { AlertBanner, FailureBanner, FieldError } from '../components/ui/AlertBanner';
 import { describeFailure, type Failure } from '../lib/failure';
+import {
+  readVerificationDelivery,
+  recordVerificationDelivery,
+  watchVerificationDelivery,
+} from './verification-delivery';
 
 const STEPS = ['Email', 'Student record', 'Password'];
 
@@ -119,6 +124,9 @@ function PendingAccount({
     if (step === 'code') digitRefs.current[0]?.focus();
     if (step === 'password') passwordField.current?.focus();
   }, [step]);
+  const delivery = useSyncExternalStore(watchVerificationDelivery, () =>
+    readVerificationDelivery(profile.email),
+  );
   const [busy, setBusy] = useState(false);
   const signedIn = ['denied', 'verification-required'].includes(session.state.status);
   useEffect(() => {
@@ -304,8 +312,9 @@ function PendingAccount({
     void exclusive(async () => {
       try {
         await requestVerificationEmail();
+        recordVerificationDelivery(profile.email, null);
         setNotice(
-          `New verification email requested at ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`,
+          `Verification email sent at ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`,
         );
       } catch (error) {
         fail('verify', error);
@@ -368,7 +377,13 @@ function PendingAccount({
         <Heading id="verify-email-heading" ref={verifyHeading} tabIndex={-1}>
           Verify your email
         </Heading>
-        <p>Open the verification link sent to:</p>
+        <p>
+          {delivery === 'sending'
+            ? 'Sending the verification link to:'
+            : delivery
+              ? 'The verification link goes to:'
+              : 'Open the verification link sent to:'}
+        </p>
         <p className="verify-email__address">
           {profile.email.split('@')[0]}
           <wbr />@{profile.email.split('@')[1]}
@@ -377,6 +392,11 @@ function PendingAccount({
           Check your Inbox and Spam/Junk folder. It may take a minute to arrive.
         </p>
         {notice && <AlertBanner tone="success">{notice}</AlertBanner>}
+        {delivery.startsWith('failed:') && !failure && (
+          <AlertBanner tone="danger" title="Account created, email not confirmed">
+            {delivery.slice('failed:'.length)} Use Resend email below.
+          </AlertBanner>
+        )}
         {failureAt('verify')}
         {failureAt('status', () => {
           setFailure(null);

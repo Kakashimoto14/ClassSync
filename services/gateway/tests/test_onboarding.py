@@ -576,10 +576,11 @@ def test_student_auth_mutations_apply_ip_rate_limit(setup, monkeypatch):
     "NoSpecialPassword123",
 ])
 def test_password_completion_rejects_weak_password_at_contract_boundary(password):
-    result = TestClient(main.app).post("/api/v1/auth/complete-password-reset", json={
-        "oob_code": "opaque-code", "password": password,
-    })
-    assert result.status_code == 422
+    with pytest.raises(ValueError, match="security requirements|at least 12"):
+        onboarding.StudentPasswordCompletion(
+            student_id="23-01425", challenge_id=UUID(int=1),
+            turnstile_token="test-token", password=password,
+        )
 
 
 def test_student_number_login_does_not_reveal_missing_roster_records(setup, monkeypatch):

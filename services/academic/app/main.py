@@ -23,6 +23,7 @@ from classync_contracts.scheduling_security import (
     require_administrator,
     require_sandbox,
 )
+from classync_contracts.service_logging import configure_logging
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import SecretStr
@@ -76,6 +77,7 @@ def connected_repository(request, owner):
     return institutional_repository(request, settings, owner, repository)
 
 
+configure_logging()
 app = FastAPI(title="ClassSync Academic Service", version="1.0.0", lifespan=lifespan)
 install_identity_errors(app)
 

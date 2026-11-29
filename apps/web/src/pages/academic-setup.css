@@ -62,104 +62,11 @@
 }
 
 /* Six steps share one surface; hairlines separate them. */
-.academic-setup__steps {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1px;
+.academic-setup__quick {
   margin: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--border-subtle);
-  box-shadow: var(--shadow-card);
-  list-style: none;
-}
-.academic-setup__step {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-rows: auto auto 1fr auto;
-  align-items: start;
-  gap: 4px 8px;
-  min-width: 0;
-  padding: 12px 14px;
-  background: var(--surface-primary);
-}
-.academic-setup__step-number {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--brand-crimson-soft);
-  color: var(--brand-crimson);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-.academic-setup__step--ready .academic-setup__step-number {
-  background: var(--status-success-soft);
-  color: var(--status-success-ink);
-}
-.academic-setup__step h3 {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.4;
-}
-.academic-setup__step > p {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--ink-secondary);
-  font-size: 0.8125rem;
-  line-height: 1.4;
-}
-.academic-setup__step > .academic-setup__step-count {
-  grid-column: 1 / 3;
-  align-self: center;
-  color: var(--ink-primary);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.academic-setup__step > .button {
-  grid-column: 3;
-  min-height: 32px;
-  padding: 4px 12px;
-  font-size: 0.8125rem;
-}
-@media (min-width: 640px) {
-  .academic-setup__steps {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1024px) {
-  .academic-setup__steps {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@media (pointer: coarse) {
-  .academic-setup__step > .button {
-    min-height: var(--control-h);
-  }
+  font-size: 16px;
 }
 
-.academic-setup__calendar {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--surface-primary);
-}
-.academic-setup__calendar > summary {
-  min-height: var(--control-h);
-  padding: 8px 14px;
-  cursor: pointer;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-.academic-setup__calendar > .ux-calendar {
-  margin: 0;
-  padding: 12px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-/* Setup areas: a tab row over one surface. */
 .academic-setup__jump {
   display: flex;
   flex-wrap: wrap;
@@ -269,8 +176,25 @@
   border-radius: 0;
   box-shadow: none;
 }
-.academic-setup__calendar .workspace-card {
-  margin: 0;
-  border: 0;
-  box-shadow: none;
+
+.required-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border: 1px solid #fcd34d;
+  border-radius: 999px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.editor-required {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
 }

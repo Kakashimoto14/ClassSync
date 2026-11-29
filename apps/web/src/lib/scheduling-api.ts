@@ -102,16 +102,53 @@ export const saveDraftRevision = (
   },
 ) => request<DraftDetail>(`drafts/${encodeURIComponent(id)}/revisions`, body);
 
-export const requestDraftAdvice = (
+/** Whether Gemini produced a result, or the deterministic fallback did and why. */
+export interface AiRun {
+  source: 'gemini' | 'deterministic';
+  model?: string | null;
+  latency_ms?: number | null;
+  reason_code?: string | null;
+}
+export interface MoveSuggestion {
+  assignment: Assignment;
+  reason: string;
+  also_moves?: Assignment | null;
+}
+export interface MoveAdvice {
+  available: boolean;
+  message: string;
+  ai: AiRun;
+  suggestions: MoveSuggestion[];
+}
+export interface ScheduleAnalysis {
+  available: boolean;
+  message: string;
+  ai: AiRun;
+  metrics: Record<string, number>;
+  findings: Array<{
+    id: string;
+    kind: string;
+    title: string;
+    detail: string;
+    assignment_id?: string | null;
+    rationale?: string | null;
+  }>;
+}
+
+export function requestDraftAdvice(
+  id: string,
+  kind: 'health',
+  body?: undefined,
+): Promise<ScheduleAnalysis>;
+export function requestDraftAdvice(
+  id: string,
+  kind: 'conflict',
+  body: { assignment_id: string },
+): Promise<MoveAdvice>;
+export function requestDraftAdvice(
   id: string,
   kind: 'health' | 'conflict',
   body?: { assignment_id: string },
-) =>
-  request<{
-    available: boolean;
-    message: string;
-    suggestions: Array<string | { assignment: Assignment; reason: string }>;
-  }>(
-    `drafts/${encodeURIComponent(id)}/advisor/${kind}`,
-    kind === 'health' ? {} : body,
-  );
+) {
+  return request<never>(`drafts/${encodeURIComponent(id)}/advisor/${kind}`, body ?? {});
+}

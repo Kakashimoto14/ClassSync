@@ -25,7 +25,6 @@ import { AcademicRecordEditor } from './AcademicRecordEditor';
 import { ReadinessSummary } from './AcademicGenerationPage';
 import { AcademicFixtureImport } from './AcademicFixtureImport';
 import { periodLabel } from '../lib/workspace-context';
-import { AcademicCalendarEditor } from './AcademicCalendarEditor';
 import { AcademicPeriodSetup } from './AcademicPeriodSetup';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { WakingNotice } from '../components/loading/WakingNotice';
@@ -77,6 +76,9 @@ function ManagementContent({
   onPeriod: (id: string) => void;
 }) {
   const location = useLocation();
+  const [params] = useSearchParams();
+  const linkedRecord = params.get('record');
+  const openedRecord = useRef('');
   // Reads are cached per signed-in identity so returning here paints at once.
   const client = useAppQueryClient();
   const authority = useAuthorityKey();
@@ -185,6 +187,16 @@ function ManagementContent({
   useEffect(() => {
     if (notice) feedback.current?.focus({ preventScroll: true });
   }, [notice]);
+  // Once per link: closing the editor must not reopen it.
+  useEffect(() => {
+    if (!linkedRecord || openedRecord.current === linkedRecord) return;
+    if (snapshot?.period.id !== periodId) return;
+    if (!snapshot.records.some((e) => e.record.kind === kind && e.record.id === linkedRecord))
+      return;
+    openedRecord.current = linkedRecord;
+    setEditingKind(kind);
+    setEditing(linkedRecord);
+  }, [linkedRecord, snapshot, periodId, kind]);
   if (!schedulingSandboxEnabled)
     return (
       <p>
@@ -324,7 +336,7 @@ function ManagementContent({
     <Link
       key="generate"
       className={ready && setupLanding ? 'button' : 'button button--secondary'}
-      to={`/admin/schedule-manager/create?source=academic&period=${encodeURIComponent(periodId)}`}
+      to={`/admin/ai-scheduling?source=academic&period=${encodeURIComponent(periodId)}`}
     >
       Generate from this period
     </Link>
@@ -445,10 +457,7 @@ function ManagementContent({
                   ? 'Choose a period to continue'
                   : 'Create your first academic period'}
               </h2>
-              <p>
-                Academic data is grouped by period so the calendar, curriculum, sections, faculty,
-                rooms and scheduling rules stay together. You can save setup in stages.
-              </p>
+              <p>Stage 0: every record and schedule belongs to one academic period.</p>
             </div>
             <div className="academic-start__controls">
               <label>
@@ -747,15 +756,12 @@ function ManagementContent({
           </p>
           {!setupLanding && (
             <>
-              <AcademicCalendarEditor
-                key={snapshot.period.revision}
-                snapshot={snapshot}
-                onSaved={(saved) => {
-                  setSnapshot(saved);
-                  setChecked(null);
-                  setNotice('Academic calendar saved. Recheck scheduling readiness before generation.');
-                }}
-              />
+              <Link
+                className="text-action"
+                to={`/admin/dashboard?period=${encodeURIComponent(periodId)}#stage-0`}
+              >
+                Term calendar (Stage 0)
+              </Link>
               <MetaDetails summary="Source and revision">
                 <p>Source revision {snapshot.period.revision}</p>
               </MetaDetails>

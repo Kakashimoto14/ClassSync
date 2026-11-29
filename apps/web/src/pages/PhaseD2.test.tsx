@@ -147,13 +147,21 @@ const openDraft = async () => {
 describe('timetables and drafts', () => {
   it('shows no raw identifier in the draft editor, advisor or session lists', async () => {
     await openDraft();
-    for (const name of ['Class assignment', 'Assignment to review']) {
-      const options = within(screen.getByRole('combobox', { name })).getAllByRole('option');
-      expect(options).toHaveLength(2);
-      for (const option of options) expect(option.textContent).not.toMatch(UUID);
-      expect(options[0]).toHaveTextContent(`${first.subject_name}`);
-      expect(options[0]).toHaveTextContent(`Mon 08:00 · ${room.name}`);
-    }
+    const options = within(
+      screen.getByRole('combobox', { name: 'Class assignment' }),
+    ).getAllByRole('option');
+    expect(options).toHaveLength(2);
+    for (const option of options) expect(option.textContent).not.toMatch(UUID);
+    expect(options[0]).toHaveTextContent(`${first.subject_name}`);
+    expect(options[0]).toHaveTextContent(`Mon 08:00 · ${room.name}`);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a class to move' }), {
+      target: { value: first.subject_name },
+    });
+    const match = within(screen.getByRole('list', { name: 'Matching classes' })).getAllByRole(
+      'button',
+    )[0];
+    expect(match).toHaveTextContent(`Mon 08:00 · ${room.name}`);
+    expect(match.textContent).not.toMatch(UUID);
     // Technical references stay only in the collapsed provenance block.
     const visible = document.body.cloneNode(true) as HTMLElement;
     for (const details of visible.querySelectorAll('details')) details.remove();
@@ -174,12 +182,19 @@ describe('timetables and drafts', () => {
     vi.mocked(api.requestDraftAdvice).mockResolvedValue({
       available: true,
       message: 'Owned advice',
+      ai: { source: 'deterministic', reason_code: 'not_configured' },
       suggestions: [
         { assignment: { ...assignments[0], room_id: otherRoom.id }, reason: `Move ${uuid(1)}` },
       ],
     } as never);
     await openDraft();
-    fireEvent.click(screen.getByRole('button', { name: 'Ask AI for conflict options' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a class to move' }), {
+      target: { value: first.subject_name },
+    });
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'Matching classes' })).getAllByRole('button')[0],
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest validated moves' }));
     expect(await screen.findByText(`${room.name} → ${otherRoom.name}`)).toBeInTheDocument();
     expect(document.body.textContent).not.toContain(`Move ${uuid(1)}`);
   });

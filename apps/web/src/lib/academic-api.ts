@@ -23,7 +23,14 @@ export type AcademicRecord = RecordWrite['record'] & { id: string; kind: Academi
 
 async function academicRequest<T>(path: string, body?: unknown, method = 'GET'): Promise<T> {
   if (appMode === 'institutional')
-    return institutionalRequest<T>(path, { body, method, role: 'administrator', timeout: 50000 });
+    // One repeat only: three 50-second attempts left a dead service hanging for minutes.
+    return institutionalRequest<T>(path, {
+      body,
+      method,
+      role: 'administrator',
+      timeout: 50000,
+      retryDelays: [1500],
+    });
   requireLiveCapability();
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 50000);

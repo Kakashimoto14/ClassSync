@@ -60,7 +60,6 @@ it('discards a ready calendar when the request scope changes to an invalid reque
       <Harness />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByText('Review publication', { exact: true }));
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Revalidate for publication' })).toBeEnabled(),
   );

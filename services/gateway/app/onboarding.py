@@ -1,5 +1,6 @@
 """Narrow pending-user endpoints; uploaded evidence never confers a role."""
 
+import asyncio
 import hmac
 import logging
 import re
@@ -15,7 +16,7 @@ from classync_contracts.cloud_run import service_headers
 from classync_contracts.email_address import normalize_email
 from classync_contracts.firebase import initialize_firebase
 from classync_contracts.request_authorization import request_principal
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from firebase_admin import auth as firebase_auth
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
@@ -39,6 +40,26 @@ _LOGIN_LOCK = Lock()
 _EMAIL_SENDS: OrderedDict[tuple[str, str], float] = OrderedDict()
 _EMAIL_SEND_LOCK = Lock()
 EMAIL_SEND_COOLDOWN_SECONDS = 30
+# Longest the browser waits to learn what the mail provider answered.
+EMAIL_DELIVERY_TIMEOUT_SECONDS = 20
+EMAIL_FAILED_MESSAGE = (
+    "We could not send the email. Try again in a minute. "
+    "If it keeps failing, contact your university."
+)
+EMAIL_UNCONFIRMED_MESSAGE = (
+    "The mail service did not confirm that the email was sent. "
+    "Check your Inbox and Spam/Junk folder before trying again."
+)
+
+
+class EmailDeliveryError(Exception):
+    """Why no confirmed send happened. `unconfirmed` means the message may still arrive."""
+
+    def __init__(self, reason_code, *, unconfirmed=False, failure_type=None):
+        super().__init__(reason_code)
+        self.reason_code = reason_code
+        self.unconfirmed = unconfirmed
+        self.failure_type = failure_type
 
 
 class Input(BaseModel):
@@ -100,18 +121,6 @@ class PasswordResetRequest(Input):
         return normalized
 
 
-class PasswordResetCompletion(Input):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
-    oob_code: SecretStr = Field(min_length=1, max_length=2048)
-    password: SecretStr = Field(min_length=12, max_length=128)
-
-    @field_validator("password")
-    @classmethod
-    def strong_password(cls, value):
-        validate_strong_password(value)
-        return value
-
-
 class GoogleSignIn(Input):
     turnstile_token: SecretStr = Field(min_length=1, max_length=2048)
 
@@ -122,8 +131,17 @@ class ClaimDecision(Input):
 
 
 async def _send_firebase_action_email(config, email: str, mode: str) -> None:
+    """Return once the mail provider accepted the link. Unknown accounts send nothing."""
+    # The SDK uses different classes for an unknown user and an unknown email address. Either
+    # must look like success, or the response would reveal which addresses have accounts.
+    unknown_account = tuple(
+        error
+        for name in ("UserNotFoundError", "EmailNotFoundError")
+        if (error := getattr(firebase_auth, name, None)) is not None
+    )
     try:
-        firebase_app = await run_in_threadpool(initialize_firebase, config)
+        # `to_thread` lets the delivery deadline give up on a stalled Firebase call.
+        firebase_app = await asyncio.to_thread(initialize_firebase, config)
         action_settings = firebase_auth.ActionCodeSettings(
             url=(f"{config.classsync_web_url}/auth/action?"
                  f"{urlencode({'mode': mode})}")
@@ -133,17 +151,15 @@ async def _send_firebase_action_email(config, email: str, mode: str) -> None:
             if mode == "resetPassword"
             else firebase_auth.generate_email_verification_link
         )
-        firebase_link = await run_in_threadpool(generator, email,
-                                                 action_code_settings=action_settings,
-                                                 app=firebase_app)
-    except firebase_auth.UserNotFoundError:
+        firebase_link = await asyncio.to_thread(
+            generator, email, action_code_settings=action_settings, app=firebase_app
+        )
+    except unknown_account:
         return
     except Exception as error:
-        logger.warning(
-            "firebase_action_link_generation_failed",
-            extra={"failure_type": type(error).__name__},
-        )
-        return
+        raise EmailDeliveryError(
+            "firebase_action_link_failed", failure_type=type(error).__name__
+        ) from error
 
     parsed_link = urlsplit(firebase_link)
     query = parse_qs(parsed_link.query)
@@ -153,41 +169,94 @@ async def _send_firebase_action_email(config, email: str, mode: str) -> None:
         if nested:
             code = next(iter(parse_qs(urlsplit(nested).query).get("oobCode", [])), None)
     if not code or len(code) > 2048:
-        logger.warning("password_reset_link_missing_action_code")
-        return
+        raise EmailDeliveryError("firebase_link_missing_action_code")
 
     action_query = urlencode({'mode': mode, 'oobCode': code})
     action_url = f"{config.classsync_web_url}/auth/action?{action_query}"
-    if not config.notification_service_token:
-        logger.warning("email_action_notification_unavailable",
-                       extra={"action": mode})
-        return
     try:
         notification_url = config.notification_service_url
-        headers = await run_in_threadpool(
+        headers = await asyncio.to_thread(
             service_headers,
             config.cloud_run_iam_enabled,
             notification_url,
             {"X-ClassSync-Service-Token":
              config.notification_service_token.get_secret_value()},
         )
-        async with httpx.AsyncClient(timeout=15.0, trust_env=False) as client:
+        # Longer than the provider timeout, so the notification service can answer first.
+        async with httpx.AsyncClient(timeout=18.0, trust_env=False) as client:
             sent = await client.post(
                 notification_url + "/internal/v1/email-action",
                 json={"email": email, "mode": mode, "action_url": action_url},
                 headers=headers,
             )
             sent.raise_for_status()
+    except httpx.HTTPStatusError as error:
+        raise EmailDeliveryError(
+            f"notification_http_{error.response.status_code}",
+            failure_type=type(error).__name__,
+        ) from error
+    except httpx.TimeoutException as error:
+        raise EmailDeliveryError(
+            "notification_timeout", unconfirmed=True, failure_type=type(error).__name__
+        ) from error
     except (httpx.HTTPError, ValueError) as error:
+        raise EmailDeliveryError(
+            "notification_unavailable", failure_type=type(error).__name__
+        ) from error
+
+
+async def deliver_account_email(
+    config, request: Request, scope: str, identity: str, email: str, mode: str
+) -> JSONResponse | None:
+    """Wait for delivery. None means success; otherwise an honest error response."""
+    try:
+        # Checked before any account lookup, so every address gets the same answer.
+        if not config.notification_service_token:
+            raise EmailDeliveryError("notification_not_configured")
+        try:
+            await asyncio.wait_for(
+                _send_firebase_action_email(config, email, mode), EMAIL_DELIVERY_TIMEOUT_SECONDS
+            )
+        except TimeoutError as error:
+            raise EmailDeliveryError("email_delivery_deadline", unconfirmed=True) from error
+    except EmailDeliveryError as failure:
         logger.warning(
-            "email_action_notification_failed",
-            extra={"failure_type": type(error).__name__},
+            "email_delivery_failed",
+            extra={
+                "reason_code": failure.reason_code,
+                "failure_type": failure.failure_type,
+                "action": mode,
+                "request_id": request.state.request_id,
+            },
         )
+        if not failure.unconfirmed:
+            release_email_cooldown(scope, identity, email)
+        return JSONResponse(
+            status_code=503,
+            headers={"Cache-Control": "no-store"},
+            content={"error": {
+                "code": "email_delivery_unconfirmed" if failure.unconfirmed
+                else "email_delivery_failed",
+                "message": EMAIL_UNCONFIRMED_MESSAGE if failure.unconfirmed
+                else EMAIL_FAILED_MESSAGE,
+                "requestId": request.state.request_id,
+            }},
+        )
+    return None
+
+
+def _email_cooldown_key(scope: str, identity: str, email: str) -> tuple[str, str]:
+    email_key = hmac.new(b"classsync-email-cooldown", email.encode("utf-8"), "sha256").hexdigest()
+    return scope, identity + ":" + email_key
+
+
+def release_email_cooldown(scope: str, identity: str, email: str) -> None:
+    with _EMAIL_SEND_LOCK:
+        _EMAIL_SENDS.pop(_email_cooldown_key(scope, identity, email), None)
 
 
 def email_cooldown_remaining(scope: str, identity: str, email: str) -> int:
-    email_key = hmac.new(b"classsync-email-cooldown", email.encode("utf-8"), "sha256").hexdigest()
-    key = (scope, identity + ":" + email_key)
+    key = _email_cooldown_key(scope, identity, email)
     now = time.monotonic()
     with _EMAIL_SEND_LOCK:
         for cached_key, expires in list(_EMAIL_SENDS.items()):
@@ -294,10 +363,7 @@ def onboarding_router(settings):
 
     @router.post("/request-password-reset")
     async def request_password_reset(
-        body: PasswordResetRequest,
-        request: Request,
-        response: Response,
-        background_tasks: BackgroundTasks,
+        body: PasswordResetRequest, request: Request, response: Response
     ):
         response.headers["Cache-Control"] = "no-store"
         config = settings()
@@ -306,12 +372,13 @@ def onboarding_router(settings):
         remaining = email_cooldown_remaining("password-reset", "anonymous", body.email)
         if remaining:
             return cooldown_rejection(remaining)
-        background_tasks.add_task(_send_firebase_action_email, config, body.email, "resetPassword")
-        return {"data": {"accepted": True}}
+        rejected = await deliver_account_email(
+            config, request, "password-reset", "anonymous", body.email, "resetPassword"
+        )
+        return rejected or {"data": {"accepted": True}}
 
     @router.post("/send-verification-email", status_code=202)
-    async def send_verification_email(request: Request, response: Response,
-                                     background_tasks: BackgroundTasks):
+    async def send_verification_email(request: Request, response: Response):
         response.headers["Cache-Control"] = "no-store"
         limit_email_trigger(request)
         principal = request_principal(request, settings())
@@ -323,8 +390,10 @@ def onboarding_router(settings):
         remaining = email_cooldown_remaining("verify-email", principal.uid, email)
         if remaining:
             return cooldown_rejection(remaining)
-        background_tasks.add_task(_send_firebase_action_email, settings(), email, "verifyEmail")
-        return {"data": {"accepted": True}}
+        rejected = await deliver_account_email(
+            settings(), request, "verify-email", principal.uid, email, "verifyEmail"
+        )
+        return rejected or {"data": {"accepted": True}}
 
     @router.post("/google-sign-in")
     async def google_sign_in(body: GoogleSignIn, request: Request, response: Response):
@@ -333,39 +402,6 @@ def onboarding_router(settings):
         request_principal(request, settings())
         await verify_turnstile_token(body.turnstile_token.get_secret_value(), settings())
         return {"data": {"accepted": True}}
-
-    @router.post("/complete-password-reset")
-    async def complete_password_reset(body: PasswordResetCompletion, request: Request,
-                                      response: Response):
-        response.headers["Cache-Control"] = "no-store"
-        limit_student_login(request)
-        config = settings()
-        if config.firebase_web_api_key is None:
-            raise HTTPException(503, "Password reset is unavailable")
-        try:
-            async with httpx.AsyncClient(timeout=15.0, trust_env=False) as client:
-                result = await client.post(
-                    "https://identitytoolkit.googleapis.com/v1/accounts:resetPassword",
-                    params={"key": config.firebase_web_api_key.get_secret_value()},
-                    json={
-                        "oobCode": body.oob_code.get_secret_value(),
-                        "newPassword": body.password.get_secret_value(),
-                    },
-                    follow_redirects=False,
-                )
-            if result.status_code == 400:
-                raise HTTPException(400, "This password reset link is invalid or expired")
-            result.raise_for_status()
-        except HTTPException:
-            raise
-        except (httpx.HTTPError, ValueError) as error:
-            logger.warning(
-                "password_reset_completion_failed",
-                extra={"reason_code": "firebase_reset_unavailable",
-                       "failure_type": type(error).__name__},
-            )
-            raise HTTPException(503, "Password reset is unavailable") from error
-        return {"data": {"updated": True}}
 
     @router.get("/onboarding")
     def status(request: Request, response: Response):
@@ -428,6 +464,12 @@ def onboarding_router(settings):
                 )
                 sent.raise_for_status()
         except (httpx.HTTPError, ValueError) as error:
+            logger.warning(
+                "email_delivery_failed",
+                extra={"reason_code": "notification_unavailable", "action": "studentCode",
+                       "failure_type": type(error).__name__,
+                       "request_id": request.state.request_id},
+            )
             repository.cancel_student_challenge(principal, challenge_id)
             raise HTTPException(503, "Email verification is unavailable") from error
         return {"data": {"challenge_id": str(challenge_id), "masked_email": masked,

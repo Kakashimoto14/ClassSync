@@ -388,3 +388,21 @@ The Administrator popover and active secondary screen dimensions have fresh foll
 | No hidden primary controls or duplicate view picker; `.ics` always visible | `StudentSchedule.tsx`, `RoleScheduleWorkspace.tsx`, `AnnouncementsPage.tsx`, `operational-ui.css`; F2 and announcement tests, stub render | VERIFIED locally; publication/term promotion deferred to F3 |
 | Main entry within 98,000 / 101,376 bytes; no new package | 90,764 bytes; `package.json` unchanged | VERIFIED locally |
 | WCAG 2.2 AA | 44 px disclosures at 360 px; F1 focus and error primitives unchanged | PARTIAL: 200% zoom, screen reader, physical touch open |
+
+### 29 November 2026 — Phase F, Slice F3 guided lifecycle, AI review and mail
+
+| Requirement | Implementation / evidence | Current status |
+| --- | --- | --- |
+| Admin stages 0–7 with accurate blocked links and "n required" badges | `guided-stages.ts`, `GuidedStageRail.tsx`, `academic-required.ts`; `GuidedStages.phase-f3.test.tsx`, `guided-stages.phase-f3.test.ts`; stub render | VERIFIED locally; live data IMPLEMENTED-UNVERIFIED |
+| Inline review, effective-date check, publish confirmation | `PublicationPanel.tsx`; `PublicationPanel.phase-f3.test.tsx` | VERIFIED locally |
+| `academic_input_changed` recovery (D4) | `PublicationRecovery.tsx`, `serverCode` in transports; same tests | VERIFIED in jsdom; live 409 IMPLEMENTED-UNVERIFIED |
+| No assignment cap; compact summary; neighbourhood repair; validator authority | `ai_review.py`, `advisor.py`; `test_ai_review.py`, seeded campus runtime test | VERIFIED with mocked Gemini; live Gemini UNVERIFIED (D6) |
+| Gemini key only in header; prompts carry no names | `test_ai_review.py`, `test_advisor.py` | VERIFIED locally |
+| AI proof: model, badge, rationale, before/after cards | `DraftAiReview.tsx`; `DraftAiReview.phase-f3.test.tsx`; stub render | VERIFIED locally |
+| Honest mail result, generic unknown account | `onboarding.py`, `account-actions.ts`; `test_email_delivery.py`, `email-delivery.phase-f3.test.tsx` | VERIFIED with stubbed providers; real delivery UNVERIFIED |
+| Plain-text link, no "click here" | `email_templates.py`; template tests | VERIFIED locally; spam placement UNVERIFIED |
+| Structured redacted reason codes | `service_logging.py`; `test_service_logging.py` | VERIFIED locally; hosted logs UNVERIFIED |
+| Unused reset proxy removed | `onboarding.py`; `test_email_delivery.py` | VERIFIED locally |
+| Calendar redirects, one Teacher Rooms entry, single slow-read retry | `route-config.ts`, `RouteGuard.tsx`, `academic-api.ts`; `phase-f3-routes.test.tsx`, `academic-api.phase-f3.test.ts` | VERIFIED locally |
+| Main entry within 98,000 / 101,376 bytes; no new package | 92,134 bytes; `package.json` unchanged | VERIFIED locally |
+| WCAG 2.2 AA | Named controls, field errors, 44 px phone targets | PARTIAL: 200% zoom, screen reader, physical touch open |

@@ -87,9 +87,19 @@ function LazyPage({ children }: { children: ReactNode }) {
   return <Suspense fallback={<RouteLoading />}>{children}</Suspense>;
 }
 
+const CONNECTED_DUPLICATES: Partial<Record<RouteDefinition['id'], string>> = {
+  'teacher.availability': '/teacher/find-room',
+  'administrator.schedule-create': '/admin/ai-scheduling',
+  'administrator.schedule-manager': '/admin/calendar',
+};
+
 function ConnectedUniversityRoute({ definition }: { definition: RouteDefinition }) {
   const { state, signOut } = useUniversitySession();
   const location = useLocation();
+  // These addresses duplicate another page when connected, so each opens the canonical one.
+  const canonical = CONNECTED_DUPLICATES[definition.id];
+  if (canonical)
+    return <Navigate to={{ pathname: canonical, search: location.search }} replace />;
   if (state.status === 'checking')
     return (
       <ClassSyncPageLoader
@@ -241,6 +251,13 @@ function ConnectedUniversityRoute({ definition }: { definition: RouteDefinition 
 export function RoleRoute({ definition }: { definition: RouteDefinition }) {
   const { role } = useDevelopmentRole();
   const location = useLocation();
+  if (definition.redirectTo)
+    return (
+      <Navigate
+        to={{ pathname: definition.redirectTo, search: location.search, hash: location.hash }}
+        replace
+      />
+    );
   if (!capabilities.previewRoles) return <ConnectedUniversityRoute definition={definition} />;
   if (!role)
     return (

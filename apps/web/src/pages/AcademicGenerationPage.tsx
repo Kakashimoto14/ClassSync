@@ -44,18 +44,19 @@ export function SchedulingSourcePage() {
       )}
       <MetaDetails summary="About generation">
         <p>
-          Constraint-based automated scheduling · OR-Tools. Language-model recommendations are
-          planned.
+          OR-Tools builds the timetable and an independent validator checks it. Gemini can review a
+          saved draft; it never changes one on its own.
         </p>
       </MetaDetails>
     </div>
   );
 }
-function fixPath(code: string, period: string) {
-  return readinessActionForIssue(
-    { code, message: '', severity: 'blocking' },
-    period,
-  ).to;
+/** The setup screen for one issue, opening the named record when the server gave one. */
+function fixPath(issue: AcademicReadiness['issues'][number], period: string) {
+  const to = readinessActionForIssue(issue, period).to;
+  return issue.record_id && !to.includes('#')
+    ? `${to}&record=${encodeURIComponent(issue.record_id)}`
+    : to;
 }
 export function ReadinessSummary({ checked }: { checked: AcademicReadiness }) {
   const blocking = checked.issues.filter((i) => i.severity === 'blocking');
@@ -189,7 +190,7 @@ export function ReadinessSummary({ checked }: { checked: AcademicReadiness }) {
                   {g.items.map((i, n) => (
                     <li key={n}>
                       <p>{i.message}</p>
-                      <Link className="text-action" to={fixPath(i.code, checked.period.id)}>
+                      <Link className="text-action" to={fixPath(i, checked.period.id)}>
                         Review related academic data
                       </Link>
                     </li>
@@ -305,6 +306,12 @@ function AcademicGenerationPage() {
   const step = success ? afterGeneration : period ? 1 : 0;
   return (
     <div className="ux-generation-flow scheduling-page" aria-busy={busy}>
+      <Link
+        className="page-header__back"
+        to={`/admin/dashboard${period ? `?period=${encodeURIComponent(period)}` : ''}#stage-5`}
+      >
+        Stage 5 · Guided stages
+      </Link>
       <PageHeader
         title="Generate a weekly timetable"
         meta={
@@ -398,10 +405,6 @@ function AcademicGenerationPage() {
         )}
         <details>
           <summary>Advanced setup and data</summary>
-          <p>
-            All active offerings are required. Hard constraints stay enforced. Saving does not
-            publish.
-          </p>
           <div className="draft-actions">
             <Link
               className="button button--secondary"

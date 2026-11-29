@@ -244,9 +244,9 @@ async function main() {
       .inputValue();
     assert(invitation.length > 30);
     await page.goto(origin + '/admin/academic?period=' + config.fixture.period);
-    await page
-      .getByText('Academic year, semester and instructional calendar', { exact: true })
-      .click();
+    // Stage 0 shows the calendar form; a saved calendar is reopened with its own button.
+    const editCalendar = page.getByRole('button', { name: 'Edit term calendar', exact: true });
+    if (await editCalendar.count()) await editCalendar.click();
     const calendarSave = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname.endsWith('/calendar') &&
@@ -254,8 +254,8 @@ async function main() {
     );
     await page.getByRole('button', { name: 'Save academic calendar', exact: true }).click();
     assert.equal((await calendarSave).status(), 200);
-    await visible('Academic calendar saved. Recheck scheduling readiness before generation.');
-    await page.goto(origin + '/admin/schedule-manager/create?period=' + config.fixture.period);
+    await visible('Academic record saved. Existing drafts are unchanged.');
+    await page.goto(origin + '/admin/ai-scheduling?period=' + config.fixture.period);
     await visible('Ready for generation');
     await page.getByRole('button', { name: 'Generate Weekly Schedule', exact: true }).click();
     await page
@@ -263,13 +263,13 @@ async function main() {
       .fill('Disposable connected publication acceptance');
     await page.getByRole('button', { name: 'Save Draft', exact: true }).click();
     await page.getByRole('link', { name: 'Open saved draft', exact: true }).click();
-    await page.getByText('Review publication', { exact: true }).click();
     await page.getByRole('button', { name: 'Revalidate for publication', exact: true }).click();
     await page.getByRole('button', { name: 'Publish reviewed timetable', exact: true }).waitFor();
     const publicationResponse = page.waitForResponse(
       (response) => new URL(response.url()).pathname === '/api/v1/timetables/publish',
     );
     await page.getByRole('button', { name: 'Publish reviewed timetable', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm and publish', exact: true }).click();
     const publication = await publicationResponse;
     assert.equal(publication.status(), 200);
     const published = (await publication.json()).data;
@@ -479,7 +479,6 @@ async function main() {
       .fill('Disposable approval for independent publication review');
     await page.getByRole('button', { name: 'Approve for publication', exact: true }).click();
     await page.getByRole('link', { name: 'Review classroom change', exact: true }).click();
-    await page.getByText('Review publication', { exact: true }).click();
     await nativeForm('administrator-review');
     await page.getByRole('button', { name: 'Revalidate for publication', exact: true }).click();
     const changedPublicationResponse = page.waitForResponse(
@@ -491,6 +490,7 @@ async function main() {
         `/api/v1/timetables/requests/${classroomRequest.id}/fulfill`,
     );
     await page.getByRole('button', { name: 'Publish reviewed timetable', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm and publish', exact: true }).click();
     const changedPublicationReply = await changedPublicationResponse;
     assert.equal(changedPublicationReply.status(), 200);
     const changedPublication = (await changedPublicationReply.json()).data;
@@ -551,7 +551,6 @@ async function main() {
     await page.goto(
       origin + `/admin/schedule-manager/drafts/${published.draft_id}?source=academic`,
     );
-    await page.getByText('Review publication', { exact: true }).click();
     await page.getByRole('button', { name: 'Prepare revised version', exact: true }).click();
     await page.getByText('Holidays and occurrence changes', { exact: true }).click();
     await page.getByRole('button', { name: 'Remove exception', exact: true }).click();
@@ -560,6 +559,7 @@ async function main() {
       (response) => new URL(response.url()).pathname === '/api/v1/timetables/publish',
     );
     await page.getByRole('button', { name: 'Publish reviewed timetable', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm and publish', exact: true }).click();
     const rollbackReply = await rollbackResponse;
     assert.equal(rollbackReply.status(), 200);
     const rolledBack = (await rollbackReply.json()).data;

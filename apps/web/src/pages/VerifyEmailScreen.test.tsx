@@ -72,7 +72,7 @@ it('has one heading, the address, three actions and no clutter', async () => {
 it('shows a banner only after a resend succeeds', async () => {
   screenAt();
   fireEvent.click(await screen.findByRole('button', { name: 'Resend email' }));
-  expect(await screen.findByRole('status')).toHaveTextContent('New verification email requested');
+  expect(await screen.findByRole('status')).toHaveTextContent('Verification email sent at');
   expect(screen.getByRole('button', { name: /Resend email in \d+s/ })).toBeDisabled();
 });
 

@@ -10,13 +10,15 @@ interface RequestOptions {
   signal?: AbortSignal;
   role?: UserRole;
   timeout?: number;
+  /** Backoff before each repeated read; a long timeout should allow fewer repeats. */
+  retryDelays?: readonly number[];
 }
 
 /** Only reads are retried: a repeated mutation could be applied twice. */
 export function institutionalRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const read = (options.method ?? 'GET') === 'GET';
   const request = read
-    ? retryTransientRead(() => send<T>(path, options), options.signal)
+    ? retryTransientRead(() => send<T>(path, options), options.signal, options.retryDelays)
     : send<T>(path, options);
   // fetch rejects with TypeError when the network drops; say what that means for the user.
   return request.catch((error: unknown) => {
@@ -108,7 +110,10 @@ async function send<T>(path: string, options: RequestOptions): Promise<T> {
           : Array.isArray(detail)
             ? detail.map((item: { msg?: string }) => item.msg ?? 'Invalid value').join('; ')
             : 'Your request could not be completed. Check your access and inputs, then retry.';
-      throw Object.assign(new Error(message), { status: response.status });
+      throw Object.assign(new Error(message), {
+        status: response.status,
+        serverCode: payload.error?.code ?? payload.detail?.error?.code,
+      });
     }
     return payload.data as T;
   } catch (error) {

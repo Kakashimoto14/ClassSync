@@ -18,6 +18,7 @@ from classync_contracts.scheduling_security import (
     require_administrator,
     require_sandbox,
 )
+from classync_contracts.service_logging import configure_logging
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -42,6 +43,7 @@ from .registration import registration_router
 from .turnstile import verify_turnstile_token
 
 ROOT_DIRECTORY = Path(__file__).resolve().parents[3]
+configure_logging()
 logger = logging.getLogger(__name__)
 
 
