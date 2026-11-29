@@ -1,0 +1,3356 @@
+{
+  "components": {
+    "schemas": {
+      "AcademicCalendar": {
+        "additionalProperties": false,
+        "properties": {
+          "academic_year": {
+            "pattern": "^\\d{4}-\\d{4}$",
+            "title": "Academic Year",
+            "type": "string"
+          },
+          "effective_end": {
+            "format": "date",
+            "title": "Effective End",
+            "type": "string"
+          },
+          "effective_start": {
+            "format": "date",
+            "title": "Effective Start",
+            "type": "string"
+          },
+          "exceptions": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarException"
+            },
+            "maxItems": 400,
+            "title": "Exceptions",
+            "type": "array"
+          },
+          "instructional_days": {
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "title": "Instructional Days",
+            "type": "array"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/SemesterPhase"
+            },
+            "maxItems": 2,
+            "title": "Phases",
+            "type": "array"
+          },
+          "published_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published Version"
+          },
+          "semester": {
+            "enum": [
+              "first",
+              "second"
+            ],
+            "title": "Semester",
+            "type": "string"
+          },
+          "timezone": {
+            "const": "Asia/Manila",
+            "default": "Asia/Manila",
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "academic_year",
+          "semester",
+          "effective_start",
+          "effective_end"
+        ],
+        "title": "AcademicCalendar",
+        "type": "object"
+      },
+      "AcademicConstraints": {
+        "additionalProperties": false,
+        "properties": {
+          "all_intended_offerings_supplied": {
+            "default": false,
+            "title": "All Intended Offerings Supplied",
+            "type": "boolean"
+          },
+          "daily_shape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DailyShapeRules"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enrollments": {
+            "items": {
+              "$ref": "#/components/schemas/Enrollment"
+            },
+            "title": "Enrollments",
+            "type": "array"
+          },
+          "id": {
+            "const": "rules",
+            "default": "rules",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "constraints",
+            "default": "constraints",
+            "title": "Kind",
+            "type": "string"
+          },
+          "locked_assignments": {
+            "items": {
+              "$ref": "#/components/schemas/Assignment"
+            },
+            "title": "Locked Assignments",
+            "type": "array"
+          },
+          "operating_windows": {
+            "items": {
+              "$ref": "#/components/schemas/Window"
+            },
+            "maxItems": 70,
+            "title": "Operating Windows",
+            "type": "array"
+          },
+          "operating_windows_verified": {
+            "default": false,
+            "title": "Operating Windows Verified",
+            "type": "boolean"
+          },
+          "options": {
+            "$ref": "#/components/schemas/SolverOptions"
+          },
+          "pattern_policy_180": {
+            "anyOf": [
+              {
+                "enum": [
+                  "single",
+                  "split",
+                  "flexible"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pattern Policy 180"
+          },
+          "shared_scope_reference": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared Scope Reference"
+          },
+          "shared_scope_verified": {
+            "default": false,
+            "title": "Shared Scope Verified",
+            "type": "boolean"
+          },
+          "transition_buffer_minutes": {
+            "default": 0,
+            "maximum": 120.0,
+            "minimum": 0.0,
+            "title": "Transition Buffer Minutes",
+            "type": "integer"
+          },
+          "verification_reference": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Reference"
+          }
+        },
+        "title": "AcademicConstraints",
+        "type": "object"
+      },
+      "AcademicFaculty": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "availability": {
+            "items": {
+              "$ref": "#/components/schemas/Window"
+            },
+            "title": "Availability",
+            "type": "array"
+          },
+          "availability_verified": {
+            "default": false,
+            "title": "Availability Verified",
+            "type": "boolean"
+          },
+          "eligibility_verified": {
+            "default": false,
+            "title": "Eligibility Verified",
+            "type": "boolean"
+          },
+          "id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "institutional_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Institutional Id"
+          },
+          "kind": {
+            "const": "faculty",
+            "default": "faculty",
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_continuous_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440.0,
+                "minimum": 30.0,
+                "multipleOf": 30.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Continuous Minutes"
+          },
+          "max_daily_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440.0,
+                "minimum": 0.0,
+                "multipleOf": 30.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Daily Minutes"
+          },
+          "max_weekly_minutes": {
+            "anyOf": [
+              {
+                "maximum": 10080.0,
+                "minimum": 0.0,
+                "multipleOf": 30.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Weekly Minutes"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "preferred_days": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Preferred Days",
+            "type": "array"
+          },
+          "subject_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Subject Ids",
+            "type": "array"
+          },
+          "synthetic": {
+            "default": false,
+            "title": "Synthetic",
+            "type": "boolean"
+          },
+          "unavailable": {
+            "items": {
+              "$ref": "#/components/schemas/Window"
+            },
+            "title": "Unavailable",
+            "type": "array"
+          },
+          "verification_reference": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Reference"
+          },
+          "weekly_unit_cap": {
+            "anyOf": [
+              {
+                "maximum": 40.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Unit Cap"
+          },
+          "workload_verified": {
+            "default": false,
+            "title": "Workload Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AcademicFaculty",
+        "type": "object"
+      },
+      "AcademicOffering": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "activity_type": {
+            "$ref": "#/components/schemas/ActivityType",
+            "default": "academic_instruction"
+          },
+          "allowed_buildings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Buildings"
+          },
+          "id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "offerings",
+            "default": "offerings",
+            "title": "Kind",
+            "type": "string"
+          },
+          "minimum_capacity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Capacity"
+          },
+          "override_requirements_verified": {
+            "default": false,
+            "title": "Override Requirements Verified",
+            "type": "boolean"
+          },
+          "pattern_policy": {
+            "anyOf": [
+              {
+                "enum": [
+                  "single",
+                  "split",
+                  "flexible"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pattern Policy"
+          },
+          "patterns_override": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SessionPattern"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patterns Override"
+          },
+          "required_equipment": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Equipment",
+            "type": "array"
+          },
+          "required_room_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Room Type"
+          },
+          "room_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Room Ids",
+            "type": "array"
+          },
+          "section_id": {
+            "title": "Section Id",
+            "type": "string"
+          },
+          "subject_id": {
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "teacher_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Teacher Ids",
+            "type": "array"
+          },
+          "term_offering_verified": {
+            "default": false,
+            "title": "Term Offering Verified",
+            "type": "boolean"
+          },
+          "verification_reference": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Reference"
+          },
+          "weekly_minutes_override": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10080.0,
+                "multipleOf": 30.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Minutes Override"
+          }
+        },
+        "required": [
+          "subject_id",
+          "section_id"
+        ],
+        "title": "AcademicOffering",
+        "type": "object"
+      },
+      "AcademicPeriod": {
+        "additionalProperties": false,
+        "properties": {
+          "archived_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived At"
+          },
+          "calendar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcademicCalendar"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "development-entered",
+              "institutional",
+              "synthetic-review"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "revision",
+          "created_at",
+          "source"
+        ],
+        "title": "AcademicPeriod",
+        "type": "object"
+      },
+      "AcademicPeriodList": {
+        "additionalProperties": false,
+        "properties": {
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/AcademicPeriod"
+            },
+            "title": "Periods",
+            "type": "array"
+          }
+        },
+        "required": [
+          "periods"
+        ],
+        "title": "AcademicPeriodList",
+        "type": "object"
+      },
+      "AcademicProgram": {
+        "additionalProperties": false,
+        "properties": {
+          "acronym": {
+            "minLength": 1,
+            "title": "Acronym",
+            "type": "string"
+          },
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Aliases",
+            "type": "array"
+          },
+          "allowed_year_levels": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Year Levels"
+          },
+          "id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "institute": {
+            "title": "Institute",
+            "type": "string"
+          },
+          "kind": {
+            "const": "programs",
+            "default": "programs",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "section_policy": {
+            "default": "degree",
+            "enum": [
+              "degree",
+              "custom"
+            ],
+            "title": "Section Policy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "acronym",
+          "name",
+          "institute"
+        ],
+        "title": "AcademicProgram",
+        "type": "object"
+      },
+      "AcademicResource": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "alias": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alias"
+          },
+          "alias_unconfirmed": {
+            "default": false,
+            "title": "Alias Unconfirmed",
+            "type": "boolean"
+          },
+          "allowed_activity_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ActivityType"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Activity Types"
+          },
+          "allowed_program_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allowed Program Ids"
+          },
+          "availability": {
+            "items": {
+              "$ref": "#/components/schemas/Window"
+            },
+            "title": "Availability",
+            "type": "array"
+          },
+          "availability_verified": {
+            "default": false,
+            "title": "Availability Verified",
+            "type": "boolean"
+          },
+          "blocked": {
+            "items": {
+              "$ref": "#/components/schemas/Window"
+            },
+            "title": "Blocked",
+            "type": "array"
+          },
+          "building": {
+            "title": "Building",
+            "type": "string"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "capacity_verified": {
+            "default": false,
+            "title": "Capacity Verified",
+            "type": "boolean"
+          },
+          "condition": {
+            "default": "unknown",
+            "enum": [
+              "unknown",
+              "operational",
+              "maintenance"
+            ],
+            "title": "Condition",
+            "type": "string"
+          },
+          "equipment": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Equipment",
+            "type": "array"
+          },
+          "equipment_verified": {
+            "default": false,
+            "title": "Equipment Verified",
+            "type": "boolean"
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor"
+          },
+          "id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "resources",
+            "default": "resources",
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "room_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Type"
+          },
+          "schedulable": {
+            "default": false,
+            "title": "Schedulable",
+            "type": "boolean"
+          },
+          "source": {
+            "default": "administrator-supplied",
+            "enum": [
+              "cdm-provisional",
+              "administrator-supplied",
+              "synthetic"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "type_verified": {
+            "default": false,
+            "title": "Type Verified",
+            "type": "boolean"
+          },
+          "verification_note": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Verification Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "building"
+        ],
+        "title": "AcademicResource",
+        "type": "object"
+      },
+      "AcademicSection": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 500.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "cohort_assignment_verified": {
+            "default": false,
+            "title": "Cohort Assignment Verified",
+            "type": "boolean"
+          },
+          "curriculum_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curriculum Version Id"
+          },
+          "custom_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Label"
+          },
+          "entry_cohort_year": {
+            "anyOf": [
+              {
+                "maximum": 2200.0,
+                "minimum": 1900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Cohort Year"
+          },
+          "id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "identity_verified": {
+            "default": false,
+            "title": "Identity Verified",
+            "type": "boolean"
+          },
+          "kind": {
+            "const": "sections",
+            "default": "sections",
+            "title": "Kind",
+            "type": "string"
+          },
+          "period_id": {
+            "title": "Period Id",
+            "type": "string"
+          },
+          "population": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Population"
+          },
+          "population_verified": {
+            "default": false,
+            "title": "Population Verified",
+            "type": "boolean"
+          },
+          "preferred_days": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Preferred Days",
+            "type": "array"
+          },
+          "program_id": {
+            "title": "Program Id",
+            "type": "string"
+          },
+          "section_letter": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{1,3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section Letter"
+          },
+          "verification_reference": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Reference"
+          },
+          "year_level": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year Level"
+          }
+        },
+        "required": [
+          "id",
+          "program_id",
+          "period_id"
+        ],
+        "title": "AcademicSection",
+        "type": "object"
+      },
+      "AcademicSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "contract_version": {
+            "const": "v1",
+            "default": "v1",
+            "title": "Contract Version",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/AcademicPeriod"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/RecordEnvelope"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "records"
+        ],
+        "title": "AcademicSnapshot",
+        "type": "object"
+      },
+      "AcademicSubject": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "code": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Code",
+            "type": "string"
+          },
+          "contact_minutes_reference": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Minutes Reference"
+          },
+          "contact_minutes_verified": {
+            "default": false,
+            "title": "Contact Minutes Verified",
+            "type": "boolean"
+          },
+          "curriculum_course_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curriculum Course Id"
+          },
+          "curriculum_review_reference": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curriculum Review Reference"
+          },
+          "curriculum_review_verified": {
+            "default": false,
+            "title": "Curriculum Review Verified",
+            "type": "boolean"
+          },
+          "curriculum_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curriculum Version Id"
+          },
+          "id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "subjects",
+            "default": "subjects",
+            "title": "Kind",
+            "type": "string"
+          },
+          "lab_hours": {
+            "anyOf": [
+              {
+                "maximum": 12.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lab Hours"
+          },
+          "lec_hours": {
+            "anyOf": [
+              {
+                "maximum": 12.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lec Hours"
+          },
+          "minimum_capacity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Capacity"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "pattern_policy": {
+            "anyOf": [
+              {
+                "enum": [
+                  "single",
+                  "split",
+                  "flexible"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pattern Policy"
+          },
+          "patterns": {
+            "items": {
+              "$ref": "#/components/schemas/SessionPattern"
+            },
+            "maxItems": 5,
+            "title": "Patterns",
+            "type": "array"
+          },
+          "program_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Program Ids",
+            "type": "array"
+          },
+          "provenance": {
+            "default": "administrator-entered",
+            "enum": [
+              "synthetic",
+              "administrator-entered",
+              "source-supplied"
+            ],
+            "title": "Provenance",
+            "type": "string"
+          },
+          "required_equipment": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Equipment",
+            "type": "array"
+          },
+          "required_room_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Room Type"
+          },
+          "required_weekly_minutes": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10080.0,
+                "multipleOf": 30.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 180,
+            "title": "Required Weekly Minutes"
+          },
+          "semester": {
+            "anyOf": [
+              {
+                "enum": [
+                  "first",
+                  "second"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semester"
+          },
+          "units": {
+            "anyOf": [
+              {
+                "maximum": 30.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Units"
+          },
+          "year_level": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year Level"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "AcademicSubject",
+        "type": "object"
+      },
+      "ActivityType": {
+        "enum": [
+          "academic_instruction",
+          "computer_lab_instruction",
+          "bse_science_instruction",
+          "pahfit",
+          "sports",
+          "assembly",
+          "rotc",
+          "special_booking"
+        ],
+        "title": "ActivityType",
+        "type": "string"
+      },
+      "Assignment": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Day",
+            "type": "integer"
+          },
+          "end": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1440.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "id": {
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "offering_id": {
+            "title": "Offering Id",
+            "type": "string"
+          },
+          "room_id": {
+            "title": "Room Id",
+            "type": "string"
+          },
+          "section_id": {
+            "title": "Section Id",
+            "type": "string"
+          },
+          "start": {
+            "exclusiveMaximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "subject_id": {
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "teacher_id": {
+            "title": "Teacher Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "offering_id",
+          "day",
+          "start",
+          "end",
+          "room_id",
+          "teacher_id",
+          "section_id",
+          "subject_id"
+        ],
+        "title": "Assignment",
+        "type": "object"
+      },
+      "CalendarException": {
+        "additionalProperties": false,
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "cancelled": {
+            "default": true,
+            "title": "Cancelled",
+            "type": "boolean"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "moved_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moved To"
+          },
+          "reason": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "room_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Id"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "maximum": 1410.0,
+                "minimum": 0.0,
+                "multipleOf": 30.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          }
+        },
+        "required": [
+          "date",
+          "reason"
+        ],
+        "title": "CalendarException",
+        "type": "object"
+      },
+      "CalendarWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "calendar": {
+            "$ref": "#/components/schemas/AcademicCalendar"
+          },
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "calendar"
+        ],
+        "title": "CalendarWrite",
+        "type": "object"
+      },
+      "DailyShapeRules": {
+        "additionalProperties": false,
+        "description": "Commuter-friendly section-day preferences. They never make a timetable infeasible.",
+        "properties": {
+          "max_daily_span_minutes": {
+            "anyOf": [
+              {
+                "maximum": 1440.0,
+                "minimum": 60.0,
+                "multipleOf": 30.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Daily Span Minutes"
+          },
+          "max_sessions_per_day": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Sessions Per Day"
+          },
+          "min_sessions_per_active_day": {
+            "anyOf": [
+              {
+                "maximum": 6.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Sessions Per Active Day"
+          }
+        },
+        "title": "DailyShapeRules",
+        "type": "object"
+      },
+      "Enrollment": {
+        "additionalProperties": false,
+        "properties": {
+          "curriculum_version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Curriculum Version Id"
+          },
+          "entry_cohort_year": {
+            "anyOf": [
+              {
+                "maximum": 2200.0,
+                "minimum": 1900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Cohort Year"
+          },
+          "offering_ids": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Offering Ids",
+            "type": "array"
+          },
+          "student_id": {
+            "minLength": 1,
+            "title": "Student Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "offering_ids"
+        ],
+        "title": "Enrollment",
+        "type": "object"
+      },
+      "FixtureRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "calendar": {
+            "$ref": "#/components/schemas/AcademicCalendar"
+          },
+          "certificate_groups": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "title": "Certificate Groups",
+            "type": "array"
+          },
+          "program_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 9,
+            "minItems": 1,
+            "title": "Program Ids",
+            "type": "array"
+          },
+          "section_letters": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Section Letters",
+            "type": "array"
+          },
+          "year_levels": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Year Levels",
+            "type": "array"
+          }
+        },
+        "required": [
+          "calendar"
+        ],
+        "title": "FixtureRequest",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "properties": {
+          "service": {
+            "title": "Service",
+            "type": "string"
+          },
+          "status": {
+            "default": "ok",
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "default": "v1",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "ObjectiveWeights": {
+        "additionalProperties": false,
+        "properties": {
+          "building_changes": {
+            "default": 2,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Building Changes",
+            "type": "integer"
+          },
+          "daily_balance": {
+            "default": 1,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Daily Balance",
+            "type": "integer"
+          },
+          "disruption": {
+            "default": 5,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Disruption",
+            "type": "integer"
+          },
+          "faculty_rest": {
+            "default": 2,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Faculty Rest",
+            "type": "integer"
+          },
+          "idle_gaps": {
+            "default": 2,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Idle Gaps",
+            "type": "integer"
+          },
+          "preferences": {
+            "default": 3,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Preferences",
+            "type": "integer"
+          },
+          "room_balance": {
+            "default": 1,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Room Balance",
+            "type": "integer"
+          },
+          "shift_compactness": {
+            "default": 1,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Shift Compactness",
+            "type": "integer"
+          },
+          "specialized_rooms": {
+            "default": 3,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Specialized Rooms",
+            "type": "integer"
+          }
+        },
+        "title": "ObjectiveWeights",
+        "type": "object"
+      },
+      "PeriodArchive": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ],
+        "title": "PeriodArchive",
+        "type": "object"
+      },
+      "PeriodClone": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "PeriodClone",
+        "type": "object"
+      },
+      "PeriodCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "calendar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcademicCalendar"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "include_cdm_catalog": {
+            "default": true,
+            "title": "Include Cdm Catalog",
+            "type": "boolean"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "PeriodCreate",
+        "type": "object"
+      },
+      "RecordEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "record": {
+            "discriminator": {
+              "mapping": {
+                "constraints": "#/components/schemas/AcademicConstraints",
+                "faculty": "#/components/schemas/AcademicFaculty",
+                "offerings": "#/components/schemas/AcademicOffering",
+                "programs": "#/components/schemas/AcademicProgram",
+                "resources": "#/components/schemas/AcademicResource",
+                "sections": "#/components/schemas/AcademicSection",
+                "subjects": "#/components/schemas/AcademicSubject"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AcademicProgram"
+              },
+              {
+                "$ref": "#/components/schemas/AcademicSubject"
+              },
+              {
+                "$ref": "#/components/schemas/AcademicSection"
+              },
+              {
+                "$ref": "#/components/schemas/AcademicFaculty"
+              },
+              {
+                "$ref": "#/components/schemas/AcademicResource"
+              },
+              {
+                "$ref": "#/components/schemas/AcademicOffering"
+              },
+              {
+                "$ref": "#/components/schemas/AcademicConstraints"
+              }
+            ],
+            "title": "Record"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "updated_by": {
+            "title": "Updated By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "updated_at",
+          "updated_by",
+          "record"
+        ],
+        "title": "RecordEnvelope",
+        "type": "object"
+      },
+      "RecordWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "record": {
+            "discriminator": {
+              "mapping": {
+                "constraints": "#/components/schemas/AcademicConstraints",
+                "faculty": "#/components/schemas/AcademicFaculty",
+                "offerings": "#/components/schemas/AcademicOffering",
+                "programs": "#/components/schemas/AcademicProgram",
+                "resources": "#/components/schemas/AcademicResource",
+                "sections": "#/components/schemas/AcademicSection",
+                "subjects": "#/components/schemas/AcademicSubject"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AcademicProgram"
+              },
+              {
+                "$ref": "#/components/schemas/AcademicSubject"
+              },
+              {
+                "$ref": "#/components/schemas/AcademicSection"
+              },
+              {
+                "$ref": "#/components/schemas/AcademicFaculty"
+              },
+              {
+                "$ref": "#/components/schemas/AcademicResource"
+              },
+              {
+                "$ref": "#/components/schemas/AcademicOffering"
+              },
+              {
+                "$ref": "#/components/schemas/AcademicConstraints"
+              }
+            ],
+            "title": "Record"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "record"
+        ],
+        "title": "RecordWrite",
+        "type": "object"
+      },
+      "RosterBulkStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "enrollment_status": {
+            "enum": [
+              "active",
+              "inactive",
+              "unverified"
+            ],
+            "title": "Enrollment Status",
+            "type": "string"
+          },
+          "expected_period_revision": {
+            "minimum": 1.0,
+            "title": "Expected Period Revision",
+            "type": "integer"
+          },
+          "student_ids": {
+            "items": {
+              "pattern": "^[0-9]{2}-[0-9]{5}$",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Student Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "expected_period_revision",
+          "student_ids",
+          "enrollment_status"
+        ],
+        "title": "RosterBulkStatus",
+        "type": "object"
+      },
+      "RosterImportCommit": {
+        "additionalProperties": false,
+        "properties": {
+          "csv": {
+            "maxLength": 1048576,
+            "minLength": 1,
+            "title": "Csv",
+            "type": "string"
+          },
+          "expected_period_revision": {
+            "minimum": 1.0,
+            "title": "Expected Period Revision",
+            "type": "integer"
+          },
+          "rows_hash": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Rows Hash",
+            "type": "string"
+          }
+        },
+        "required": [
+          "csv",
+          "rows_hash",
+          "expected_period_revision"
+        ],
+        "title": "RosterImportCommit",
+        "type": "object"
+      },
+      "RosterImportPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "csv": {
+            "maxLength": 1048576,
+            "minLength": 1,
+            "title": "Csv",
+            "type": "string"
+          }
+        },
+        "required": [
+          "csv"
+        ],
+        "title": "RosterImportPreview",
+        "type": "object"
+      },
+      "RosterStudentWrite": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "enrollment_status": {
+            "default": "unverified",
+            "enum": [
+              "active",
+              "inactive",
+              "unverified"
+            ],
+            "title": "Enrollment Status",
+            "type": "string"
+          },
+          "expected_period_revision": {
+            "minimum": 1.0,
+            "title": "Expected Period Revision",
+            "type": "integer"
+          },
+          "full_name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Full Name",
+            "type": "string"
+          },
+          "section_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Section Id",
+            "type": "string"
+          },
+          "student_id": {
+            "pattern": "^[0-9]{2}-[0-9]{5}$",
+            "title": "Student Id",
+            "type": "string"
+          },
+          "year_level": {
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Year Level",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_period_revision",
+          "student_id",
+          "full_name",
+          "email",
+          "year_level",
+          "section_id"
+        ],
+        "title": "RosterStudentWrite",
+        "type": "object"
+      },
+      "SemesterPhase": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "name": {
+            "enum": [
+              "midterm",
+              "final"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "start",
+          "end"
+        ],
+        "title": "SemesterPhase",
+        "type": "object"
+      },
+      "SessionPattern": {
+        "additionalProperties": false,
+        "properties": {
+          "distinct_days": {
+            "default": true,
+            "title": "Distinct Days",
+            "type": "boolean"
+          },
+          "durations": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Durations",
+            "type": "array"
+          },
+          "id": {
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "durations"
+        ],
+        "title": "SessionPattern",
+        "type": "object"
+      },
+      "SolverOptions": {
+        "additionalProperties": false,
+        "properties": {
+          "seed": {
+            "default": 42,
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "time_limit_seconds": {
+            "default": 5.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 30.0,
+            "title": "Time Limit Seconds",
+            "type": "number"
+          },
+          "weights": {
+            "$ref": "#/components/schemas/ObjectiveWeights"
+          }
+        },
+        "title": "SolverOptions",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "Window": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "Monday=0 through Sunday=6",
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Day",
+            "type": "integer"
+          },
+          "end": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1440.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "start": {
+            "exclusiveMaximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "start",
+          "end"
+        ],
+        "title": "Window",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "ClassSync Academic Service",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/academic/curriculum-catalog": {
+      "get": {
+        "operationId": "curriculum_catalog_api_v1_academic_curriculum_catalog_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Curriculum Catalog"
+      }
+    },
+    "/api/v1/academic/periods": {
+      "get": {
+        "operationId": "periods_api_v1_academic_periods_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcademicPeriodList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Periods"
+      },
+      "post": {
+        "operationId": "create_api_v1_academic_periods_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcademicSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create"
+      }
+    },
+    "/api/v1/academic/periods/{period_id}": {
+      "get": {
+        "operationId": "snapshot_api_v1_academic_periods__period_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcademicSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Snapshot"
+      }
+    },
+    "/api/v1/academic/periods/{period_id}/archive": {
+      "post": {
+        "operationId": "archive_period_api_v1_academic_periods__period_id__archive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodArchive"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcademicSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Period"
+      }
+    },
+    "/api/v1/academic/periods/{period_id}/calendar": {
+      "put": {
+        "operationId": "calendar_write_api_v1_academic_periods__period_id__calendar_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Calendar Write"
+      }
+    },
+    "/api/v1/academic/periods/{period_id}/clone": {
+      "post": {
+        "operationId": "clone_period_api_v1_academic_periods__period_id__clone_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodClone"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcademicSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clone Period"
+      }
+    },
+    "/api/v1/academic/periods/{period_id}/records/{kind}/{record_id}": {
+      "delete": {
+        "operationId": "delete_api_v1_academic_periods__period_id__records__kind___record_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_revision",
+            "required": true,
+            "schema": {
+              "title": "Expected Revision",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcademicSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete"
+      },
+      "put": {
+        "operationId": "save_api_v1_academic_periods__period_id__records__kind___record_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcademicSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save"
+      }
+    },
+    "/api/v1/academic/periods/{period_id}/roster": {
+      "get": {
+        "operationId": "roster_api_v1_academic_periods__period_id__roster_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 25,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 100,
+              "title": "Search",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "year_level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 4,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "section_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Section Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "active",
+                    "inactive",
+                    "unverified"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Roster"
+      },
+      "post": {
+        "operationId": "create_roster_student_api_v1_academic_periods__period_id__roster_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RosterStudentWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Roster Student"
+      }
+    },
+    "/api/v1/academic/periods/{period_id}/roster/bulk-status": {
+      "post": {
+        "operationId": "bulk_roster_status_api_v1_academic_periods__period_id__roster_bulk_status_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RosterBulkStatus"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bulk Roster Status"
+      }
+    },
+    "/api/v1/academic/periods/{period_id}/roster/import/commit": {
+      "post": {
+        "operationId": "commit_roster_import_api_v1_academic_periods__period_id__roster_import_commit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RosterImportCommit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Commit Roster Import"
+      }
+    },
+    "/api/v1/academic/periods/{period_id}/roster/import/preview": {
+      "post": {
+        "operationId": "preview_roster_import_api_v1_academic_periods__period_id__roster_import_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RosterImportPreview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Roster Import"
+      }
+    },
+    "/api/v1/academic/periods/{period_id}/roster/{student_id}": {
+      "delete": {
+        "operationId": "delete_roster_student_api_v1_academic_periods__period_id__roster__student_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "title": "Student Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_period_revision",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Expected Period Revision",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Roster Student"
+      },
+      "put": {
+        "operationId": "update_roster_student_api_v1_academic_periods__period_id__roster__student_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "student_id",
+            "required": true,
+            "schema": {
+              "title": "Student Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RosterStudentWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Roster Student"
+      }
+    },
+    "/api/v1/academic/sandbox/curriculum-catalog": {
+      "get": {
+        "operationId": "sandbox_curriculum_catalog_api_v1_academic_sandbox_curriculum_catalog_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sandbox Curriculum Catalog"
+      }
+    },
+    "/api/v1/academic/sandbox/fixtures": {
+      "post": {
+        "operationId": "seed_fixture_api_v1_academic_sandbox_fixtures_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FixtureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcademicSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Seed Fixture"
+      }
+    },
+    "/api/v1/academic/sandbox/periods": {
+      "get": {
+        "operationId": "sandbox_periods_api_v1_academic_sandbox_periods_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcademicPeriodList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sandbox Periods"
+      },
+      "post": {
+        "operationId": "sandbox_create_api_v1_academic_sandbox_periods_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeriodCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcademicSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sandbox Create"
+      }
+    },
+    "/api/v1/academic/sandbox/periods/{period_id}": {
+      "get": {
+        "operationId": "sandbox_snapshot_api_v1_academic_sandbox_periods__period_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcademicSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sandbox Snapshot"
+      }
+    },
+    "/api/v1/academic/sandbox/periods/{period_id}/calendar": {
+      "put": {
+        "operationId": "sandbox_calendar_write_api_v1_academic_sandbox_periods__period_id__calendar_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sandbox Calendar Write"
+      }
+    },
+    "/api/v1/academic/sandbox/periods/{period_id}/records/{kind}/{record_id}": {
+      "delete": {
+        "operationId": "sandbox_delete_api_v1_academic_sandbox_periods__period_id__records__kind___record_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "title": "Record Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_revision",
+            "required": true,
+            "schema": {
+              "title": "Expected Revision",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcademicSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sandbox Delete"
+      },
+      "put": {
+        "operationId": "sandbox_save_api_v1_academic_sandbox_periods__period_id__records__kind___record_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period_id",
+            "required": true,
+            "schema": {
+              "title": "Period Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "record_id",
+            "required": true,
+            "schema": {
+              "title": "Record Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcademicSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sandbox Save"
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "operations"
+        ]
+      }
+    }
+  }
+}

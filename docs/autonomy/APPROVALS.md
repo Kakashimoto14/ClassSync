@@ -504,3 +504,10 @@ Owner instruction, quoted: "Include two urgent Auth/Onboarding fixes (discovered
 testing) before moving on". Scope: (A) diagnose and fix the failing password reset, map its errors,
 and stop the password checklist wrapping on phones; (B) rebuild the Verify Email view. Same limits as
 Phase F: local code, tests and docs only; no commit, push, deploy or live service calls.
+
+## 30 November 2026 — Gateway academic record DELETE fix
+
+After Slice F4 reported that the Gateway answered 405 to academic record deletion, the assistant
+asked "Should I add the missing Gateway DELETE route for academic records?" and the owner answered,
+quoted: "Yes, fix it". Scope: the Gateway route, its tests and the affected documentation. Same
+limits as Phase F: local only; no commit, push, deploy, hosted grant change or live service call.

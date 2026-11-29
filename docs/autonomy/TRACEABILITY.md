@@ -406,3 +406,25 @@ The Administrator popover and active secondary screen dimensions have fresh foll
 | Calendar redirects, one Teacher Rooms entry, single slow-read retry | `route-config.ts`, `RouteGuard.tsx`, `academic-api.ts`; `phase-f3-routes.test.tsx`, `academic-api.phase-f3.test.ts` | VERIFIED locally |
 | Main entry within 98,000 / 101,376 bytes; no new package | 92,134 bytes; `package.json` unchanged | VERIFIED locally |
 | WCAG 2.2 AA | Named controls, field errors, 44 px phone targets | PARTIAL: 200% zoom, screen reader, physical touch open |
+
+### 29 November 2026 — Phase F, Slice F4 compliance and evidence
+
+| Requirement | Implementation / evidence | Current status |
+| --- | --- | --- |
+| Manifest in current theme with maskable icons (F-14) | `manifest.webmanifest`, `build_maskable_icons.py`; `pwa.test.ts` | VERIFIED locally; install prompt IMPLEMENTED-UNVERIFIED |
+| Worker caches static files and offline page only (D5) | `public/sw.js`, `offline.html`; `pwa.test.ts`; local offline render | VERIFIED locally; deployed behaviour IMPLEMENTED-UNVERIFIED |
+| Web security headers (F-11) | `vercel.json`; `security-headers.test.ts`; local preview console | VERIFIED locally; live Google, Turnstile and Firebase flows UNVERIFIED |
+| ERD, schema and data dictionary (D8) | `generate_database_docs.py`; `test_database_documentation_postgres_runtime.py` | VERIFIED against local PostgreSQL; Neon UNVERIFIED |
+| OpenAPI export and endpoint reference (D7) | `export_openapi.py`, `api_annotations.py`; `test_evidence_exports.py` | VERIFIED locally; role text reviewed from code, not generated |
+| Environment examples complete, no secret values | `.env*.example`; `test_evidence_exports.py` | VERIFIED locally; full-history secret scan open |
+| Manuscript pack mapped to the CdM guide | `docs/manuscript/` | IMPLEMENTED; live captures, evaluation and owner sections open |
+| Academic record deletion through the Gateway | none in F4; fixed 30 November, next section | SUPERSEDED |
+| Main entry within 98,000 / 101,376 bytes; no new package | 92,422 bytes; `package.json` unchanged | VERIFIED locally |
+
+### 30 November 2026 — Academic record deletion through the Gateway
+
+| Requirement | Implementation / evidence | Current status |
+| --- | --- | --- |
+| Administrator deletes an unreferenced academic record (FR-08) | `gateway/app/main.py`; `test_academic_record_proxy.py` | VERIFIED locally; hosted grant and live click IMPLEMENTED-UNVERIFIED |
+| Only Administrators; malformed targets refused | same test | VERIFIED locally |
+| In-use, stale and archived records refused; deletion audited | `postgres_repository.py` (unchanged); `test_record_delete_postgres_runtime.py` | VERIFIED against local PostgreSQL |

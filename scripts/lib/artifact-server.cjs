@@ -14,6 +14,11 @@ function artifactServer(root, config) {
     ),
     destination,
   }));
+  // Header sources are regular expressions such as "/(.*)", as Vercel reads them.
+  const headerRules = (config.headers ?? []).map(({ source, headers }) => ({
+    pattern: new RegExp('^' + source + '$'),
+    headers,
+  }));
   const types = {
     '.html': 'text/html; charset=utf-8',
     '.json': 'application/json; charset=utf-8',
@@ -33,6 +38,9 @@ function artifactServer(root, config) {
       res.writeHead(400);
       return res.end('Bad request');
     }
+    for (const rule of headerRules)
+      if (rule.pattern.test(pathname))
+        for (const { key, value } of rule.headers) res.setHeader(key, value);
     let target = resolve(root, '.' + pathname);
     if (!target.startsWith(root + sep) && target !== root) {
       res.writeHead(403);

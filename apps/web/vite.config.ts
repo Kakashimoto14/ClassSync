@@ -1,7 +1,31 @@
-import { defineConfig, loadEnv } from 'vite';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolveAppMode } from './src/config/app-mode';
 import { releaseMetadata } from './config/release-metadata';
+
+// The worker names its cache after the built shell, so a release replaces the previous one.
+function serviceWorkerVersion(): Plugin {
+  let output = '';
+  return {
+    name: 'classsync-service-worker-version',
+    apply: 'build',
+    configResolved(config) {
+      output = resolve(config.root, config.build.outDir);
+    },
+    writeBundle() {
+      const worker = join(output, 'sw.js');
+      if (!existsSync(worker)) return;
+      const hash = createHash('sha256');
+      for (const name of ['index.html', 'offline.html', 'offline.css', 'manifest.webmanifest'])
+        hash.update(readFileSync(join(output, name)));
+      const source = readFileSync(worker, 'utf8');
+      writeFileSync(worker, source.replace('__BUILD__', hash.digest('hex').slice(0, 12)));
+    },
+  };
+}
 
 export default defineConfig(({ command, mode }) => {
   const values = { ...loadEnv(mode, process.cwd(), ''), ...process.env };
@@ -44,6 +68,7 @@ export default defineConfig(({ command, mode }) => {
     },
     plugins: [
       react(),
+      serviceWorkerVersion(),
       {
         name: 'classsync-local-startup-guidance',
         configureServer(server) {

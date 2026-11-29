@@ -1,0 +1,215 @@
+# ruff: noqa: E501 -- one table row per line is easier to review than wrapped strings.
+"""Purpose and required role for every HTTP operation, taken from the route code.
+
+The OpenAPI export supplies paths, parameters and typed models. The Gateway's generated document
+marks every `/api/v1` path with the bearer scheme, including public ones, so this table is the
+authority for authentication. The export fails when an operation is missing here or stale.
+
+Each value is (auth, purpose, request, response). Empty request or response text means "take it
+from the OpenAPI document".
+"""
+
+PUBLIC = "Public"
+BOT = "Public; Turnstile check and IP rate limit"
+TOKEN = "Firebase ID token"
+VERIFIED = "Firebase ID token, verified e-mail"
+ACCOUNT_ADMIN = "Administrator; verified e-mail; signed in within 10 minutes"
+ADMIN = "Administrator"
+TEACHER = "Teacher"
+MEMBER = "Active member (any role)"
+STAFF = "Teacher (own records) or Administrator"
+SANDBOX = "None; only when the local sandbox flag is set (off in production)"
+SERVICE = "`X-ClassSync-Service-Token` (service to service)"
+INTERNAL_ADMIN = "Administrator (verified again by this service)"
+HEALTH = "Public"
+COURSE = "Active member; returns 503 unless `COURSE_CLOUD_ENABLED=true`"
+SCAN = "Firebase ID token, verified e-mail; inactive or revoked members refused"
+
+GATEWAY = {
+    "GET /health": (HEALTH, "Liveness", "", "`{status, service}`"),
+    "GET /api/v1/health": (HEALTH, "Liveness through the web rewrite", "", "`{status, service}`"),
+    "GET /api/v1/services/{service_name}/health": ("Public (Administrator when Cloud Run IAM is on)", "Health of one internal service", "", "`{data: {status, service}}`"),
+    "GET /api/v1/auth/me": (MEMBER, "Current identity, role and workspaces", "", "`{data: identity}`"),
+    "POST /api/v1/auth/verify-turnstile": ("Public; IP rate limit", "Verify one Turnstile token", "", "`{data: {verified}}`"),
+    "POST /api/v1/auth/request-password-reset": (BOT, "Send a password-reset e-mail", "", "`{data: {accepted}}`; 429, 503 `email_delivery_*`"),
+    "POST /api/v1/auth/send-verification-email": ("Firebase ID token; IP rate limit and cooldown", "Send the verification e-mail", "", "202 `{data: {accepted}}`"),
+    "POST /api/v1/auth/google-sign-in": ("Firebase ID token; Turnstile check and IP rate limit", "Accept a Google sign-in", "", "`{data: {accepted}}`"),
+    "GET /api/v1/auth/onboarding": (TOKEN, "Account linking status", "", "`{data: status}`"),
+    "GET /api/v1/auth/student-claims": (ACCOUNT_ADMIN, "List pending student claims", "", "`{data: [claim]}`"),
+    "POST /api/v1/auth/student-claims": (VERIFIED, "Claim a student record", "", "201 `{data}`; 409"),
+    "PATCH /api/v1/auth/student-claims/{uid}": (ACCOUNT_ADMIN, "Approve or reject a claim", "", "`{data}`; 403, 409"),
+    "POST /api/v1/auth/student-verification-challenges": ("Verified e-mail; Turnstile; IP rate limit", "E-mail a one-time code", "", "202 `{data: {challenge_id, masked_email, ...}}`"),
+    "POST /api/v1/auth/verify-student": ("Verified e-mail; Turnstile; IP rate limit", "Check the one-time code", "", "`{data}`; 400, 429"),
+    "POST /api/v1/auth/complete-student-onboarding": ("Verified e-mail; recent sign-in; Turnstile; IP rate limit", "Set the student portal password", "", "`{data}`"),
+    "POST /api/v1/auth/student-password-login": (BOT, "Student number and password sign-in", "", "`{data: {custom_token}}`; 401"),
+    "GET /api/v1/auth/self-verified-students": (ACCOUNT_ADMIN, "Students verified from a registration form", "", "`{data: [student]}`"),
+    "GET /api/v1/auth/faculty-records": (ACCOUNT_ADMIN, "Faculty record ids for invitations", "", "`{data: [{id}]}`"),
+    "POST /api/v1/auth/faculty-invitations": (ACCOUNT_ADMIN, "Invite a faculty account", "", "201 `{data: {id, token, ...}}`"),
+    "POST /api/v1/auth/faculty-invitations/accept": (VERIFIED, "Accept an invitation", "", "`{data}`; 403, 409"),
+    "DELETE /api/v1/auth/faculty-invitations/{invitation_id}": (ACCOUNT_ADMIN, "Revoke an unused invitation", "", "`{data}`"),
+    "PATCH /api/v1/auth/memberships/{uid}/revoke": (ACCOUNT_ADMIN, "Revoke university access", "", "`{data}`; 409"),
+    "POST /api/v1/auth/registration-documents": (SCAN, "Upload a registration form for local OCR", "multipart file", "201 `{data: scan}`; 413, 422"),
+    "POST /api/v1/auth/registration-documents/manual": (SCAN, "Start a manual review", "", "201 `{data: scan}`"),
+    "GET /api/v1/auth/registration-documents/{scan_id}": (SCAN, "Read your scan", "", "`{data: scan}`; 404"),
+    "DELETE /api/v1/auth/registration-documents/{scan_id}": (SCAN, "Erase your scan", "", "204"),
+    "POST /api/v1/auth/registration-documents/{scan_id}/review": (SCAN, "Submit reviewed fields", "reviewed fields (JSON)", "`{data: scan}`; 409"),
+    "POST /api/v1/auth/registration-documents/{scan_id}/confirm": (SCAN, "Confirm the reviewed scan", "", "`{data: scan}`; 409"),
+    "GET /api/v1/community/announcements": (MEMBER, "Announcements for your role", "", "`{data: [announcement]}`"),
+    "POST /api/v1/community/announcements": (ADMIN, "Create an announcement", "", "201 `{data}`; 403"),
+    "PATCH /api/v1/community/announcements/{notice_id}": (ADMIN, "Edit an announcement", "", "`{data}`; 409 stale revision"),
+    "DELETE /api/v1/community/announcements/{notice_id}": (ADMIN, "Archive an announcement", "`expected_revision`", "`{data}`; 409"),
+    "GET /api/v1/coursework/preferences": (COURSE, "Read course demo preferences (Firestore)", "", "`{data}`; 404"),
+    "POST /api/v1/coursework/preferences": (COURSE, "Create preferences", "", "201 `{data}`; 409"),
+    "PATCH /api/v1/coursework/preferences": (COURSE, "Change preferences", "", "`{data}`; 409"),
+    "DELETE /api/v1/coursework/preferences": (COURSE, "Delete preferences", "`expected_revision`, `expected_generation`", "`{data: {deleted}}`"),
+    "POST /api/v1/coursework/files": (COURSE, "Upload a synthetic text file (Cloud Storage)", "", "201 `{data}`"),
+    "GET /api/v1/coursework/files/{identifier}": (COURSE, "Download your file", "", "text/plain attachment"),
+    "DELETE /api/v1/coursework/files/{identifier}": (COURSE, "Delete your file", "", "`{data}`"),
+    "POST /api/v1/coursework/advisory": (COURSE, "Course demo advisory (Gemini)", "", "`{data}`; 429"),
+    "POST /api/v1/scheduling/{operation}": (ADMIN, "Proxy: `generate`, `validate`, `readiness`, `drafts`", "see Scheduling service", "`{data}`"),
+    "GET /api/v1/scheduling/drafts": (ADMIN, "List saved drafts", "`limit`, `offset`", "`{data: DraftList}`"),
+    "GET /api/v1/scheduling/drafts/{draft_id}": (ADMIN, "Read one draft", "", "`{data: DraftDetail}`"),
+    "POST /api/v1/scheduling/drafts/{draft_id}/advisor/{kind}": (ADMIN, "AI health or conflict review (`kind`)", "see Scheduling service", "`{data}`"),
+    "POST /api/v1/scheduling/drafts/{draft_id}/revisions": (ADMIN, "Save a validated revision", "ReviseDraftRequest", "`{data: DraftDetail}`"),
+    "GET /api/v1/scheduling/academic/{period_id}/{action}": (ADMIN, "Proxy: `readiness`", "", "`{data: AcademicReadiness}`"),
+    "POST /api/v1/scheduling/academic/{period_id}/{action}": (ADMIN, "Proxy: `generate`", "AcademicGenerationRequest", "`{data: GenerationResult}`"),
+    "GET /api/v1/scheduling/sandbox/{operation}": (SANDBOX, "Sandbox proxy", "", "`{data}`"),
+    "POST /api/v1/scheduling/sandbox/{operation}": (SANDBOX, "Sandbox proxy", "", "`{data}`"),
+    "GET /api/v1/scheduling/sandbox/drafts/{draft_id}": (SANDBOX, "Sandbox draft", "", "`{data}`"),
+    "GET /api/v1/scheduling/sandbox/calendar/{draft_id}": (SANDBOX, "Sandbox calendar review", "`start`, `end`", "`{data}`"),
+    "GET /api/v1/scheduling/sandbox/academic/{period_id}/{action}": (SANDBOX, "Sandbox readiness", "", "`{data}`"),
+    "POST /api/v1/scheduling/sandbox/academic/{period_id}/{action}": (SANDBOX, "Sandbox generation", "", "`{data}`"),
+    "GET /api/v1/scheduling/sandbox/academic/drafts": (SANDBOX, "Sandbox drafts", "", "`{data}`"),
+    "POST /api/v1/scheduling/sandbox/academic/drafts": (SANDBOX, "Save sandbox draft", "", "`{data}`"),
+    "GET /api/v1/scheduling/sandbox/academic/drafts/{draft_id}": (SANDBOX, "Sandbox draft", "", "`{data}`"),
+    "GET /api/v1/academic/curriculum-catalog": (ADMIN, "Curriculum review catalog", "", "`{data}`"),
+    "GET /api/v1/academic/periods": (ADMIN, "List academic periods", "", "`{data: AcademicPeriodList}`"),
+    "POST /api/v1/academic/periods": (ADMIN, "Create a period", "PeriodCreate", "`{data: AcademicSnapshot}`"),
+    "GET /api/v1/academic/periods/{period_id}": (ADMIN, "Read a period snapshot", "", "`{data: AcademicSnapshot}`"),
+    "PUT /api/v1/academic/periods/{period_id}/records/{kind}/{record_id}": (ADMIN, "Create or update an academic record", "RecordWrite", "`{data: AcademicSnapshot}`; 409"),
+    "DELETE /api/v1/academic/periods/{period_id}/records/{kind}/{record_id}": (ADMIN, "Delete an unreferenced academic record", "`expected_revision`", "`{data: AcademicSnapshot}`; 404, 409 `record_in_use`, `academic_version_conflict`, `period_archived`"),
+    "GET /api/v1/academic/periods/{period_id}/roster": (ADMIN, "Paged, filtered student roster", "`limit`, `offset`, `search`, filters", "`{data}`"),
+    "POST /api/v1/academic/periods/{period_id}/roster": (ADMIN, "Add a roster student", "RosterStudentWrite", "`{data}`; 409"),
+    "PUT /api/v1/academic/periods/{period_id}/roster/{student_id}": (ADMIN, "Update a roster student", "RosterStudentWrite", "`{data}`; 409"),
+    "DELETE /api/v1/academic/periods/{period_id}/roster/{student_id}": (ADMIN, "Remove a roster student", "`expected_period_revision`", "`{data}`; 409"),
+    "POST /api/v1/academic/periods/{period_id}/roster/bulk-status": (ADMIN, "Change many enrollment statuses", "RosterBulkStatus", "`{data}`"),
+    "POST /api/v1/academic/periods/{period_id}/roster/import/{step}": (ADMIN, "CSV import `preview` or `commit`", "RosterImportPreview or RosterImportCommit", "`{data}`; 409"),
+    "POST /api/v1/academic/periods/{period_id}/clone": (ADMIN, "Clone a period", "PeriodClone", "`{data: AcademicSnapshot}`"),
+    "POST /api/v1/academic/periods/{period_id}/archive": (ADMIN, "Archive a period (one way)", "PeriodArchive", "`{data: AcademicSnapshot}`"),
+    "PUT /api/v1/academic/periods/{period_id}/calendar": (ADMIN, "Save the term calendar", "CalendarWrite", "`{data}`; 409"),
+    "GET /api/v1/academic/sandbox/periods": (SANDBOX, "Sandbox periods", "", "`{data}`"),
+    "POST /api/v1/academic/sandbox/periods": (SANDBOX, "Create sandbox period", "", "`{data}`"),
+    "GET /api/v1/academic/sandbox/periods/{period_id}": (SANDBOX, "Sandbox snapshot", "", "`{data}`"),
+    "GET /api/v1/academic/sandbox/curriculum-catalog": (SANDBOX, "Sandbox catalog", "", "`{data}`"),
+    "POST /api/v1/academic/sandbox/fixtures": (SANDBOX, "Seed synthetic fixture", "", "`{data}`"),
+    "PUT /api/v1/academic/sandbox/periods/{period_id}/records/{kind}/{record_id}": (SANDBOX, "Save sandbox record", "", "`{data}`"),
+    "PUT /api/v1/academic/sandbox/periods/{period_id}/calendar": (SANDBOX, "Save sandbox calendar", "", "`{data}`"),
+    "DELETE /api/v1/academic/sandbox/periods/{period_id}/records/{kind}/{record_id}": (SANDBOX, "Delete sandbox record", "`expected_revision`", "`{data}`"),
+    "POST /api/v1/timetables/requests/{request_id}/decision": (ADMIN, "Approve or reject a room request, then e-mail the Teacher", "Decision", "`{data}`; 409"),
+    "POST /api/v1/timetables/issues/{issue_id}/transition": (ADMIN, "Change an issue report's status", "Transition", "`{data}`; 409, 422"),
+    "GET /api/v1/timetables/{operation}": ("Depends on `operation`; see Scheduling service", "Proxy for timetable reads and the event stream", "see Scheduling service", "`{data}` or `text/event-stream`"),
+    "POST /api/v1/timetables/{operation}": ("Teacher for `requests` and `issues`; otherwise Administrator", "Proxy for timetable commands", "see Scheduling service", "`{data}`"),
+    "PUT /api/v1/timetables/{operation}": (ADMIN, "Proxy for room restrictions", "RoomRestriction", "`{data}`"),
+}
+
+ACADEMIC = {
+    "GET /health": (HEALTH, "Liveness", "", ""),
+    "POST /api/v1/academic/sandbox/fixtures": (SANDBOX, "Seed synthetic fixture", "", ""),
+    "GET /api/v1/academic/curriculum-catalog": (INTERNAL_ADMIN, "Curriculum review catalog", "", ""),
+    "GET /api/v1/academic/sandbox/curriculum-catalog": (SANDBOX, "Sandbox catalog", "", ""),
+    "GET /api/v1/academic/sandbox/periods": (SANDBOX, "Sandbox periods", "", ""),
+    "POST /api/v1/academic/sandbox/periods": (SANDBOX, "Create sandbox period", "", ""),
+    "GET /api/v1/academic/periods": (INTERNAL_ADMIN, "List periods", "", ""),
+    "POST /api/v1/academic/periods": (INTERNAL_ADMIN, "Create a period", "", ""),
+    "GET /api/v1/academic/sandbox/periods/{period_id}": (SANDBOX, "Sandbox snapshot", "", ""),
+    "GET /api/v1/academic/periods/{period_id}": (INTERNAL_ADMIN, "Read a period snapshot", "", ""),
+    "GET /api/v1/academic/periods/{period_id}/roster": (INTERNAL_ADMIN, "Paged student roster", "", ""),
+    "POST /api/v1/academic/periods/{period_id}/roster": (INTERNAL_ADMIN, "Add a roster student", "", ""),
+    "POST /api/v1/academic/periods/{period_id}/roster/bulk-status": (INTERNAL_ADMIN, "Bulk enrollment status", "", ""),
+    "POST /api/v1/academic/periods/{period_id}/roster/import/preview": (INTERNAL_ADMIN, "Preview a CSV import", "", ""),
+    "POST /api/v1/academic/periods/{period_id}/roster/import/commit": (INTERNAL_ADMIN, "Commit a CSV import", "", ""),
+    "POST /api/v1/academic/periods/{period_id}/clone": (INTERNAL_ADMIN, "Clone a period", "", ""),
+    "POST /api/v1/academic/periods/{period_id}/archive": (INTERNAL_ADMIN, "Archive a period", "", ""),
+    "PUT /api/v1/academic/periods/{period_id}/roster/{student_id}": (INTERNAL_ADMIN, "Update a roster student", "", ""),
+    "DELETE /api/v1/academic/periods/{period_id}/roster/{student_id}": (INTERNAL_ADMIN, "Remove a roster student", "", ""),
+    "PUT /api/v1/academic/sandbox/periods/{period_id}/records/{kind}/{record_id}": (SANDBOX, "Save sandbox record", "", ""),
+    "DELETE /api/v1/academic/sandbox/periods/{period_id}/records/{kind}/{record_id}": (SANDBOX, "Delete sandbox record", "", ""),
+    "PUT /api/v1/academic/periods/{period_id}/records/{kind}/{record_id}": (INTERNAL_ADMIN, "Create or update a record", "", ""),
+    "DELETE /api/v1/academic/periods/{period_id}/records/{kind}/{record_id}": (INTERNAL_ADMIN, "Delete an unreferenced record", "", ""),
+    "PUT /api/v1/academic/sandbox/periods/{period_id}/calendar": (SANDBOX, "Save sandbox calendar", "", ""),
+    "PUT /api/v1/academic/periods/{period_id}/calendar": (INTERNAL_ADMIN, "Save the term calendar", "", ""),
+}
+
+_A = INTERNAL_ADMIN
+SCHEDULING = {
+    "GET /health": (HEALTH, "Liveness", "", ""),
+    "POST /api/v1/timetables/review": (_A, "Dry-run every publication check", "", "review report"),
+    "POST /api/v1/timetables/publish": (_A, "Publish a validated draft atomically", "", "publication receipt; 409"),
+    "GET /api/v1/timetables/history/{period}": (_A, "Publication history", "", "versions"),
+    "GET /api/v1/timetables/audit/{period}": (_A, "Administrator activity", "", "events"),
+    "GET /api/v1/timetables/periods": (MEMBER, "Periods visible to your role", "", "periods"),
+    "GET /api/v1/timetables/calendar/{period}": (MEMBER, "Your published calendar", "", "occurrences"),
+    "GET /api/v1/timetables/events/{period}": (MEMBER, "Server-sent timetable updates", "", "event stream"),
+    "GET /api/v1/timetables/rooms/{period}": (MEMBER, "Room directory", "", "rooms"),
+    "GET /api/v1/timetables/rooms/{period}/slot": (MEMBER, "Room occupancy for one time slot", "", "rooms with occupancy"),
+    "GET /api/v1/timetables/availability": (MEMBER, "Occupancy of one room", "", "occupancy only"),
+    "GET /api/v1/timetables/reports/{period}": (ADMIN, "Utilisation and load report", "", "report"),
+    "GET /api/v1/timetables/restrictions": (ADMIN, "List room restrictions", "", "restrictions"),
+    "POST /api/v1/timetables/restrictions/preflight": (ADMIN, "Show classes a restriction affects", "", "impact"),
+    "PUT /api/v1/timetables/restrictions/{restriction_id}": (ADMIN, "Create, revise or cancel a restriction", "", "restriction; 409"),
+    "GET /api/v1/timetables/requests": (STAFF, "List room requests", "", "requests"),
+    "POST /api/v1/timetables/requests": (TEACHER, "Request another room", "", "request; 409, 422, 429"),
+    "GET /api/v1/timetables/requests/options": (TEACHER, "Eligible rooms for your class", "", "options"),
+    "GET /api/v1/timetables/requests/{request_id}": (STAFF, "Read one request", "", "request"),
+    "GET /api/v1/timetables/requests/{request_id}/preflight": (ADMIN, "Check whether approval would succeed", "", "state and reasons"),
+    "POST /api/v1/timetables/requests/{request_id}/decision": (ADMIN, "Decide; approval publishes atomically", "", "request; 409"),
+    "POST /api/v1/timetables/requests/{request_id}/fulfill": (ADMIN, "Mark an approved request fulfilled", "", "request; 409"),
+    "GET /api/v1/timetables/issues": (STAFF, "List facility issue reports", "", "issues"),
+    "POST /api/v1/timetables/issues": (TEACHER, "Report a room or equipment issue", "", "issue"),
+    "POST /api/v1/timetables/issues/{issue_id}/transition": (ADMIN, "Triage an issue", "", "issue; 409, 422"),
+    "GET /api/v1/timetables/sandbox/periods": (SANDBOX, "Sandbox periods", "", ""),
+    "GET /api/v1/timetables/sandbox/calendar/{period}": (SANDBOX, "Sandbox calendar", "", ""),
+    "GET /api/v1/timetables/sandbox/events/{period}": (SANDBOX, "Sandbox events", "", ""),
+    "GET /api/v1/timetables/sandbox/availability": (SANDBOX, "Sandbox availability", "", ""),
+    "GET /api/v1/scheduling/sandbox/calendar-samples": (SANDBOX, "Sample drafts", "", ""),
+    "GET /api/v1/scheduling/sandbox/calendar/{draft_id}": (SANDBOX, "Sandbox calendar review", "", ""),
+    "GET /api/v1/scheduling/sandbox/scenario": (SANDBOX, "Synthetic scenario", "", ""),
+    "GET /api/v1/scheduling/sandbox/catalogs": (SANDBOX, "Sandbox catalogs", "", ""),
+    "POST /api/v1/scheduling/sandbox/generate": (SANDBOX, "Sandbox solve", "", ""),
+    "POST /api/v1/scheduling/sandbox/readiness": (SANDBOX, "Sandbox readiness", "", ""),
+    "POST /api/v1/scheduling/sandbox/validate": (SANDBOX, "Sandbox validation", "", ""),
+    "POST /api/v1/scheduling/readiness": (_A, "Check inputs before solving", "", ""),
+    "POST /api/v1/scheduling/generate": (_A, "Solve a weekly timetable (CP-SAT)", "", ""),
+    "POST /api/v1/scheduling/validate": (_A, "Validate assignments independently", "", ""),
+    "POST /api/v1/scheduling/drafts": (_A, "Save an immutable draft", "", ""),
+    "GET /api/v1/scheduling/drafts": (_A, "List drafts", "", ""),
+    "GET /api/v1/scheduling/drafts/{draft_id}": (_A, "Read a draft", "", ""),
+    "POST /api/v1/scheduling/drafts/{draft_id}/advisor/conflict": (_A, "AI-ranked repair of one conflict, validator-checked", "", ""),
+    "POST /api/v1/scheduling/drafts/{draft_id}/advisor/health": (_A, "AI review of a whole draft, with deterministic fallback", "", ""),
+    "POST /api/v1/scheduling/drafts/{draft_id}/revisions": (_A, "Save a validated revision", "", ""),
+    "GET /api/v1/scheduling/academic/{period_id}/readiness": (_A, "Readiness from saved academic records", "", ""),
+    "POST /api/v1/scheduling/academic/{period_id}/generate": (_A, "Solve from saved academic records", "", ""),
+    "POST /api/v1/scheduling/sandbox/drafts": (SANDBOX, "Save sandbox draft", "", ""),
+    "GET /api/v1/scheduling/sandbox/drafts": (SANDBOX, "List sandbox drafts", "", ""),
+    "GET /api/v1/scheduling/sandbox/drafts/{draft_id}": (SANDBOX, "Sandbox draft", "", ""),
+    "GET /api/v1/scheduling/sandbox/academic/{period_id}/readiness": (SANDBOX, "Sandbox readiness", "", ""),
+    "POST /api/v1/scheduling/sandbox/academic/{period_id}/generate": (SANDBOX, "Sandbox solve", "", ""),
+    "POST /api/v1/scheduling/sandbox/academic/drafts": (SANDBOX, "Save sandbox draft", "", ""),
+    "GET /api/v1/scheduling/sandbox/academic/drafts": (SANDBOX, "List sandbox drafts", "", ""),
+    "GET /api/v1/scheduling/sandbox/academic/drafts/{draft_id}": (SANDBOX, "Sandbox draft", "", ""),
+}
+
+NOTIFICATION = {
+    "GET /health": (HEALTH, "Liveness", "", ""),
+    "POST /internal/v1/verification-email": (SERVICE, "Send a student one-time code", "", "202"),
+    "POST /internal/v1/email-action": (SERVICE, "Send verify-e-mail or reset link", "", "202"),
+    "POST /internal/v1/password-reset-email": (SERVICE, "Send a password-reset message", "", "202"),
+    "POST /internal/v1/request-decision-email": (SERVICE, "Send a room-request decision", "", "202"),
+}
+
+SERVICES = {
+    "gateway": GATEWAY,
+    "academic": ACADEMIC,
+    "scheduling": SCHEDULING,
+    "notification": NOTIFICATION,
+}

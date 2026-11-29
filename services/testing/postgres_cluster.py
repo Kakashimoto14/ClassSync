@@ -11,6 +11,7 @@ import shutil
 import socket
 import subprocess
 import time
+from contextlib import contextmanager
 from glob import glob
 from pathlib import Path
 from types import SimpleNamespace
@@ -50,16 +51,11 @@ def unavailable(reason):
     pytest.skip(reason)
 
 
-@pytest.fixture(scope="module")
-def cluster(tmp_path_factory):
-    binaries = server_binaries()
-    if binaries is None:
-        unavailable("PostgreSQL server binaries are not installed (set CLASSSYNC_TEST_PG_BIN)")
-    if hasattr(os, "geteuid") and os.geteuid() == 0:
-        unavailable("initdb refuses to run as root; run the tests as an unprivileged user")
+@contextmanager
+def throwaway_cluster(root: Path, binaries: dict):
+    """Run a new loopback cluster under `root`; always stopped on exit."""
     import psycopg
 
-    root = tmp_path_factory.mktemp("pg")
     data, password = root / "data", secrets.token_hex(24)
     (root / "pw").write_text(password)
     # Ambient libpq settings must never redirect this disposable target.
@@ -104,6 +100,17 @@ def cluster(tmp_path_factory):
         except subprocess.TimeoutExpired:
             server.kill()
         log.close()
+
+
+@pytest.fixture(scope="module")
+def cluster(tmp_path_factory):
+    binaries = server_binaries()
+    if binaries is None:
+        unavailable("PostgreSQL server binaries are not installed (set CLASSSYNC_TEST_PG_BIN)")
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        unavailable("initdb refuses to run as root; run the tests as an unprivileged user")
+    with throwaway_cluster(tmp_path_factory.mktemp("pg"), binaries) as server:
+        yield server
 
 
 def execute(session, statement, **params):

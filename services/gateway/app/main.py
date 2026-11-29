@@ -539,6 +539,17 @@ async def academic_write(period_id: UUID, kind: str, record_id: str, request: Re
     return await academic_proxy(academic_record_path(period_id, kind, record_id), request, False)
 
 
+# The Academic service refuses referenced, stale or archived records and re-checks the role.
+@app.delete("/api/v1/academic/sandbox/periods/{period_id}/records/{kind}/{record_id}")
+async def sandbox_academic_delete(period_id: UUID, kind: str, record_id: str, request: Request):
+    return await academic_proxy(academic_record_path(period_id, kind, record_id), request, True)
+
+
+@app.delete("/api/v1/academic/periods/{period_id}/records/{kind}/{record_id}")
+async def academic_delete(period_id: UUID, kind: str, record_id: str, request: Request):
+    return await academic_proxy(academic_record_path(period_id, kind, record_id), request, False)
+
+
 # Administrator-only roster management; the Academic service re-checks role and tenant.
 @app.api_route("/api/v1/academic/periods/{period_id}/roster", methods=["GET", "POST"])
 async def academic_roster(period_id: UUID, request: Request):
