@@ -3787,3 +3787,28 @@ calendar and generation controls and **not run**.
   output, 200% zoom, screen readers, physical devices and 390/768/1024 px remain unverified.
 
 Next: owner review, then F4.
+
+## 29 November 2026 — F3 CI failure: module missing from the commit
+
+Base/current HEAD `944a084` (pushed by the owner). No commit, push or deployment by the assistant.
+
+**Root cause.** `packages/api-contracts/classync_contracts/service_logging.py` was never committed;
+`944a084` contains every other new F3 file. All four services import it, so CI run 46242591495 failed
+in `python` (37 collection errors) and `linux-containers` (gateway import); `web` and
+`dependency-security` passed. No ignore rule, `.dockerignore` rule or packaging setting excludes the
+file, and no other new file is missing.
+
+**Correction to the F3 evidence.** The 1,534-test result above was true of the working folder, not of
+a checkout: the venv's editable-install finders resolve package submodules from the working folder,
+including untracked ones.
+
+**VERIFIED in a fresh clone** with those finders disabled and LF line endings: the pushed commit
+reproduces 37 collection errors and all four service imports fail; adding only this file gives 1,534
+tests collected, all four imports, contract parity, ruff, and `pytest` 1,534 passed.
+
+**Not verified.** No Docker, Podman or WSL distribution here, so the images were not built and the
+container OCR, health, denial and recovery checks have not run since F2. Wheel build not run (no
+`setuptools` locally; CI and Docker install editable). Render auto-deploy is off in `render.yaml`;
+hosted state was not inspected.
+
+Next: owner commits and pushes the file, then confirms CI.
