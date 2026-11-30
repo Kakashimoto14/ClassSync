@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { Lock } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import {
@@ -99,7 +100,9 @@ export function GuidedStageRail({
           <div className="guided-stage__head">
             <span className="guided-stage__number">Stage {stage.number}</span>
             <h3>{stage.title}</h3>
-            <StatusBadge tone={tones[stage.state]}>{labels[stage.state]}</StatusBadge>
+            <StatusBadge tone={tones[stage.state]} icon={stage.state === 'locked' ? Lock : undefined}>
+              {labels[stage.state]}
+            </StatusBadge>
           </div>
           <p className="guided-stage__summary">{stage.summary}</p>
           {stage.number === 0 &&

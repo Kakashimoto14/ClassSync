@@ -192,6 +192,7 @@ export function InstitutionalEntrance() {
           invited={invited}
           serviceAvailable={available}
           resetCode={resetCode}
+          interrupted={mode === 'login' ? state.status : undefined}
         />
       ) : (
         <>
@@ -209,7 +210,7 @@ export function InstitutionalEntrance() {
                   <p>Check your connection or try again in a moment.</p>
                 </div>
               </div>
-              <Button type="button" variant="secondary" onClick={() => refresh()}>
+              <Button type="button" className="entrance-block" onClick={() => refresh()}>
                 Try again
               </Button>
               {mode !== 'login' && (
@@ -220,7 +221,9 @@ export function InstitutionalEntrance() {
             </>
           ) : (
             <>
-              <UniversitySessionPanel />
+              <UniversitySessionPanel
+                quiet={[onboardingPath, invitePath].includes(path) && state.status !== 'authorized'}
+              />
               <Suspense fallback={<ClassSyncPageLoader label="Opening account setup…" />}>
                 {[verifyPath, onboardingPath, invitePath].includes(path) &&
                   state.status !== 'authorized' && (
@@ -250,6 +253,7 @@ function CredentialsForm({
   invited,
   resetCode,
   serviceAvailable = true,
+  interrupted,
 }: {
   mode: 'login' | 'signup' | 'recovery' | 'reset';
   title: string;
@@ -257,6 +261,8 @@ function CredentialsForm({
   invited: boolean;
   resetCode: string;
   serviceAvailable?: boolean;
+  /** Session status, so sign-in can say why the person is back here. */
+  interrupted?: string;
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -280,6 +286,8 @@ function CredentialsForm({
   const signup = mode === 'signup';
   const recovery = mode === 'recovery';
   const resetting = mode === 'reset';
+  // A used or missing reset link leaves nothing to fill in: only a new link helps.
+  const spent = resetting && (linkSpent || !resetCode);
   const normalizedEmail = normalizeAccountEmail(email);
   const [resetCodeValid, setResetCodeValid] = useState(false);
   const [resetCodeChecking, setResetCodeChecking] = useState(resetting);
@@ -525,9 +533,11 @@ function CredentialsForm({
             ? 'Create your account with an email you can access, then verify it.'
             : invited
               ? 'Sign in with the account your university provided for this invitation.'
-              : resetting
-                ? 'Choose a password you have not used before.'
-                : 'Use your student number, email, or Google account.'}
+              : spent
+                ? 'Request a new link to choose a password.'
+                : resetting
+                  ? 'Choose a password you have not used before.'
+                  : 'Use your student number, email, or Google account.'}
       </p>
       {switchable && (
         <nav className="auth-switch" aria-label="Sign in or create an account">
@@ -548,6 +558,16 @@ function CredentialsForm({
             Create account
           </Link>
         </nav>
+      )}
+      {(interrupted === 'expired' || interrupted === 'offline') && (
+        <AlertBanner
+          tone="warning"
+          title={interrupted === 'expired' ? 'Your session expired' : 'You are offline'}
+        >
+          {interrupted === 'expired'
+            ? 'Sign in again to continue.'
+            : 'Reconnect to the internet, then sign in.'}
+        </AlertBanner>
       )}
       <form className="connected-entrance__form" noValidate onSubmit={submit} aria-busy={busy}>
         {!resetting && <div className="auth-field">
@@ -580,7 +600,7 @@ function CredentialsForm({
           />
           <FieldError id="entrance-email-error">{errors.email}</FieldError>
         </div>}
-        {!recovery && (
+        {!recovery && !spent && (
           <div className="auth-field">
             <div className="connected-entrance__password-label-row">
               <label htmlFor="entrance-password">{resetting ? 'New password' : 'Password'}</label>
@@ -620,7 +640,7 @@ function CredentialsForm({
             <FieldError id="entrance-password-error">{errors.password}</FieldError>
           </div>
         )}
-        {(signup || resetting) && (
+        {(signup || resetting) && !spent && (
           <div className="auth-field">
             <label htmlFor="entrance-confirm">Confirm password</label>
             <PasswordInput
@@ -644,7 +664,7 @@ function CredentialsForm({
             <FieldError id="entrance-confirm-error">{errors.confirmation}</FieldError>
           </div>
         )}
-        {(signup || resetting) && (
+        {(signup || resetting) && !spent && (
           <Suspense fallback={null}>
             <PasswordStrengthChecklist password={password} confirmPassword={confirmation} />
           </Suspense>
@@ -656,38 +676,31 @@ function CredentialsForm({
             Connecting to ClassSync server…
           </p>
         )}
-        {error && (
-          <AlertBanner
-            focus={error}
-            action={
-              resetting && (linkSpent || !resetCode) ? (
-                <Link className="button" to="/auth/forgot-password">
-                  Request a new reset link
-                </Link>
-              ) : undefined
-            }
-          >
-            {error}
-          </AlertBanner>
-        )}
+        {error && <AlertBanner focus={error}>{error}</AlertBanner>}
         {notice && (
           <p className="entrance-notice" role="status">
             {notice}
           </p>
         )}
-        <Button type="submit" loading={busy} disabled={busy || !serviceAvailable ||
-          (recovery && cooldownSeconds > 0) ||
-          (resetting && (resetCodeChecking || !resetCodeValid))}>
-          {busy
-            ? 'Please wait…'
-            : signup
-              ? 'Create account'
-              : recovery
-                ? cooldownSeconds > 0 ? `Resend in ${cooldownSeconds}s` : 'Send reset link'
-                : resetting
-                  ? 'Save new password'
-                : 'Sign in to ClassSync →'}
-        </Button>
+        {spent ? (
+          <Link className="button" to="/auth/forgot-password">
+            Request a new reset link
+          </Link>
+        ) : (
+          <Button type="submit" loading={busy} disabled={busy || !serviceAvailable ||
+            (recovery && cooldownSeconds > 0) ||
+            (resetting && (resetCodeChecking || !resetCodeValid))}>
+            {busy
+              ? 'Please wait…'
+              : signup
+                ? 'Create account'
+                : recovery
+                  ? cooldownSeconds > 0 ? `Resend in ${cooldownSeconds}s` : 'Send reset link'
+                  : resetting
+                    ? 'Save new password'
+                  : 'Sign in to ClassSync →'}
+          </Button>
+        )}
       </form>
       {mode === 'login' && !invited && (
         <div className="connected-entrance__first-time">

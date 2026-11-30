@@ -43,7 +43,8 @@ function WorkspaceLink({ role }: { role: UserRole }) {
   );
 }
 
-export function UniversitySessionPanel() {
+/** `quiet`: a setup form on the same screen owns the primary action. */
+export function UniversitySessionPanel({ quiet = false }: { quiet?: boolean } = {}) {
   const inRouter = useInRouterContext();
   const { state, refresh, signOut } = useUniversitySession();
   const section = useRef<HTMLElement>(null);
@@ -81,7 +82,16 @@ export function UniversitySessionPanel() {
       ref={section}
       tabIndex={-1}
     >
-      <Alert tone={state.status === 'authorized' ? 'success' : 'info'} title={title}>
+      <Alert
+        tone={
+          state.status === 'authorized'
+            ? 'success'
+            : ['expired', 'unavailable', 'offline'].includes(state.status)
+              ? 'warning'
+              : 'info'
+        }
+        title={title}
+      >
         {message}
       </Alert>
       {state.status === 'authorized' && inRouter && <WorkspaceLink role={state.membership.role} />}
@@ -105,13 +115,13 @@ export function UniversitySessionPanel() {
       )}
       {state.status !== 'signed-out' && (
         <div className="university-session__actions">
-          {(state.status === 'denied' || state.status === 'unavailable') && (
-            <Button onClick={() => refresh()}>
+          {['denied', 'unavailable', 'offline'].includes(state.status) && (
+            <Button variant={quiet ? 'secondary' : 'primary'} onClick={() => refresh()}>
               Retry access check
             </Button>
           )}
           <Button
-            variant="secondary"
+            variant={quiet ? 'ghost' : 'secondary'}
             onClick={() => {
               exiting.current = true;
               signOut();

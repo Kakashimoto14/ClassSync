@@ -102,10 +102,12 @@ function ConnectedUniversityRoute({ definition }: { definition: RouteDefinition 
     return <Navigate to={{ pathname: canonical, search: location.search }} replace />;
   if (state.status === 'checking')
     return (
-      <ClassSyncPageLoader
-        label={state.waking ? 'Waking university services…' : 'Checking university access…'}
-        skeleton
-      />
+      <main className="system-state-page">
+        <ClassSyncPageLoader
+          label={state.waking ? 'Waking university services…' : 'Checking university access…'}
+          skeleton
+        />
+      </main>
     );
   if (state.status === 'signed-out')
     return (
@@ -122,6 +124,23 @@ function ConnectedUniversityRoute({ definition }: { definition: RouteDefinition 
     ) : (
       <main className="system-state-page">
         <LazyPage><RegistrationScannerPage /></LazyPage>
+      </main>
+    );
+  // Signing out clears the stale identity; the signed-out branch above then keeps this address.
+  if (state.status === 'expired')
+    return (
+      <main className="system-state-page">
+        <section className="system-state">
+          <ClassSyncLogo size="medium" />
+          <p className="eyebrow">Session expired</p>
+          <h1>Please sign in again</h1>
+          <p>Your session ended to protect your account. Sign in to return to this page.</p>
+          <div className="system-state__actions">
+            <button type="button" className="button" onClick={() => signOut()}>
+              Sign in again
+            </button>
+          </div>
+        </section>
       </main>
     );
   if (state.status !== 'authorized')
@@ -142,6 +161,7 @@ function ConnectedUniversityRoute({ definition }: { definition: RouteDefinition 
       <main className="system-state-page">
         <section className="system-state">
           <ClassSyncLogo size="medium" />
+          <p className="eyebrow">403 · Access restricted</p>
           <h1>University access unavailable</h1>
           <p>This page requires your university to grant the matching workspace role.</p>
           <div className="system-state__actions">

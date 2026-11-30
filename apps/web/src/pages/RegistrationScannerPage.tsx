@@ -322,14 +322,20 @@ function PrivateScanner() {
     && review.courses.every((course) => !!course.code.trim());
   if (session.state.status === 'authorized' && session.state.membership.role !== 'student')
     return (
-      <section className="workspace-card">
+      <section className="registration-scanner workspace-card">
         <h1>Student access required</h1>
-        <Link to="/auth/login">Check your account</Link>
+        <p>Registration form scanning is only for Student accounts.</p>
+        <Link className="button" to="/auth/login">
+          Check your account
+        </Link>
       </section>
     );
   return (
     <section className="registration-scanner workspace-card" aria-busy={busy}>
-      <Link to={session.state.status === 'authorized' ? '/student/dashboard' : '/auth/login'}>
+      <Link
+        className="registration-back"
+        to={session.state.status === 'authorized' ? '/student/dashboard' : '/auth/login'}
+      >
         Back to your account
       </Link>
       <h1>Scan your registration form</h1>
@@ -349,7 +355,9 @@ function PrivateScanner() {
       {!account ? (
         <>
           <p role="status">Checking account status…</p>
-          <Button onClick={() => setLoad((value) => value + 1)}>Retry account status</Button>
+          <Button variant="secondary" onClick={() => setLoad((value) => value + 1)}>
+            Retry account status
+          </Button>
         </>
       ) : !account.email_verified ? (
         <>

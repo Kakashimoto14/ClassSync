@@ -109,6 +109,8 @@ export const TurnstileWidget = forwardRef<
           return true;
         },
         theme: 'light',
+        // The normal widget is 300px wide and would overflow the card below 360px (400% zoom).
+        size: window.innerWidth < 360 ? 'compact' : 'normal',
       });
       widgetIdRef.current = widgetId;
       setStatus('Complete the check to continue.');

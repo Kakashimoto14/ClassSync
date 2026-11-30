@@ -61,6 +61,10 @@
   --focus-ring: #1e40af;
   --focus-shadow: 0 0 0 3px rgb(30 64 175 / 18%);
   --invalid-shadow: 0 0 0 3px rgb(220 38 38 / 16%);
+  /* Motion: transform and opacity only, inside prefers-reduced-motion: no-preference. */
+  --dur-fast: 120ms;
+  --dur-med: 200ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --sidebar-width: 240px;
   --header-height: 56px;
   --bottom-nav-height: 64px;

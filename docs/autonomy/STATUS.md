@@ -3895,3 +3895,67 @@ run (1,294 passed, 92,422 bytes), so web gates were not repeated.
 `classsync_academic.records` (query in the deployment guide, H.5); the delete button was not
 clicked in a rendered browser. The intermittent campus determinism failure from F4 did not recur in
 this run; its cause is still unknown.
+
+## 30 November 2026 — UI Polish Pass G1: design primitives and gate screens (local only)
+
+Worktree `C:\Projects\ClassSync`, branch `main`, base/current HEAD `c4805ef`, uncommitted.
+Approval: the owner's G1 instruction for this session (not added to `APPROVALS.md`). No commit,
+push, deployment, new package or live service call; `docs/reference/` not touched. Web and docs
+only, so Python gates were not run. Pass G2 not started.
+
+**Delivered.**
+- Primitives: motion tokens; button, read-only, status pill, alert and dialog styles; entrance
+  motion for alerts, field errors, dialogs and drawers inside `prefers-reduced-motion:
+  no-preference`, using transform and opacity. Old button colour transitions and the skeleton
+  background shimmer are replaced. A loading button keeps its own colours.
+- Gates: one shared crimson top rule and full-width actions; a Session Expired gate with
+  `Sign in again`; sign-in notices for expired and offline sessions; `Retry access check` when
+  offline; a branded system/chunk-load error screen in place of the router's default dump;
+  404 and 403 labels; clearer onboarding, scanner and offline screens.
+
+**Defects fixed.**
+- `AlertBanner` had no tone colour or background (tone rules only reached `.alert`/`.status`).
+- The router had no `errorElement`; the default error screen overflowed by up to 1,064px at 360.
+- Onboarding showed two primary buttons and skipped from `h1` to `h3`.
+- The page loader was a `<main>` inside other `<main>` elements.
+- The 300px verification widget overflowed by 9px at 320px, measured with the stand-in box (now
+  `compact` below 360px).
+- A spent reset link on `/auth/reset-password` kept a form that could not be submitted.
+
+**Choices (please confirm).**
+- Destructive buttons are outlined and fill only on hover.
+- Controls stay 36px for a fine pointer and 44px under `pointer: coarse` (28 November approval),
+  so a narrow desktop window still shows 36px controls.
+- `StatusBadge` accepts an icon; the Admin stage rail's `Locked` pill now shows a lock
+  (a one-line change in `GuidedStageRail.tsx`).
+- Primitive changes also apply to workspace screens, which were not rendered (G2).
+
+**Rendered check** (temporary stubbed harness with synthetic data and a stand-in Turnstile box,
+removed with `.claude/launch.json`):
+- Main gate sweep (sign-in, sign-up, recovery, reset, email actions, verify, claim, pending,
+  revoked, invitation, role choice, guard states, waking, 404, system error, signed-out scanner,
+  offline): 1440, 1280, 768 with a fine pointer; 360 with a coarse pointer; 320 reflow.
+- Final result of that sweep: no page overflow; no text contrast failure at 1280 and 360; no
+  control under 44px at 360 coarse; one `main` and one `h1` except the transient loader.
+- Code step, password step, expired-session notice, sign-in error and sign-up field errors:
+  360 only. Keyboard focus is cobalt on the sign-in controls; an invalid focused field is red.
+- The later CSS edits (code-step button row, `AlertBanner` tint) came after the main sweep and
+  were rendered at 360 only.
+
+**Gates.** `npm run lint`, `typecheck`, `build`, `git diff --check`: passed. `npm run test:web`:
+112 files, **1,314 passed** (+20), 302 s. The first run on the final code stopped at the runner's
+600-second limit (`ETIMEDOUT`; 397 passes and no failure logged; about 560 MB free memory was
+seen then). The recorded run was alone; the limit was not changed. `check_bundle_budget.mjs`:
+main entry **94,503 bytes** (was 92,422, +2,081), 3,497 below the 98,000 soft stop and 6,873
+below the 101,376 limit. `test:security` and `test:artifacts` were not run.
+
+**Tests.** New `routes/gate-screens.phase-g1.test.tsx` and `phase-g1-styles.test.ts`; two cases
+added to `AccountOnboardingPanel.phase-f1.test.tsx`. No existing assertion changed.
+
+**Open.** Not verified: real Turnstile (including `compact`), Firebase flows, physical devices,
+screen readers, native 200% zoom, reduced motion in a browser (source tests and the global reset
+only), dialog and drawer motion, the installed offline fallback, the Administrator account page,
+the development-only forbidden screen and the signed-in scanner. Unfinished progress-bar segments
+are below 3:1; the step text carries the state. Self-review only.
+
+**Rollback.** Revert the modified files and delete the three new ones. No data or schema change.

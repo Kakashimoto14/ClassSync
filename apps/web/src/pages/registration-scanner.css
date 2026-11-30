@@ -137,3 +137,16 @@
   margin: 4px 0 0;
   font-size: 1.25rem;
 }
+.registration-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+}
+/* Signed-out and wrong-role gates: one narrow card, not the review workspace. */
+.system-state-page > .registration-scanner {
+  max-width: 440px;
+  border-top: 4px solid var(--brand-crimson);
+}
+.system-state-page .registration-scanner > .button {
+  width: 100%;
+}

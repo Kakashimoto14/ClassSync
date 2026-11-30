@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Button } from '../components/ui/Button';
 import { Link } from 'react-router-dom';
 import { useUniversitySession } from './university-session-context';
@@ -384,9 +384,14 @@ function PendingAccount({
               ? 'The verification link goes to:'
               : 'Open the verification link sent to:'}
         </p>
+        {/* Long addresses wrap before @ or a dot, never in the middle of a word. */}
         <p className="verify-email__address">
-          {profile.email.split('@')[0]}
-          <wbr />@{profile.email.split('@')[1]}
+          {profile.email.split(/(?=[@.])/).map((part, index) => (
+            <Fragment key={index}>
+              <wbr />
+              {part}
+            </Fragment>
+          ))}
         </p>
         <p className="entrance-hint">
           Check your Inbox and Spam/Junk folder. It may take a minute to arrive.
@@ -429,9 +434,9 @@ function PendingAccount({
   }
   return (
     <section className="account-onboarding" aria-label="Set up university access" aria-busy={busy}>
-      <h3>{entryRole === 'teacher' ? 'Activate your invitation' : 'Set up your account'}</h3>
+      <h2>{entryRole === 'teacher' ? 'Activate your invitation' : 'Set up your account'}</h2>
       {entryRole !== 'teacher' && status && !status.membership_state && steps}
-      <p>
+      <p className={status?.status === 'pending' ? 'account-onboarding__note' : undefined}>
         {status?.status === 'pending'
           ? 'Your student record request is awaiting university verification.'
           : entryRole === 'teacher'
@@ -459,7 +464,7 @@ function PendingAccount({
           {entryRole !== 'teacher' && !status.membership_state && (
             step === 'student' ? <>
               <form noValidate onSubmit={requestCode}>
-              <h4>Verify your student record</h4>
+              <h3>Verify your student record</h3>
               <label htmlFor="claim-registered-email">Email address</label>
               <input
                 id="claim-registered-email"
@@ -503,12 +508,15 @@ function PendingAccount({
               </Button>
               </form>
               {status.verification_mode === 'cor_or_roster' && (
-                <Link className="button button--secondary" to="/student/registration-scanner">
-                  Scan Registration Form (COR)
-                </Link>
+                <div className="account-onboarding__alternative">
+                  <span>or</span>
+                  <Link className="button button--secondary" to="/student/registration-scanner">
+                    Scan Registration Form (COR)
+                  </Link>
+                </div>
               )}
             </> : step === 'code' && challenge ? <form noValidate onSubmit={verifyCode} className="account-onboarding__otp">
-              <h4>Verify your sign-in</h4>
+              <h3>Verify your sign-in</h3>
               <p>Enter the 6-digit code sent to {challenge.masked_email}. It expires in 5 minutes and can be used once.</p>
               <div className="account-onboarding__otp-digits" role="group" aria-label="Verification code">
                 {Array.from({ length: 6 }, (_, index) => (
@@ -561,7 +569,7 @@ function PendingAccount({
               </div>
               <p className="entrance-hint">If you cannot access this email, contact the Registrar for identity-checked account recovery.</p>
             </form> : step === 'password' && challenge ? <form noValidate onSubmit={completePasswordSetup} className="account-onboarding__password-setup">
-              <h4>Create your portal password</h4>
+              <h3>Create your portal password</h3>
               <p>Student Number <strong>{studentId}</strong></p>
               <label htmlFor="student-new-password">New Password</label>
               <PasswordInput id="student-new-password" ref={passwordField} visible={passwordVisible}
@@ -580,10 +588,14 @@ function PendingAccount({
             </form> : null
           )}
           {status.claim_state === 'rejected' && (
-            <p>Your request was not approved. Contact your university to correct or review it.</p>
+            <p className="account-onboarding__note">
+              Your request was not approved. Contact your university to correct or review it.
+            </p>
           )}
           {status.membership_state === 'revoked' && (
-            <p>Your university access has been revoked. Contact your university for help.</p>
+            <p className="account-onboarding__note">
+              Your university access has been revoked. Contact your university for help.
+            </p>
           )}
           {entryRole !== 'student' && !status.membership_state && (
             <details open={entryRole === 'teacher' || undefined}>

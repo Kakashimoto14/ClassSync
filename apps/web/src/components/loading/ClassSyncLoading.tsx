@@ -15,7 +15,8 @@ export function ClassSyncPageLoader({
     return () => window.clearTimeout(timer);
   }, []);
   return (
-    <main className="classsync-page-loader" role="status" aria-live="polite" aria-busy="true">
+    // Not a landmark: callers own <main>, and this also renders inside the entrance card.
+    <div className="classsync-page-loader" role="status" aria-live="polite" aria-busy="true">
       <ClassSyncLogo variant="symbol" size="small" decorative />
       <span className="classsync-loading-ring" aria-hidden="true" />
       <strong>{label}</strong>
@@ -33,7 +34,7 @@ export function ClassSyncPageLoader({
           <span className="classsync-skeleton__item" />
         </span>
       )}
-    </main>
+    </div>
   );
 }
 

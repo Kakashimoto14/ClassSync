@@ -23,10 +23,20 @@
   min-width: 0;
   padding: 24px 20px;
   border: 1px solid var(--border-subtle);
+  /* The same crimson rule marks every gate screen, including offline.html. */
+  border-top: 4px solid var(--brand-crimson);
   border-radius: var(--radius-card);
   background: var(--surface-primary);
   box-shadow: var(--shadow-card);
-  animation: entrance-reveal 180ms ease-out;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .connected-entrance__access,
+  .system-state {
+    animation: entrance-reveal var(--dur-med) var(--ease-out);
+  }
+  .entrance-notice {
+    animation: feedback-in var(--dur-med) var(--ease-out);
+  }
 }
 /* Narrow phones: keeps the 300px verification widget aligned with the fields. */
 @media (max-width: 374px) {
@@ -162,10 +172,6 @@
 .connected-entrance input::placeholder {
   font-size: 0.875rem;
 }
-.connected-entrance input[readonly] {
-  background: var(--surface-subtle);
-  color: var(--ink-secondary);
-}
 .connected-entrance input:focus-visible {
   border-color: var(--focus-ring);
 }
@@ -210,17 +216,36 @@
   font-size: 0.8125rem;
   font-weight: 600;
 }
+/* Stacked gate actions share one width. */
 .connected-entrance__form > .button,
 .connected-entrance__first-time > .button,
-.connected-entrance .email-action-card form > .button {
+.connected-entrance .email-action-card form > .button,
+.connected-entrance .email-action-card > .button,
+.connected-entrance .account-onboarding form > .button,
+.connected-entrance .account-onboarding > .button,
+.connected-entrance .account-onboarding__alternative > .button,
+.connected-entrance .university-session > .button,
+.connected-entrance .alert-banner__action > .button,
+.connected-entrance .entrance-block {
   width: 100%;
+}
+.connected-entrance .email-action-card > p:last-child {
+  text-align: center;
+}
+@media (pointer: coarse) {
+  .connected-entrance__recovery,
+  .connected-entrance__secondary a,
+  .email-action-card a:not(.button) {
+    min-height: var(--control-h);
+  }
 }
 .connected-entrance__first-time {
   display: grid;
   gap: 8px;
   margin-top: 12px;
 }
-.connected-entrance__divider {
+.connected-entrance__divider,
+.account-onboarding__alternative > span {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -228,7 +253,9 @@
   font-size: 0.75rem;
 }
 .connected-entrance__divider::before,
-.connected-entrance__divider::after {
+.connected-entrance__divider::after,
+.account-onboarding__alternative > span::before,
+.account-onboarding__alternative > span::after {
   content: '';
   flex: 1;
   height: 1px;
@@ -280,7 +307,11 @@
   align-items: flex-start;
   gap: 8px;
   margin: 12px 0;
-  color: var(--ink-secondary);
+  padding: 10px 12px;
+  border: 1px solid var(--status-warning-border);
+  border-radius: var(--radius-control);
+  background: var(--status-warning-soft);
+  color: var(--status-warning-ink);
   font-size: 0.8125rem;
 }
 .entrance-availability svg {
@@ -331,14 +362,21 @@
   gap: 12px;
   margin-top: 16px;
 }
+/* Every choice is the same width: stacked in the card, side by side only where two 200px fit. */
 .connected-entrance .university-session__roles,
-.connected-entrance .university-session__actions {
-  display: flex;
-  flex-wrap: wrap;
+.connected-entrance .university-session__actions,
+.system-state .university-session__roles,
+.system-state .university-session__actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   gap: 8px;
   margin: 0;
 }
-.connected-entrance .university-session .alert {
+.university-session__roles legend {
+  font-size: 0.8125rem;
+}
+.connected-entrance .university-session .alert,
+.system-state .university-session .alert {
   margin: 0;
 }
 .account-onboarding__steps {
@@ -352,7 +390,7 @@
 }
 .account-onboarding__steps li {
   padding-top: 6px;
-  border-top: 3px solid var(--border-subtle);
+  border-top: 4px solid var(--border-subtle);
   color: var(--ink-muted);
   font-size: 0.75rem;
   font-weight: 600;
@@ -366,14 +404,59 @@
   border-color: var(--status-success);
   color: var(--status-success-ink);
 }
+/* A tick as well as the colour, so finished steps do not depend on green. */
+.account-onboarding__steps li[data-state='done']::before {
+  content: '✓ ';
+}
 .account-onboarding__steps li[data-state='current'] {
   border-color: var(--brand-crimson);
   color: var(--ink-primary);
+  font-weight: 700;
 }
-.account-onboarding__actions,
-.account-onboarding__otp-actions {
+
+.connected-entrance .account-onboarding h2 {
+  font-size: 1.0625rem;
+}
+.connected-entrance .account-onboarding h3 {
+  font-size: 0.9375rem;
+}
+.connected-entrance .account-onboarding p:not(.field-error) {
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+}
+.connected-entrance .account-onboarding p.entrance-hint {
+  font-size: 0.8125rem;
+}
+.connected-entrance .account-onboarding p.account-onboarding__note {
+  padding: 10px 12px;
+  border: 1px solid var(--status-warning-border);
+  border-radius: var(--radius-control);
+  background: var(--status-warning-soft);
+  color: var(--status-warning-ink);
+}
+/* A field label belongs to the control under it, closer than the 12px between fields. */
+.connected-entrance .account-onboarding form > label,
+.connected-entrance .email-action-card form > label {
+  margin-bottom: -8px;
+}
+.connected-entrance .account-onboarding summary {
+  min-height: var(--control-h);
+  align-content: center;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.account-onboarding__alternative {
+  display: grid;
+  gap: 8px;
+}
+.account-onboarding__actions {
   display: flex;
   flex-wrap: wrap;
+  gap: 8px;
+}
+.account-onboarding__otp-actions {
+  display: grid;
   gap: 8px;
 }
 .account-onboarding__otp-digits {
@@ -405,14 +488,20 @@
 .verify-email p {
   margin: 0;
 }
+/* One focused screen: the mark centres over the centred column. */
+.connected-entrance__access:has(.verify-email) .connected-entrance__header {
+  display: grid;
+  justify-items: center;
+}
 .verify-email__address {
   justify-self: center;
   max-width: 100%;
   padding: 8px 16px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid color-mix(in srgb, var(--brand-crimson) 30%, var(--surface-primary));
   border-radius: var(--radius-card);
-  background: var(--surface-subtle);
+  background: var(--brand-crimson-soft);
   color: var(--ink-primary);
+  font-size: 0.9375rem;
   font-weight: 700;
   overflow-wrap: anywhere;
 }
@@ -444,7 +533,7 @@
   font-size: 0.875rem;
 }
 
-/* Shared system states (route guard) and the development role preview. */
+/* Shared gate screens (route guard, 404, system error) and the development role preview. */
 .system-state-page {
   display: flex;
   align-items: center;
@@ -458,20 +547,49 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
-  max-width: 480px;
-  padding: 40px 32px;
+  gap: 12px;
+  width: 100%;
+  max-width: 440px;
+  padding: 32px 24px;
   border: 1px solid var(--border-subtle);
+  border-top: 4px solid var(--brand-crimson);
   border-radius: var(--radius-card);
   background: var(--surface-primary);
   box-shadow: var(--shadow-card);
   text-align: center;
 }
-.system-state > svg {
-  color: var(--brand-crimson);
+.system-state .classsync-logo picture {
+  width: 160px;
+}
+.system-state h1 {
+  font-size: 1.5rem;
+}
+.system-state h1:focus {
+  outline: none;
 }
 .system-state > p:not(.eyebrow) {
   color: var(--ink-secondary);
+  font-size: 0.875rem;
+}
+.system-state__actions {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin-top: 4px;
+}
+.system-state .system-state__actions > *,
+.system-state > .button,
+.system-state > .text-action,
+.system-state .university-session > .button {
+  width: 100%;
+  justify-content: center;
+}
+.system-state .university-session {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  margin-top: 4px;
+  text-align: left;
 }
 .role-preview-card {
   display: grid;

@@ -6,6 +6,7 @@ import { developmentRoutesAvailable, type AppMode } from '../config/app-mode';
 import { AuthPage } from '../pages/AuthPage';
 import { ForbiddenPage, RoleProviderLayout, RoleRoute } from './RouteGuard';
 import { routeDefinitions } from './route-config';
+import { SystemErrorGate } from './SystemErrorGate';
 import { ClassSyncPageLoader } from '../components/loading/ClassSyncLoading';
 
 const EmailActionPage = lazy(() =>
@@ -22,7 +23,17 @@ const NotFoundPage = lazy(() =>
 );
 
 function loadRoute(element: ReactNode) {
-  return <Suspense fallback={<ClassSyncPageLoader label="Loading this page…" />}>{element}</Suspense>;
+  return (
+    <Suspense
+      fallback={
+        <main className="system-state-page">
+          <ClassSyncPageLoader label="Loading this page…" />
+        </main>
+      }
+    >
+      {element}
+    </Suspense>
+  );
 }
 
 export function createAppRoutes(mode: AppMode): RouteObject[] {
@@ -36,6 +47,7 @@ export function createAppRoutes(mode: AppMode): RouteObject[] {
   return [
     {
       element: <RoleProviderLayout />,
+      errorElement: <SystemErrorGate />,
       children: [
         {
           element: <AppLayout />,

@@ -10,6 +10,7 @@ import { useUniversitySession } from '../auth/university-session-context';
 import { EntranceLayout } from './InstitutionalEntrance';
 import './institutional-entrance.css';
 import { AlertBanner } from '../components/ui/AlertBanner';
+import { ClassSyncInlineSpinner } from '../components/loading/ClassSyncLoading';
 
 type ActionState = 'checking' | 'verified' | 'reset-ready' | 'complete' | 'invalid';
 
@@ -82,7 +83,12 @@ export function EmailActionPage() {
     <EntranceLayout>
       <section className="email-action-card" aria-busy={state === 'checking' || busy}>
         <h1>{mode === 'verifyEmail' ? 'Verify your email' : 'Reset your password'}</h1>
-        {state === 'checking' && <p role="status">Checking your secure link…</p>}
+        {state === 'checking' && (
+          <p role="status">
+            <ClassSyncInlineSpinner />
+            Checking your secure link…
+          </p>
+        )}
         {state === 'verified' && (
           <>
             <p role="status">Email verified!</p>

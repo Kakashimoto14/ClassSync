@@ -128,6 +128,34 @@ it('explains spam, confirms a resend and offers a wrong-email escape', async () 
   expect(sessionStorage.getItem('classsync.after-signout')).toBe('signup');
 });
 
+it('nests setup headings under the page heading with a single primary action', async () => {
+  source.request.mockResolvedValue(status(true));
+  panel();
+  expect(
+    await screen.findByRole('heading', { level: 2, name: 'Set up your account' }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole('heading', { level: 3, name: 'Verify your student record' }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Scan Registration Form (COR)' })).toHaveClass(
+    'button--secondary',
+  );
+  // The only other primary sits inside the closed Teacher invitation disclosure.
+  const visible = [...document.querySelectorAll('.button--primary')].filter(
+    (button) => !button.closest('details:not([open])'),
+  );
+  expect(visible.map((button) => button.textContent)).toEqual(['Send verification code']);
+});
+
+it('offers wrap points in the verification address without changing its text', async () => {
+  source.request.mockResolvedValue(status(false));
+  panel();
+  await screen.findByText(/Check your Inbox and Spam\/Junk folder/);
+  const address = document.querySelector('.verify-email__address')!;
+  expect(address.textContent).toBe('juan@example.com');
+  expect(address.querySelectorAll('wbr')).toHaveLength(3);
+});
+
 it('offers a retry when the account status could not load', async () => {
   source.request.mockRejectedValueOnce(new TypeError('Failed to fetch'));
   source.request.mockResolvedValue(status(true));
