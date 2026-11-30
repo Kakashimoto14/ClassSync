@@ -3959,3 +3959,69 @@ the development-only forbidden screen and the signed-in scanner. Unfinished prog
 are below 3:1; the step text carries the state. Self-review only.
 
 **Rollback.** Revert the modified files and delete the three new ones. No data or schema change.
+
+## 30 November 2026 — UI Polish Pass G2: Admin setup fixes and workspace screens (local only)
+
+Worktree `C:\Projects\ClassSync`, branch `main`, base/current HEAD `a793276`, uncommitted.
+Approval: `APPROVALS.md` G1 and G2 entries. No commit, push, deployment, new package or live
+service call; `docs/reference/` not touched. Web and docs only, so Python gates were not run.
+
+**Setup page.**
+- Stage 2 left inactive records out of its counts while Quick record editing counted them. It now
+  shows saved counts and names inactive ones, for example `9 programs (8 inactive)`; Stage 3
+  offerings follow the same rule. Completion still uses active records only. Live data was not
+  inspected, so the cause on the live screen is inferred from the code.
+- `Create academic period` is a dialog, closed by default, with a one-sentence catalog note. A
+  failure stays inside it; a confirmed save closes it.
+- Stage 5 shows one line pointing at Stages 1–4 (0–4 when the calendar is missing). Items that no
+  earlier stage shows are still listed.
+- Stage 7 links are inert (`aria-disabled`, no `href`) until a version is published.
+- Save confirmation is an inline notice with a transform and opacity entrance, only when motion is
+  allowed.
+- Pages scroll focused and anchored content clear of the phone navigation.
+
+**Defects found by the rendered audit and fixed.**
+- Campus announcement actions collapsed to 43px by 1,000px slivers at 360px (a legacy two-column
+  list style); visible labels are now `Edit` and `Archive`, with the title kept for assistive
+  technology.
+- Classroom requests overflowed by 15px at 320px.
+- 9.6px–11px text on timetable cards, request metadata, filter pills and generation counts.
+- Targets below the 44px or 24px floor: roster checkboxes, back links, filter pills, the period
+  select on generation, profile and update links.
+- Conflict Center had two competing validate buttons; the header one only reloaded the draft. It is
+  now `Reload draft`, and `Validate timetable` is the single solid action.
+- Publication state read as stray lowercase text and history showed raw timestamps.
+- Audit Logs was blank before a period was chosen; the sidebar role label was truncated.
+
+**Choices (please confirm).**
+- The dialog is also used for the very first period.
+- Stage 7 links stay visible but inert, including when publication status cannot be loaded; the
+  sidebar still reaches those pages.
+- A locked Stage 5 or 6 still links to an existing draft's AI review and to Saved drafts.
+
+**Rendered check** (temporary stubbed harness with synthetic data, 39 addresses; removed with
+`.claude/launch.json` before the gates). An automated check covered page overflow, text contrast,
+text under 12px, target height, unnamed controls and `h1` count.
+- 360px with a coarse pointer and 1280px with a fine pointer found the defects above; 320px (nine
+  dense screens, coarse) and 1280px were clean after fixes.
+- 1440px and 768px (fine pointer) had one finding, a 21px link, fixed afterwards; those two widths
+  were not rerun. 1280px, run after that fix, was clean.
+- Not re-measured with a coarse pointer after their fix: the profile link and Teacher update links.
+- A forced-failure run on ten screens at 360px (fine pointer) was clean.
+- Not rendered: AI advice results and before/after cards, the publish confirmation step, record
+  editor and calendar forms in detail, roster import and add dialogs, Day and Month schedule views,
+  and the Administrator account page (the harness showed the sign-in artwork instead).
+
+**Gates.** `npm run lint`, `typecheck`, `build`: passed. `check_bundle_budget.mjs`: main entry
+**94,509 bytes** (+6), 3,491 below the 98,000 soft stop and 6,867 below the 101,376 limit.
+`npm run test:web`, run alone: 114 files, **1,330 passed** (+16), 324 s. `git diff --check`: passed
+with line-ending notices. `test:security` and `test:artifacts` were not run.
+
+**Tests.** New `pages/PhaseG2.test.tsx` and `phase-g2-styles.test.ts`. One Stage 5 expectation in
+`GuidedStages.phase-f3.test.tsx` changed by intent: the item link is now asserted in Stage 3.
+
+**Open.** No signed-in institutional run, screen reader, native 200% zoom, physical device or
+browser reduced-motion emulation. Control (3:1) contrast and focus rings were not swept; focus was
+only seen in a few screenshots. Self-review only.
+
+**Rollback.** Revert the modified files and delete the two new tests. No data or schema change.

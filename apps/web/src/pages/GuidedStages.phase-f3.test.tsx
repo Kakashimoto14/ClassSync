@@ -154,13 +154,16 @@ describe('guided stage rail', () => {
     open();
     const generate = await stage(5);
 
-    const fix = await generate.findByRole('link', { name: /Assign an instructor to IT 101/ });
-    expect(fix).toHaveAttribute('href', '/admin/offerings?period=period-a&record=offering-a');
-    expect(generate.getByRole('button', { name: 'Generate schedule' })).toBeDisabled();
-    expect(generate.getByText(/1 item must be fixed first/)).toBeInTheDocument();
     const offerings = await stage(3);
+    const fix = await offerings.findByRole('link', { name: /Assign an instructor to IT 101/ });
+    expect(fix).toHaveAttribute('href', '/admin/offerings?period=period-a&record=offering-a');
     expect(offerings.getByText('Needs attention')).toBeInTheDocument();
-    expect(offerings.getByRole('link', { name: /Assign an instructor/ })).toBeInTheDocument();
+    // Stage 5 summarises in one line instead of repeating the earlier stages' items.
+    expect(generate.queryByRole('link', { name: /Assign an instructor/ })).not.toBeInTheDocument();
+    expect(generate.getByRole('button', { name: 'Generate schedule' })).toBeDisabled();
+    expect(generate.getByRole('button', { name: 'Generate schedule' })).toHaveAccessibleDescription(
+      'Complete the remaining items in Stages 1–4 to unlock generation.',
+    );
   });
 
   it('opens generation once the server says the period is ready', async () => {

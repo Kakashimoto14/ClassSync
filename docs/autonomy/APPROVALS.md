@@ -511,3 +511,24 @@ After Slice F4 reported that the Gateway answered 405 to academic record deletio
 asked "Should I add the missing Gateway DELETE route for academic records?" and the owner answered,
 quoted: "Yes, fix it". Scope: the Gateway route, its tests and the affected documentation. Same
 limits as Phase F: local only; no commit, push, deploy, hosted grant change or live service call.
+
+## 30 November 2026 — UI Polish Pass G1 approval (recorded with the G2 instruction)
+
+Owner instruction, quoted: "Pass G1 is committed on `main` (1,314 web tests passing; main entry
+`94,503 / 101,376` bytes; soft stop `98,000` bytes). All four G1 design choices (outlined
+destructive buttons filling red on hover, 36px pointer / 44px touch targets, shared primitive
+updates across workspaces, and lock icon on Locked pills) are approved—record G1 and G2 approvals
+in `docs/autonomy/APPROVALS.md`."
+
+## 30 November 2026 — UI Polish Pass G2 approval: Admin setup fixes and all workspace screens
+
+Owner instruction, quoted: "Do NOT commit, push, deploy, contact live services, or modify/stage
+`docs/reference/`." Execution scope, quoted: "UI Polish Pass G2 (Create Academic Period / Setup
+Fixes + Every Admin, Teacher & Student Workspace Screen)". Scope: the Setup page fixes (Stage 2
+counts, Create Period in a dialog, Stage 5 summary, Stage 7 locked links, save confirmation, mobile
+bottom clearance), a visual and accessibility audit of every workspace screen, tests, a rendered
+check with a temporary stub harness removed before final gates, and the autonomy documents.
+Guardrails, quoted: "Strict main-entry JS budget (`<= 98,000` soft stop / `<= 101,376` hard
+limit)", "Zero new npm packages" and "All `Ui motion animation` polish MUST be pure CSS
+(`transform`/`opacity` only) with `@media (prefers-reduced-motion: reduce)`". F1–F4 and G1
+contracts are preserved.

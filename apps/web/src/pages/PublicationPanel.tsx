@@ -25,6 +25,17 @@ type Version = {
   created_at: string;
   review: { sections: number; teachers: number; rooms: number; occurrences: number };
 };
+const recorded = (value: string) => {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : new Intl.DateTimeFormat('en-PH', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: 'Asia/Manila',
+      }).format(parsed);
+};
+
 export function PublicationPanel({
   draft,
   source,
@@ -257,7 +268,9 @@ function PublicationContent({
       aria-busy={busy}
     >
       <h2 id="publication-heading">Review and publish</h2>
-      <p role="status">{state.replaceAll('-', ' ')}</p>
+      <p role="status" className="publication-state">
+        {state.replaceAll('-', ' ')}
+      </p>
       {classroomRequest && (
         <p>
           Approved request: {classroomRequest.context.class.subject.code} ·{' '}
@@ -395,7 +408,8 @@ function PublicationContent({
           <ul>
             {versions.map((v) => (
               <li key={v.id}>
-                {v.status} · version {v.revision} · {v.created_at} · {v.actor}
+                {v.status} · version {v.revision} ·{' '}
+                <time dateTime={v.created_at}>{recorded(v.created_at)}</time> · {v.actor}
               </li>
             ))}
           </ul>

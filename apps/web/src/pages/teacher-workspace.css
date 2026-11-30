@@ -47,6 +47,9 @@
   font-size: 0.875rem;
 }
 .teacher-section > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
   justify-self: start;
 }
 

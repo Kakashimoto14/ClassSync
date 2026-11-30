@@ -163,6 +163,9 @@ export function PublicationAuditPage() {
         />
       )}
       {loading && <ClassSyncSkeleton layout="table" label="Loading activity" />}
+      {!period && !error && !periodsError && !loading && (
+        <p className="muted">Choose an academic period to see its recorded activity.</p>
+      )}
       {period && !error && !loading && events.length === 0 && (
         <p role="status">No activity is recorded for this period.</p>
       )}

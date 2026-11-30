@@ -145,11 +145,15 @@
 }
 .session-type {
   color: var(--ink-secondary);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 .session-changed {
   font-weight: 700;
+}
+/* `small` shrinks to 80% of an already small card; keep it at 12px. */
+.generated-session small {
+  font-size: 0.75rem;
 }
 .session-open {
   display: grid;

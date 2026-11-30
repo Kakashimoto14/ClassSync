@@ -133,10 +133,15 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
               setAudience(row.audience);
             }}
           >
-            Edit {row.title}
+            Edit <span className="visually-hidden">{row.title}</span>
           </Button>
-          <Button disabled={busy} variant="ghost" onClick={() => void archive(row)}>
-            Archive {row.title}
+          <Button
+            disabled={busy}
+            variant="ghost"
+            className="quiet-danger"
+            onClick={() => void archive(row)}
+          >
+            Archive <span className="visually-hidden">{row.title}</span>
           </Button>
         </div>
       )}

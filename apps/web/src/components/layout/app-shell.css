@@ -298,6 +298,13 @@
   font-weight: 600;
 }
 
+/* Focused and anchored content stops clear of the phone navigation (WCAG 2.4.11). */
+@media (max-width: 1023px) {
+  html:has(.bottom-nav) {
+    scroll-padding-bottom: calc(var(--bottom-nav-height) + 16px + env(safe-area-inset-bottom));
+  }
+}
+
 @media (min-width: 600px) {
   .workspace-chip {
     display: inline-flex;
@@ -380,6 +387,11 @@
     display: flex;
   }
 
+  /* "Administrator · University" wraps instead of ending in an ellipsis. */
+  .sidebar-user .sidebar-profile small {
+    overflow: visible;
+    white-space: normal;
+  }
   .topbar {
     flex-wrap: nowrap;
     height: var(--header-height);

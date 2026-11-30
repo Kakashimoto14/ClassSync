@@ -74,8 +74,12 @@ export function ConflictCenterPage() {
         title="Conflict center"
         meta={<span>Check a saved timetable against its exact academic snapshot.</span>}
         actions={
-          <Button disabled={!id || loading} onClick={() => setRetry((n) => n + 1)}>
-            Validate selected draft
+          <Button
+            variant="secondary"
+            disabled={!id || loading}
+            onClick={() => setRetry((n) => n + 1)}
+          >
+            Reload draft
           </Button>
         }
       />
@@ -131,6 +135,7 @@ export function ConflictCenterPage() {
             key={draft.id}
             input={draft.input_snapshot}
             assignments={draft.generation_result.assignments}
+            standalone
           />
           <Link
             className="button button--secondary"

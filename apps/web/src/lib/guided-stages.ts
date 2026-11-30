@@ -24,6 +24,8 @@ export interface Stage {
   /** Server readiness issues for this stage, each pointing at the item to fix. */
   blockers: { label: string; to: string }[];
   links: StageLink[];
+  /** Post-publication destinations stay inert until something is published. */
+  linksDisabled?: boolean;
   /** The single next step of Stages 5 and 6. */
   action?: { label: string; to?: string; reason?: string };
 }
@@ -122,6 +124,12 @@ export function buildStages({ snapshot, readiness, drafts, publication }: StageI
   const rooms = of('resources');
   const candidates = rooms.filter((room) => !excluded.has(room.id));
   const verified = candidates.filter(complete);
+  // Summaries count every saved record, as Quick record editing does; only active ones are used.
+  const saved = (kind: AcademicKind, one: string, many?: string) => {
+    const total = snapshot.records.filter((entry) => entry.record.kind === kind).length;
+    const inactive = total - of(kind).length;
+    return `${count(total, one, many)}${inactive ? ` (${inactive} inactive)` : ''}`;
+  };
   const programs = of('programs');
   const subjects = of('subjects');
   const sections = of('sections');
@@ -166,10 +174,10 @@ export function buildStages({ snapshot, readiness, drafts, publication }: StageI
         2,
       ),
       summary: [
-        count(programs.length, 'program'),
-        count(subjects.length, 'subject'),
-        count(sections.length, 'section'),
-        `${faculty.length} faculty`,
+        saved('programs', 'program'),
+        saved('subjects', 'subject'),
+        saved('sections', 'section'),
+        saved('faculty', 'faculty', 'faculty'),
       ].join(' · '),
       blockers: blockers(2),
       links: [
@@ -183,7 +191,7 @@ export function buildStages({ snapshot, readiness, drafts, publication }: StageI
       number: 3,
       title: 'Offerings and enrollments',
       state: state(offerings.length > 0 && offerings.every(complete), 3),
-      summary: `${count(offerings.length, 'offering')} · ${count(students, 'enrolled student')}`,
+      summary: `${saved('offerings', 'offering')} · ${count(students, 'enrolled student')}`,
       blockers: blockers(3),
       links: [link('Subject offerings', 'offerings'), { label: 'Student roster', to: '/admin/students' }],
     },
@@ -202,6 +210,13 @@ export function buildStages({ snapshot, readiness, drafts, publication }: StageI
     },
   ];
 
+  // Stages 0–4 already list their own items, so Stage 5 points at them instead of repeating.
+  const earlier = blocking.filter((item) => item.stage < 5);
+  const unlock =
+    !ready && earlier.length
+      ? `Complete the remaining items in Stages ${earlier.some((item) => item.stage === 0) ? 0 : 1}–4 to unlock generation.`
+      : '';
+
   stages.push({
     number: 5,
     title: 'Generate and AI review',
@@ -215,15 +230,14 @@ export function buildStages({ snapshot, readiness, drafts, publication }: StageI
             ? draft
               ? 'Draft saved · open it for AI review'
               : 'Ready to generate'
-            : `${count(blocking.length, 'item')} must be fixed first`,
-    // Everything outstanding, in lifecycle order, so this one stage is enough to work from.
-    blockers: [...blocking].sort((a, b) => a.stage - b.stage).map(({ label, to }) => ({ label, to })),
+            : unlock || `${count(blocking.length, 'item')} must be fixed first`,
+    blockers: blockers(5),
     links: draft
       ? [{ label: 'AI review of latest draft', to: `${draftHref(draft.id)}#ai-review` }]
       : [],
     action: ready
       ? { label: 'Generate schedule', to: `/admin/ai-scheduling${query}` }
-      : { label: 'Generate schedule', reason: 'Available when readiness passes.' },
+      : { label: 'Generate schedule', reason: unlock ? undefined : 'Available when readiness passes.' },
   });
   stages.push({
     number: 6,
@@ -254,6 +268,7 @@ export function buildStages({ snapshot, readiness, drafts, publication }: StageI
         ? 'Publication status unavailable'
         : 'Begins after the first publication',
     blockers: [],
+    linksDisabled: !published,
     links: [
       { label: 'Room change requests', to: '/admin/requests' },
       { label: 'Room issue triage', to: '/admin/requests?tab=issues' },

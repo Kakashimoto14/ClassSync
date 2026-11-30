@@ -177,6 +177,65 @@
   box-shadow: none;
 }
 
+/* Create period dialog. It is portalled, so it cannot inherit the page's checkbox row. */
+.academic-create-period.modal-body {
+  gap: 14px;
+}
+.academic-create-period .academic-checkbox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control-h);
+}
+.academic-create-period .modal-actions {
+  margin: 0;
+}
+.academic-create-period p {
+  margin: 0;
+}
+
+/* Inline save confirmation. The live region stays mounted while empty. */
+.save-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--status-success-border);
+  border-radius: var(--radius-control);
+  background: var(--status-success-soft);
+  color: var(--status-success-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  scroll-margin-block: 96px;
+}
+.save-notice > svg {
+  flex-shrink: 0;
+}
+.save-notice--empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .save-notice:not(.save-notice--empty) {
+    animation: save-notice-in var(--dur-med) var(--ease-out);
+  }
+}
+@keyframes save-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
 .required-badge {
   display: inline-flex;
   align-items: center;

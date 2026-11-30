@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { CheckCircle2 } from 'lucide-react';
 import { Button } from '../components/ui/Button';
+import { Modal } from '../components/ui/Modal';
+import { AlertBanner } from '../components/ui/AlertBanner';
 import { PageHeader } from '../components/layout/PageHeader';
 import { CommandBar, CommandField } from '../components/layout/CommandBar';
 import { MetaDetails } from '../components/layout/MetaDetails';
@@ -102,6 +105,7 @@ function ManagementContent({
   const [loading, setLoading] = useState(() => !isCached());
   const [busy, setBusy] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [title, setTitle] = useState('AY 2026-2027 · 1st Semester');
   const [includeCatalog, setIncludeCatalog] = useState(true);
   const [recordFilter, setRecordFilter] = useState<'all' | 'active' | 'inactive'>('all');
@@ -211,19 +215,28 @@ function ManagementContent({
     if (active.current || !title.trim()) return;
     active.current = true;
     setBusy(true);
-    setError('');
+    setCreateError('');
     try {
       const saved = await createAcademicPeriod({
         title: title.trim(),
         include_cdm_catalog: includeCatalog,
       });
+      setCreateOpen(false);
       onPeriod(saved.period.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save academic period.');
+      setCreateError(e instanceof Error ? e.message : 'Could not save academic period.');
     } finally {
       active.current = false;
       setBusy(false);
     }
+  }
+  function openCreate() {
+    setCreateError('');
+    setCreateOpen(true);
+  }
+  function closeCreate() {
+    // A save in flight owns the dialog, so its result is never lost.
+    if (!active.current) setCreateOpen(false);
   }
   async function readiness() {
     if (!snapshot || active.current) return;
@@ -311,7 +324,7 @@ function ManagementContent({
       </CommandField>
       {setupLanding && (
         <div className="command-bar__end">
-          <Button variant="secondary" disabled={busy} onClick={() => setCreateOpen((v) => !v)}>
+          <Button variant="secondary" disabled={busy} aria-haspopup="dialog" onClick={openCreate}>
             New academic period
           </Button>
         </div>
@@ -414,7 +427,7 @@ function ManagementContent({
             meta={<span>{periodLabel(snapshot.period)}</span>}
             actions={
               <>
-                <Button variant="ghost" disabled={busy} onClick={() => setCreateOpen((v) => !v)}>
+                <Button variant="ghost" disabled={busy} aria-haspopup="dialog" onClick={openCreate}>
                   New academic period
                 </Button>
                 {readinessActions}
@@ -447,7 +460,7 @@ function ManagementContent({
           }}
         />
       )}
-      {(!hasSelectedPeriod || createOpen || loading) && !(loadError && !periods.length) && (
+      {(!hasSelectedPeriod || loading) && !(loadError && !periods.length) && (
       <section className="workspace-card">
         {!hasSelectedPeriod && (
           <div className="academic-start">
@@ -478,12 +491,12 @@ function ManagementContent({
                 </select>
               </label>
               {periods.length > 0 && (
-                <Button disabled={busy} onClick={() => setCreateOpen((v) => !v)}>
+                <Button variant="secondary" disabled={busy} aria-haspopup="dialog" onClick={openCreate}>
                   New academic period
                 </Button>
               )}
-              {!createOpen && !periods.length && !loading && !error && !loadError && (
-                <Button disabled={busy} onClick={() => setCreateOpen(true)}>
+              {!periods.length && !loading && !error && !loadError && (
+                <Button disabled={busy} aria-haspopup="dialog" onClick={openCreate}>
                   Create Academic Period
                 </Button>
               )}
@@ -524,9 +537,11 @@ function ManagementContent({
         )}
         <WakingNotice show={waking} />
         {loading && <ClassSyncSkeleton label="Loading academic records" />}
-        {createOpen && (
-          <form className="academic-create-period" onSubmit={create}>
-            <h2>Create academic period</h2>
+      </section>
+      )}
+      {createOpen && (
+        <Modal title="Create academic period" onClose={closeCreate}>
+          <form className="modal-body academic-create-period" onSubmit={create}>
             <label>
               Academic period title <span className="academic-field-indicator" aria-hidden="true">Required</span>
               <input
@@ -543,32 +558,28 @@ function ManagementContent({
                 type="checkbox"
                 checked={includeCatalog}
                 disabled={busy}
+                aria-describedby="academic-catalog-help"
                 onChange={(e) => setIncludeCatalog(e.target.checked)}
               />
               Include the supplied program and room catalog <span className="academic-field-indicator" aria-hidden="true">Optional</span>
             </label>
-            <p className="muted">
-              No subjects, faculty, sections, operating hours or room capacities are invented. A
-              catalog entry does not establish availability or curriculum.
+            <p className="muted" id="academic-catalog-help">
+              Adds program and room names only; availability, capacity and curriculum stay
+              unconfirmed.
             </p>
-            <div className="draft-actions">
+            {createError && (
+              <AlertBanner title="Period not created">{createError}</AlertBanner>
+            )}
+            <div className="modal-actions">
+              <Button type="button" variant="secondary" disabled={busy} onClick={closeCreate}>
+                Cancel
+              </Button>
               <Button type="submit" disabled={busy || !title.trim()} loading={busy}>
                 {busy ? 'Creating period…' : 'Create Period'}
               </Button>
-              {periods.length > 0 && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => setCreateOpen(false)}
-                >
-                  Cancel
-                </Button>
-              )}
             </div>
           </form>
-        )}
-      </section>
+        </Modal>
       )}
       {hasSelectedPeriod && !snapshot && (
         <CommandBar label="Period selection">{periodControls}</CommandBar>
@@ -751,7 +762,13 @@ function ManagementContent({
               )}
             </section>
           )}
-          <p role="status" tabIndex={-1} ref={feedback}>
+          <p
+            role="status"
+            tabIndex={-1}
+            ref={feedback}
+            className={notice ? 'save-notice' : 'save-notice save-notice--empty'}
+          >
+            {notice && <CheckCircle2 size={18} aria-hidden="true" />}
             {notice}
           </p>
           {!setupLanding && (

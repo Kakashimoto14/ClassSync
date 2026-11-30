@@ -310,8 +310,8 @@ export function AcademicStudentRosterPage() {
           {
             header: 'Select',
             unlabelled: true,
-            head: <input type="checkbox" aria-label="Select all students on this page" checked={pageSelected} disabled={busy} onChange={(event) => toggle(pageIds, event.target.checked)}/>,
-            cell: (item) => <input type="checkbox" aria-label={`Select ${item.student_id}`} checked={selected.includes(item.student_id)} disabled={busy} onChange={(event) => toggle([item.student_id], event.target.checked)}/>,
+            head: <label className="student-roster-check"><input type="checkbox" aria-label="Select all students on this page" checked={pageSelected} disabled={busy} onChange={(event) => toggle(pageIds, event.target.checked)}/></label>,
+            cell: (item) => <label className="student-roster-check"><input type="checkbox" aria-label={`Select ${item.student_id}`} checked={selected.includes(item.student_id)} disabled={busy} onChange={(event) => toggle([item.student_id], event.target.checked)}/></label>,
           },
           {
             header: 'Student',

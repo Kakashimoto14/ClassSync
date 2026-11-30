@@ -16,6 +16,19 @@
   height: 18px;
   accent-color: var(--brand-crimson);
 }
+/* The label is the hit area: 44px under a coarse pointer around an 18px box. */
+.student-roster-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-h);
+  min-height: var(--control-h);
+  cursor: pointer;
+}
+/* Outranks the stacked-row `min-width: 0` on narrow screens. */
+.student-roster .data-table .table td > .student-roster-check {
+  min-width: var(--control-h);
+}
 .student-roster-name strong {
   display: block;
 }

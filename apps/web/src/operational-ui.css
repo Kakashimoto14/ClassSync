@@ -189,7 +189,7 @@ details[open] > summary::after {
 .admin-screen-header p:last-child { margin: 5px 0 0; color: var(--ink-soft); font-size: 13px; }
 .admin-screen-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .admin-filter-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.admin-filter-pills button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-soft); cursor: pointer; font: inherit; font-size: 12px; }
+.admin-filter-pills button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--control-h); padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-soft); cursor: pointer; font: inherit; font-size: 12px; }
 .admin-filter-pills button[aria-pressed='true'] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 650; }
 .admin-filter-pills button span { display: inline-grid; min-width: 19px; height: 19px; place-items: center; padding: 0 5px; border-radius: 999px; background: var(--canvas); color: var(--ink); }
 .admin-empty { margin: 0; color: var(--ink-soft); }
@@ -202,7 +202,7 @@ details[open] > summary::after {
 .ux-generation-flow { width: min(100%, 1440px); max-width: 1440px; gap: 12px; }
 .ux-generation-flow > .ux-generation-setup { display: grid; gap: 12px; padding: 16px; }
 .ux-generation-flow > .ux-generation-setup > label { max-width: 400px; }
-.ux-generation-flow > .ux-generation-setup > label select { min-height: 40px; }
+.ux-generation-flow > .ux-generation-setup > label select { min-height: max(40px, var(--control-h)); }
 .ux-generation-flow > .button,.ux-generation-flow > a.button { width: fit-content; }
 .ux-generation-flow .readiness-resolve { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .ux-generation-flow .readiness-resolve .button { width: fit-content; }
@@ -220,7 +220,7 @@ details[open] > summary::after {
 .admin-request-card__header h2 { margin: 6px 0 0; font-size: 16px; overflow-wrap: anywhere; }
 .admin-request-card__date { color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
 .admin-request-metadata { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.admin-request-metadata span { display: inline-flex; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink-soft); font-size: 11px; }
+.admin-request-metadata span { display: inline-flex; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink-soft); font-size: 12px; }
 .admin-request-card__reason { grid-column: 1 / -1; margin: 0; color: var(--ink-soft); font-size: 13px; }
 .admin-request-card > div:not(.admin-request-metadata) { grid-column: 1 / -1; display: grid; gap: 8px; }
 .admin-request-card textarea { max-width: 640px; }
@@ -236,7 +236,7 @@ details[open] > summary::after {
 .admin-notification-row { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; padding: 12px 14px; }
 .admin-notification-row h2 { margin: 0 0 4px; font-size: 14px; }
 .admin-notification-row p { margin: 0; color: var(--ink-soft); font-size: 12px; }
-.admin-notification-marker,.admin-notification-source { color: var(--ink-soft); font-size: 11px; white-space: nowrap; }
+.admin-notification-marker,.admin-notification-source { color: var(--ink-soft); font-size: 12px; white-space: nowrap; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .admin-request-card:hover,.admin-notification-row:hover,.admin-requests > .request-summary:hover { border-color: color-mix(in srgb, var(--primary) 38%, var(--line)); box-shadow: var(--shadow-sm); transform: translateY(-1px); }
 }
@@ -272,7 +272,7 @@ details[open] > summary::after {
 @media (max-width: 390px) {
 
   .admin-filter-pills { gap: 4px; }
-  .admin-filter-pills button { padding-inline: 8px; font-size: 11px; }
+  .admin-filter-pills button { padding-inline: 8px; }
 }
 @media (min-width: 1024px) {
   .admin-overview-content {

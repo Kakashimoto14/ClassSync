@@ -104,7 +104,9 @@ export function GuidedStageRail({
               {labels[stage.state]}
             </StatusBadge>
           </div>
-          <p className="guided-stage__summary">{stage.summary}</p>
+          <p className="guided-stage__summary" id={`stage-${stage.number}-summary`}>
+            {stage.summary}
+          </p>
           {stage.number === 0 &&
             (snapshot.period.calendar && !editCalendar ? (
               <Button variant="ghost" onClick={() => setEditCalendar(true)}>
@@ -142,19 +144,31 @@ export function GuidedStageRail({
                   </Link>
                 ) : (
                   <>
-                    <Button variant="secondary" disabled aria-describedby={`stage-${stage.number}-why`}>
+                    <Button
+                      variant="secondary"
+                      disabled
+                      aria-describedby={`stage-${stage.number}-${stage.action.reason ? 'why' : 'summary'}`}
+                    >
                       {stage.action.label}
                     </Button>
-                    <span id={`stage-${stage.number}-why`} className="muted">
-                      {stage.action.reason}
-                    </span>
+                    {stage.action.reason && (
+                      <span id={`stage-${stage.number}-why`} className="muted">
+                        {stage.action.reason}
+                      </span>
+                    )}
                   </>
                 ))}
               {stage.links.map((item) => (
                 <span className="guided-stage__link" key={item.label}>
-                  <Link className="text-action" to={item.to}>
-                    {item.label}
-                  </Link>
+                  {stage.linksDisabled ? (
+                    <span role="link" aria-disabled="true" className="guided-stage__locked">
+                      {item.label}
+                    </span>
+                  ) : (
+                    <Link className="text-action" to={item.to}>
+                      {item.label}
+                    </Link>
+                  )}
                   {!!item.required && (
                     <span className="required-badge">{item.required} required</span>
                   )}

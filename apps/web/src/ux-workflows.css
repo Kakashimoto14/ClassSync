@@ -269,6 +269,12 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+/* Four 12px labels need two columns below 375px. */
+@media (max-width: 374px) {
+  .ux-generation-setup .ux-scope-stats.ux-scope-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 767px) {
   .ux-generation-setup .ux-scope-stats {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -276,7 +282,9 @@
   }
   .ux-generation-setup .ux-scope-stats > span {
     padding: 10px 6px;
-    font-size: 11px;
+    font-size: 12px;
+    overflow-wrap: break-word;
+    min-width: 0;
   }
   .ux-calendar .calendar-toolbar h2 {
     font-size: 17px;

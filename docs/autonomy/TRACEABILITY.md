@@ -1,5 +1,21 @@
 # Requirements -> implementation -> evidence
 
+### 30 November 2026 — UI Polish Pass G2
+
+| Requirement | Implementation / evidence | Current status |
+| --- | --- | --- |
+| Stage 2 shows the real saved counts | `guided-stages.ts`; `PhaseG2.test.tsx` | VERIFIED by Vitest and harness render; live data not inspected |
+| Create Period never competes with Validate Readiness | `AcademicManagementPage.tsx`; same test | VERIFIED by Vitest and harness render |
+| Stage 5 one-line summary | `guided-stages.ts`, `GuidedStageRail.tsx`; same test, `GuidedStages.phase-f3.test.tsx` | VERIFIED by Vitest and harness render |
+| Stage 7 inert until first publication | same files; `PhaseG2.test.tsx` | VERIFIED by Vitest and harness render |
+| Inline save notice, motion only when allowed | `academic-setup.css`; `phase-g2-styles.test.ts` | VERIFIED by source test and harness render; reduced motion not emulated |
+| Content clear of the phone navigation | `app-shell.css`; same test | End-of-page clearance measured; scroll padding IMPLEMENTED-UNVERIFIED in a browser |
+| No horizontal page overflow on workspace screens | `triage.css` and others; same test | VERIFIED by harness sweep at the widths listed in STATUS; unrendered states listed there |
+| Text and target-size floors | workspace CSS, roster checkbox label | Partly VERIFIED: some coarse-pointer fixes not re-measured |
+| Short announcement actions, one Conflict Center action | `AnnouncementsPage.tsx`, `ConflictCenterPage.tsx`, `TimetableValidation.tsx`; `PhaseG2.test.tsx` | VERIFIED by Vitest |
+| Main entry at most 98,000 bytes | budget script | VERIFIED: 94,509 bytes |
+| Screen reader, native 200% zoom, signed-in run | none | PLANNED |
+
 ### 29 November 2026 — Phase F addendum
 
 | Requirement | Implementation / evidence | Current status |

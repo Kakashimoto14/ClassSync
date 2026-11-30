@@ -85,6 +85,21 @@
   min-height: var(--control-h, 36px);
 }
 
+.guided-stage__locked {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h, 36px);
+  /* Secondary ink keeps 4.5:1 on the tinted current stage as well as on white. */
+  color: var(--ink-secondary, #334155);
+  opacity: 0.8;
+  cursor: not-allowed;
+}
+
+/* Anchored stages land clear of the sticky header. */
+.guided-stage {
+  scroll-margin-top: 96px;
+}
+
 .guided-stage .academic-calendar {
   width: 100%;
   min-width: 0;

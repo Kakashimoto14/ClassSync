@@ -21,7 +21,18 @@
   margin: 0;
 }
 .triage .move-pill {
+  min-width: 0;
+  max-width: 100%;
   background: var(--surface-subtle);
+  /* Long room names wrap instead of pushing the page past 320px. */
+  white-space: normal;
+}
+.triage .admin-request-card > div,
+.triage .admin-request-card > div > * {
+  min-width: 0;
+}
+.triage .admin-request-card > div:not(.admin-request-metadata) {
+  grid-template-columns: minmax(0, 1fr);
 }
 .triage-issue-link {
   justify-self: start;
@@ -43,6 +54,10 @@
 }
 .notice-list > article:last-child {
   border-bottom: 0;
+}
+/* The legacy preview list reserves an icon column; these notices have none. */
+.triage .notice-list > article {
+  grid-template-columns: minmax(0, 1fr);
 }
 .notice-list h2 {
   margin: 0;

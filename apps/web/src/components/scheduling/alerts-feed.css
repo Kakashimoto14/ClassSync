@@ -49,13 +49,10 @@
 .alert-entry__body {
   white-space: pre-wrap;
 }
+/* 36px for a mouse, 44px under a coarse pointer, through --control-h. */
 .alert-entry :is(a, .text-action) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
   justify-self: start;
-}
-@media (pointer: coarse) {
-  .alert-entry :is(a, .text-action) {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--control-h);
-  }
 }

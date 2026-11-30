@@ -14,10 +14,14 @@ import { useFailure } from '../lib/failure';
 export function IndependentValidation({
   input,
   assignments,
+  standalone = false,
 }: {
   input: GenerationInput;
   assignments: GenerationResult['assignments'];
+  /** The Conflict Center: this check is the page's main section and action. */
+  standalone?: boolean;
 }) {
+  const Heading = standalone ? 'h2' : 'h3';
   const [result, setResult] = useState<ValidationResult | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useFailure();
@@ -37,8 +41,13 @@ export function IndependentValidation({
   return (
     <section className="workspace-card ux-validation">
       <div className="ux-section-heading">
-        <h3>Independent conflict check</h3>
-        <Button variant="secondary" loading={busy} disabled={busy} onClick={validate}>
+        <Heading>Independent conflict check</Heading>
+        <Button
+          variant={standalone ? 'primary' : 'secondary'}
+          loading={busy}
+          disabled={busy}
+          onClick={validate}
+        >
           {busy ? 'Checking constraints…' : 'Validate timetable'}
         </Button>
       </div>
