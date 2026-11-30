@@ -18,7 +18,7 @@ export function IndependentValidation({
 }: {
   input: GenerationInput;
   assignments: GenerationResult['assignments'];
-  /** The Conflict Center: this check is the page's main section and action. */
+  /** The Conflict Center: this check is a main section; the AI action there is the solid one. */
   standalone?: boolean;
 }) {
   const Heading = standalone ? 'h2' : 'h3';
@@ -43,7 +43,7 @@ export function IndependentValidation({
       <div className="ux-section-heading">
         <Heading>Independent conflict check</Heading>
         <Button
-          variant={standalone ? 'primary' : 'secondary'}
+          variant="secondary"
           loading={busy}
           disabled={busy}
           onClick={validate}
@@ -52,8 +52,8 @@ export function IndependentValidation({
         </Button>
       </div>
       <p className="muted">
-        Deterministic backend validation of this exact snapshot. No AI explanation or automatic
-        resolution.
+        Deterministic backend validation of this exact snapshot. This check uses no AI and changes
+        nothing.
       </p>
       <FailureBanner failure={error} />
       {result && (

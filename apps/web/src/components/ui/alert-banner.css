@@ -35,3 +35,37 @@
   flex: 0 0 auto;
   margin-top: 2px;
 }
+
+/* Form field errors (lib/field-errors). */
+span.field-error {
+  display: block;
+  margin: 4px 0 0;
+  color: var(--status-danger-ink, #991b1b);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+label:has(> input[type='checkbox'] ~ span.field-error) {
+  flex-wrap: wrap;
+}
+label > input[type='checkbox'] ~ span.field-error {
+  flex-basis: 100%;
+}
+:is(input, select, textarea)[aria-invalid='true'] {
+  border-color: #dc2626;
+  box-shadow: 0 0 0 1px #dc2626;
+}
+:is(input, select, textarea)[aria-invalid='true']:focus-visible {
+  outline: 3px solid var(--focus-ring, #1e40af);
+  outline-offset: 2px;
+}
+
+/* The fixed phone navigation must never cover a form's alerts or its Save button. */
+@media (max-width: 1023px) {
+  form:has(button[type='submit']) {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+  form :is(input, select, textarea, button[type='submit'], .alert-banner, .field-error) {
+    scroll-margin-bottom: calc(var(--bottom-nav-height, 64px) + 32px + env(safe-area-inset-bottom));
+  }
+}

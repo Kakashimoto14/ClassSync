@@ -40,9 +40,15 @@ export function useAuthorityKey() {
   const { state } = useUniversitySession();
   if (state.status !== 'authorized')
     return `preview:${readPreviewSessionState()?.startedAt ?? 0}`;
-  const member = state.membership;
-  return [member.uid, member.tenant_id, member.role, member.membership_revision].join(':');
+  return membershipKey(state.membership);
 }
+
+export const membershipKey = (member: {
+  uid: string;
+  tenant_id: string;
+  role: string;
+  membership_revision: number | string;
+}) => [member.uid, member.tenant_id, member.role, member.membership_revision].join(':');
 
 export const isDenied = (error: unknown) =>
   [401, 403].includes((error as { status?: number } | null)?.status ?? 0);
@@ -59,3 +65,16 @@ export function useSlow(active: boolean) {
   }, [active]);
   return active && slow;
 }
+
+/** When this browser last changed academic or publication data; older cached lists are stale. */
+let writtenAt = 0;
+export const markAcademicWrite = () => {
+  writtenAt = Date.now();
+};
+export const academicWrittenAt = () => writtenAt;
+
+export const PERIODS_STALE_MS = 5 * 60_000;
+
+/** Five minutes of freshness, cut short by any later write from this browser. */
+export const periodsStaleTime = (query: { state: { dataUpdatedAt: number } }) =>
+  query.state.dataUpdatedAt <= writtenAt ? 0 : PERIODS_STALE_MS;

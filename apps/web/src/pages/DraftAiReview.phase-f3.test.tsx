@@ -107,7 +107,7 @@ it('offers a searchable class picker instead of listing every session', () => {
 it('shows the model, an AI-Analyzed badge, metrics and the rationale', async () => {
   vi.mocked(api.requestDraftAdvice).mockResolvedValue(health as never);
   open();
-  fireEvent.click(screen.getByRole('button', { name: 'Analyze whole draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Run Gemini AI Campus Analysis' }));
 
   const result = await screen.findByRole('region', { name: 'Whole-draft analysis' });
   expect(within(result).getByText('AI-Analyzed')).toBeInTheDocument();
@@ -131,7 +131,7 @@ it.each([
     findings: [{ ...health.findings[0], rationale: null }],
   } as never);
   open();
-  fireEvent.click(screen.getByRole('button', { name: 'Analyze whole draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Run Gemini AI Campus Analysis' }));
 
   const result = await screen.findByRole('region', { name: 'Whole-draft analysis' });
   expect(within(result).getByText('Deterministic Fallback')).toBeInTheDocument();
@@ -145,9 +145,9 @@ it('shows a before and after card and applies it as a new draft without reloadin
     kind === 'health' ? health : conflict) as unknown as typeof api.requestDraftAdvice);
   vi.mocked(api.saveDraftRevision).mockResolvedValue({ id: 'draft-2' } as never);
   open();
-  fireEvent.click(screen.getByRole('button', { name: 'Analyze whole draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Run Gemini AI Campus Analysis' }));
   // A finding leads straight to the validated moves for its class.
-  fireEvent.click(await screen.findByRole('button', { name: 'Find a better slot' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Find a better slot/ }));
 
   const card = await screen.findByRole('article', { name: 'Validated move 1' });
   expect(api.requestDraftAdvice).toHaveBeenLastCalledWith('draft-1', 'conflict', {
@@ -156,8 +156,8 @@ it('shows a before and after card and applies it as a new draft without reloadin
   expect(card).toHaveTextContent(`${rooms[0].name} → ${rooms[1].name}`);
   expect(card).toHaveTextContent('Wed 10:00');
   expect(card).toHaveTextContent('Closes the long gap.');
-  expect(card).toHaveTextContent('Validated · no hard conflicts');
-  fireEvent.click(within(card).getByRole('button', { name: 'Apply as new draft' }));
+  expect(card).toHaveTextContent('Deterministically Verified · 0 New Conflicts');
+  fireEvent.click(within(card).getByRole('button', { name: 'Apply AI Suggestion' }));
 
   await waitFor(() =>
     expect(screen.getByTestId('location')).toHaveTextContent(

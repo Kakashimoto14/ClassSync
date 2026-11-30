@@ -444,3 +444,18 @@ The Administrator popover and active secondary screen dimensions have fresh foll
 | Administrator deletes an unreferenced academic record (FR-08) | `gateway/app/main.py`; `test_academic_record_proxy.py` | VERIFIED locally; hosted grant and live click IMPLEMENTED-UNVERIFIED |
 | Only Administrators; malformed targets refused | same test | VERIFIED locally |
 | In-use, stale and archived records refused; deletion audited | `postgres_repository.py` (unchanged); `test_record_delete_postgres_runtime.py` | VERIFIED against local PostgreSQL |
+
+### 1 December 2026 — Pass G3
+
+| Requirement | Implementation / evidence | Current status |
+| --- | --- | --- |
+| One cached `periods` read per list | `admin-queries.ts`, `use-schedule-workspace.ts`; `prefetch.phase-g3.test.ts` | VERIFIED locally; live request count UNVERIFIED |
+| Sibling tabs warmed on idle and intent | `prefetch.ts`, `prefetch-tabs.ts`, `AppShell.tsx`; `prefetch.phase-g3`, `AppShell.phase-g3` tests | VERIFIED locally; timing not measured |
+| Invalid fields expanded, marked, focused, cleared | `field-errors.ts`; `PhaseG3.test.tsx`; stub render | VERIFIED locally; screen reader UNVERIFIED |
+| Server 422 mapped to fields without echoing values | `gateway/app/main.py`; `test_public_error_envelopes.py`; `PhaseG3.test.tsx` | VERIFIED locally; hosted IMPLEMENTED-UNVERIFIED |
+| Curriculum provenance collapsed | `CurriculumSelection.tsx`; `PhaseG3.test.tsx` | VERIFIED locally |
+| Turnstile alert clears on success | `InstitutionalEntrance.tsx`; `PhaseG3.test.tsx` | VERIFIED with stub; real Turnstile UNVERIFIED |
+| Google popup opener policy | `vercel.json`; `security-headers.test.ts` | VERIFIED in source; deployed behaviour UNVERIFIED |
+| Branded link text, address in plain text only | `email_templates.py`; `test_email_templates.py` | VERIFIED locally; inbox placement UNVERIFIED |
+| Gemini spotlight, insight and diff cards, honest fallback | `DraftAiReview.tsx`, `AiSpotlight.tsx`; `PhaseG3`, `DraftAiReview.phase-f3` tests | VERIFIED with mocked Gemini; live Gemini UNVERIFIED |
+| Main entry within 98,000 / 101,376 bytes; no new package | 95,231 bytes (+722); `package.json` unchanged | VERIFIED locally |

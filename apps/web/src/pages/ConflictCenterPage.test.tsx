@@ -38,6 +38,7 @@ it('explains the empty state and routes admins to generation or setup', async ()
     'href',
     '/admin/academic',
   );
-  expect(screen.getByText(/language-model explanations are not enabled/i)).toBeInTheDocument();
+  // Pass G3: Gemini may suggest moves here; validation itself stays deterministic.
+  expect(screen.getByText(/Gemini only suggests moves/i)).toBeInTheDocument();
   expect(screen.queryByText('Planned AI assistance')).not.toBeInTheDocument();
 });

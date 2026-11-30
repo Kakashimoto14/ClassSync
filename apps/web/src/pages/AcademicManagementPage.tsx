@@ -13,7 +13,6 @@ import {
   checkAcademicReadiness,
   createAcademicPeriod,
   deleteAcademicRecord,
-  listAcademicPeriods,
   loadAcademicPeriod,
   saveAcademicRecord,
   type AcademicKind,
@@ -35,6 +34,9 @@ import { isDenied, useAppQueryClient, useAuthorityKey, useSlow } from '../lib/ap
 import { InlineError } from '../components/ui/InlineError';
 import { provisionalCdmRooms } from '../data/cdm-room-inventory';
 import { INSTITUTES, programScope, type ScopedRecord } from '../lib/program-scope';
+import { fetchPeriods, periodsKey as periodsKeyFor } from '../lib/admin-queries';
+import { markAcademicWrite } from '../lib/app-query';
+import { useFieldErrors } from '../lib/field-errors';
 const schedulingSandboxEnabled = appMode !== 'presentation';
 
 export function AcademicManagementPage({
@@ -78,6 +80,7 @@ function ManagementContent({
   periodId: string;
   onPeriod: (id: string) => void;
 }) {
+  const fields = useFieldErrors();
   const location = useLocation();
   const [params] = useSearchParams();
   const linkedRecord = params.get('record');
@@ -85,12 +88,13 @@ function ManagementContent({
   // Reads are cached per signed-in identity so returning here paints at once.
   const client = useAppQueryClient();
   const authority = useAuthorityKey();
-  const periodsKey = ['admin', authority, 'academic-periods'];
+  const periodsKey = periodsKeyFor(authority);
   const snapshotKey = ['admin', authority, 'academic-period', periodId];
   const isCached = () =>
     !!client.getQueryData(periodsKey) && (!periodId || !!client.getQueryData(snapshotKey));
   const [periods, setPeriods] = useState<AcademicPeriod[]>(
-    () => client.getQueryData<AcademicPeriod[]>(periodsKey) ?? [],
+    () =>
+      client.getQueryData<{ periods: AcademicPeriod[] }>(periodsKey)?.periods ?? [],
   );
   const [snapshot, setSnapshot] = useState<AcademicSnapshot | null>(
     () => client.getQueryData<AcademicSnapshot>(snapshotKey) ?? null,
@@ -132,10 +136,9 @@ function ManagementContent({
     if (!warm) setLoading(true);
     setError('');
     setLoadError('');
-    const periodsRequest = listAcademicPeriods(true)
+    const periodsRequest = fetchPeriods(client, authority, true, periodId)
       .then((data) => {
         if (!ignore) {
-          client.setQueryData(periodsKey, data.periods);
           setPeriods(data.periods);
           if (periodId && !data.periods.some((period) => period.id === periodId)) {
             onPeriod(data.periods[0]?.id ?? '');
@@ -221,10 +224,12 @@ function ManagementContent({
         title: title.trim(),
         include_cdm_catalog: includeCatalog,
       });
+      markAcademicWrite();
       setCreateOpen(false);
       onPeriod(saved.period.id);
     } catch (e) {
-      setCreateError(e instanceof Error ? e.message : 'Could not save academic period.');
+      if (!fields.place(e))
+        setCreateError(e instanceof Error ? e.message : 'Could not save academic period.');
     } finally {
       active.current = false;
       setBusy(false);
@@ -456,7 +461,8 @@ function ManagementContent({
             setLoadError('');
             setError('');
             setLoading(true);
-            setRetry((n) => n + 1);
+            markAcademicWrite();
+                setRetry((n) => n + 1);
           }}
         />
       )}
@@ -541,10 +547,16 @@ function ManagementContent({
       )}
       {createOpen && (
         <Modal title="Create academic period" onClose={closeCreate}>
-          <form className="modal-body academic-create-period" onSubmit={create}>
+          <form
+            className="modal-body academic-create-period"
+            ref={fields.ref}
+            noValidate
+            onSubmit={fields.submit(create)}
+          >
             <label>
               Academic period title <span className="academic-field-indicator" aria-hidden="true">Required</span>
               <input
+                name="title"
                 required
                 maxLength={160}
                 placeholder="AY 2026-2027 · 1st Semester"
@@ -574,7 +586,7 @@ function ManagementContent({
               <Button type="button" variant="secondary" disabled={busy} onClick={closeCreate}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={busy || !title.trim()} loading={busy}>
+              <Button type="submit" disabled={busy} loading={busy}>
                 {busy ? 'Creating period…' : 'Create Period'}
               </Button>
             </div>
@@ -592,7 +604,8 @@ function ManagementContent({
             onClick={() => {
               setError('');
               setLoading(true);
-              setRetry((n) => n + 1);
+              markAcademicWrite();
+                setRetry((n) => n + 1);
             }}
           >
             Reload academic data
@@ -635,6 +648,7 @@ function ManagementContent({
                 setSnapshot(null);
                 setLoading(true);
                 setError('');
+                markAcademicWrite();
                 setRetry((n) => n + 1);
               }}
               onSaved={(next) => {
@@ -656,6 +670,7 @@ function ManagementContent({
                 setSnapshot(null);
                 setLoading(true);
                 setError('');
+                markAcademicWrite();
                 setRetry((n) => n + 1);
               }}
               onSaved={(next) => {

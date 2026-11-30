@@ -7,16 +7,26 @@ from html import escape
 from urllib.parse import quote
 
 
+def _portal_label(verify: bool) -> str:
+    """Names the destination in place of a printed address; the text part keeps the address."""
+    kind = "Account Verification" if verify else "Password Reset"
+    return f"Open your ClassSync {kind} Portal"
+
+
 def render_email_action_email(mode: str, action_url: str) -> tuple[str, str]:
     if mode not in {"verifyEmail", "resetPassword"}:
         raise ValueError("Unsupported account email action")
     verify = mode == "verifyEmail"
     title = "Verify your email" if verify else "Reset your password"
     button = "Verify email address" if verify else "Reset password"
+    # Both modes share one structure and near-identical length, so mail filters treat them alike.
     explanation = (
-        "Confirm this email address to continue setting up your ClassSync account."
-        if verify else "Choose a new password for your ClassSync account."
+        "Use the button below to confirm the email address of your ClassSync account."
+        if verify else "Use the button below to choose a new ClassSync password."
     )
+    portal = _portal_label(verify)
+    closing = "If you did not request this, you can ignore this email."
+    help_line = "Need help? Contact the Office of the Registrar."
     safe_url = escape(action_url, quote=True)
     html = f"""<!doctype html>
 <html lang="en"><body style="margin:0;padding:24px 12px;background:#F8FAFC;color:#1E293B;font-family:Arial,Helvetica,sans-serif">
@@ -28,12 +38,13 @@ def render_email_action_email(mode: str, action_url: str) -> tuple[str, str]:
 <tr><td style="padding:28px"><h1 style="margin:0 0 10px;font-size:22px;color:#0F172A">{title}</h1>
 <p style="margin:0 0 22px;color:#475569;font-size:14px;line-height:1.6">{explanation}</p>
 <p style="margin:0 0 18px;text-align:center"><a href="{safe_url}" style="display:inline-block;padding:12px 26px;border-radius:9px;background:#7A1C32;color:#FFFFFF;font-size:14px;font-weight:bold;text-decoration:none">{button}</a></p>
-<p style="margin:0;color:#475569;font-size:12px;line-height:1.6;word-break:break-all">Button not working? Open this address in your browser:<br/><a href="{safe_url}" style="color:#7A1C32">{safe_url}</a></p></td></tr>
-<tr><td align="center" style="padding:17px 24px;background:#F8FAFC;border-top:1px solid #F1F5F9;color:#64748B;font-size:11px">ClassSync · Academic &amp; Scheduling Services<br/>If you did not request this, you can ignore this email.</td></tr>
+<p style="margin:0 0 10px;color:#475569;font-size:12px;line-height:1.6">Button not working? <a href="{safe_url}" style="color:#7A1C32">{portal}</a></p>
+<p style="margin:0;color:#475569;font-size:12px;line-height:1.6">{closing}</p></td></tr>
+<tr><td align="center" style="padding:17px 24px;background:#F8FAFC;border-top:1px solid #F1F5F9;color:#64748B;font-size:11px">ClassSync · Academic &amp; Scheduling Services<br/>{help_line}</td></tr>
 </table></td></tr></table></body></html>"""
     text = (
-        f"{title}\n\n{explanation}\n\n{button}:\n{action_url}\n\n"
-        "If you did not request this, you can ignore this email.\n"
+        f"{title}\n\n{explanation}\n\n{portal}:\n{action_url}\n\n"
+        f"{closing}\n{help_line}\n"
         "ClassSync · Colegio de Montalban"
     )
     return html, text
@@ -83,12 +94,12 @@ def render_password_reset_email(reset_url: str) -> tuple[str, str]:
 <tr><td style="padding:26px 28px"><h1 style="margin:0 0 10px;font-size:22px;color:#0F172A">Reset your password</h1>
 <p style="margin:0 0 20px;color:#475569;font-size:14px;line-height:1.6">Use the button below to choose a new ClassSync password. If you did not request this change, you can ignore this message.</p>
 <p style="margin:0 0 18px;text-align:center"><a href="{safe_reset_url}" style="display:inline-block;padding:12px 26px;border-radius:9px;background:#872E49;color:#FFFFFF;font-size:14px;font-weight:bold;text-decoration:none">Reset password</a></p>
-<p style="margin:0;color:#475569;font-size:12px;line-height:1.6;word-break:break-all">Button not working? Open this address in your browser:<br/><a href="{safe_reset_url}" style="color:#872E49">{safe_reset_url}</a></p></td></tr>
+<p style="margin:0;color:#475569;font-size:12px;line-height:1.6">Button not working? <a href="{safe_reset_url}" style="color:#872E49">{_portal_label(False)}</a></p></td></tr>
 <tr><td align="center" style="padding:17px 24px;background:#F8FAFC;border-top:1px solid #F1F5F9;color:#64748B;font-size:11px">ClassSync · Academic &amp; Scheduling Services<br/>Need help? Contact the Office of the Registrar.</td></tr>
 </table></td></tr></table></body></html>"""
     text = (
         "A request was made to reset your ClassSync password.\n\n"
-        f"Reset password:\n{reset_url}\n\n"
+        f"{_portal_label(False)}:\n{reset_url}\n\n"
         "If you did not request this, you can ignore this email."
     )
     return html, text

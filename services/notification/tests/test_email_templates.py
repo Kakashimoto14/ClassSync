@@ -1,3 +1,4 @@
+import re
 from html import escape
 
 import pytest
@@ -73,3 +74,43 @@ def test_password_reset_email_uses_branded_action_link():
     assert ">Reset password</a>" in html
     assert "classsync-f444c" not in html.lower() + text.lower()
     assert f"\n{reset_link}\n" in text
+
+
+@pytest.mark.parametrize(
+    ("rendered", "url", "label"),
+    [
+        (
+            render_email_action_email("verifyEmail", ACTION.format("verifyEmail")),
+            ACTION.format("verifyEmail"),
+            "Open your ClassSync Account Verification Portal",
+        ),
+        (
+            render_email_action_email("resetPassword", ACTION.format("resetPassword")),
+            ACTION.format("resetPassword"),
+            "Open your ClassSync Password Reset Portal",
+        ),
+        (
+            render_password_reset_email(ACTION.format("resetPassword")),
+            ACTION.format("resetPassword"),
+            "Open your ClassSync Password Reset Portal",
+        ),
+    ],
+)
+def test_html_names_the_portal_and_only_plain_text_prints_the_address(rendered, url, label):
+    html, text = rendered
+    visible = re.sub(r"<[^>]*>", " ", html)
+
+    assert "https://" not in visible and "oobCode" not in visible
+    assert f'href="{escape(url, quote=True)}"' in html
+    assert f">{label}</a>" in html
+    assert f"{label}:\n{url}\n" in text
+
+
+def test_verification_and_reset_actions_share_one_structure():
+    verify = render_email_action_email("verifyEmail", ACTION.format("verifyEmail"))[0]
+    reset = render_email_action_email("resetPassword", ACTION.format("resetPassword"))[0]
+    tags = re.compile(r"<[^>]*>")
+
+    shape = [tag.split()[0] for tag in tags.findall(verify)]
+    assert shape == [tag.split()[0] for tag in tags.findall(reset)]
+    assert abs(len(tags.sub("", verify)) - len(tags.sub("", reset))) < 60

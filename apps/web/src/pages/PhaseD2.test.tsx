@@ -195,7 +195,12 @@ describe('timetables and drafts', () => {
       within(screen.getByRole('list', { name: 'Matching classes' })).getAllByRole('button')[0],
     );
     fireEvent.click(screen.getByRole('button', { name: 'Suggest validated moves' }));
-    expect(await screen.findByText(`${room.name} → ${otherRoom.name}`)).toBeInTheDocument();
+    // Before and after are styled apart (Pass G3) inside one definition.
+    expect(
+      await screen.findByText(
+        (_, node) => node?.tagName === 'DD' && node.textContent === `${room.name} → ${otherRoom.name}`,
+      ),
+    ).toBeInTheDocument();
     expect(document.body.textContent).not.toContain(`Move ${uuid(1)}`);
   });
 

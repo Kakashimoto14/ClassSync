@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { listAcademicPeriods, type AcademicPeriod } from '../lib/academic-api';
+import type { AcademicPeriod } from '../lib/academic-api';
 import { loadSchedulingReport, type SchedulingReport } from '../lib/admin-operations-api';
 import { downloadCsv, toCsv, type CsvValue } from '../lib/csv';
 import { Button } from '../components/ui/Button';
@@ -12,9 +12,17 @@ import { CommandBar, CommandField } from '../components/layout/CommandBar';
 import { KpiStrip } from '../components/layout/KpiStrip';
 import { MetaDetails } from '../components/layout/MetaDetails';
 import './admin-operations.css';
+import { LiveRoomStatus } from './LiveRoomStatus';
+import { fetchPeriods } from '../lib/admin-queries';
+import { useAppQueryClient, useAuthorityKey } from '../lib/app-query';
 
 const hours = (minutes: number) => Math.round((minutes / 60) * 10) / 10;
 const share = (value: number | null) => (value === null ? 'Not available' : `${value}%`);
+/** Stored room types are identifiers: `computer_lab` reads as "Computer Lab". */
+const typeLabel = (value: string) =>
+  value.replace(/(^|_)([a-z])/g, (_, gap: string, letter: string) =>
+    (gap ? ' ' : '') + letter.toUpperCase(),
+  );
 
 function ReportTable({
   title,
@@ -67,6 +75,8 @@ function ReportTable({
           columns={columns}
           rows={rows}
           rowKey={(_, index) => String(index)}
+          // Seven or more columns wrap their headings so the last one stays on screen.
+          className={header.length >= 7 ? 'table--dense' : ''}
           scroll
         />
       ) : (
@@ -90,9 +100,11 @@ export function ReportsPage({
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
 
+  const client = useAppQueryClient();
+  const authority = useAuthorityKey();
   useEffect(() => {
     let ignore = false;
-    listAcademicPeriods(true)
+    fetchPeriods(client, authority, true)
       .then((result) => {
         if (ignore) return;
         setPeriods(result.periods);
@@ -105,7 +117,7 @@ export function ReportsPage({
         setLoading(false);
       });
     return () => { ignore = true; };
-  }, [attempt]);
+  }, [attempt, client, authority]);
 
   useEffect(() => {
     if (!periodId) return;
@@ -178,6 +190,7 @@ export function ReportsPage({
           }}
         />
       )}
+      {report && utilization && <LiveRoomStatus key={report.period.id} report={report} />}
       {report && (
         <>
           <KpiStrip
@@ -219,7 +232,10 @@ export function ReportsPage({
             title="Utilization by room type"
             file={`utilization-room-types-${slug}.csv`}
             header={['Room type', ...groupHeader]}
-            rows={groupRows(report.room_types)}
+            rows={groupRows(report.room_types).map(([type, ...rest]) => [
+              typeLabel(String(type)),
+              ...rest,
+            ])}
             empty="No rooms to summarize."
           />
           <ReportTable
@@ -227,7 +243,7 @@ export function ReportsPage({
             file={`utilization-rooms-${slug}.csv`}
             header={['Room', 'Building', 'Type', 'Booked hours', 'Available hours', 'Restricted hours', 'Utilization']}
             rows={report.rooms.map((room) => [
-              room.name, room.building, room.room_type.replace(/_/g, ' '), hours(room.booked_minutes),
+              room.name, room.building, typeLabel(room.room_type), hours(room.booked_minutes),
               hours(room.available_minutes), hours(room.restricted_minutes), share(room.utilization),
             ])}
             empty="No rooms to summarize."

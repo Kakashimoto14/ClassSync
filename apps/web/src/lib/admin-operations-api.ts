@@ -1,12 +1,17 @@
 // Imported only by lazy Administrator pages so none of it joins the main entry.
 import { institutionalRequest } from './institutional-api';
+import { markAcademicWrite } from './app-query';
 import type { AcademicSnapshot } from './academic-api';
 import type { RoomRestriction } from '../../../../packages/shared-types/src/scheduling';
 
 type Status = 'active' | 'inactive' | 'unverified';
 
 const send = <T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') =>
-  institutionalRequest<T>(path, { body, method, role: 'administrator', timeout: 50000 });
+  institutionalRequest<T>(path, { body, method, role: 'administrator', timeout: 50000 }).finally(
+    () => {
+      if (method !== 'GET') markAcademicWrite();
+    },
+  );
 const periodPath = (period: string) => `academic/periods/${encodeURIComponent(period)}`;
 
 export const bulkRosterStatus = (

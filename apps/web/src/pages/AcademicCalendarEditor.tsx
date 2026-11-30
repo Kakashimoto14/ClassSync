@@ -3,11 +3,13 @@ import type { AcademicSnapshot } from '../lib/academic-api';
 import { Button } from '../components/ui/Button';
 import { env } from '../lib/env';
 import { liveFetch } from '../config/runtime-config';
+import { markAcademicWrite } from '../lib/app-query';
 import { appMode } from '../config/runtime-config';
 import { institutionalRequest } from '../lib/institutional-api';
 import { addDays } from '../lib/calendar-model';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
+import { useFieldErrors } from '../lib/field-errors';
 export function AcademicCalendarEditor({
   snapshot,
   onSaved,
@@ -15,6 +17,7 @@ export function AcademicCalendarEditor({
   snapshot: AcademicSnapshot;
   onSaved: (snapshot: AcademicSnapshot) => void;
 }) {
+  const fields = useFieldErrors();
   const c = snapshot.period.calendar;
   const [year, setYear] = useState(c?.academic_year ?? '2026-2027');
   const [semester, setSemester] = useState<'' | 'first' | 'second'>(c?.semester ?? 'first');
@@ -74,14 +77,20 @@ export function AcademicCalendarEditor({
         );
       onSaved(p.data);
     } catch (e) {
-      setError(e, 'Calendar save failed');
+      if (!fields.place(e)) setError(e, 'Calendar save failed');
     } finally {
+      markAcademicWrite();
       setBusy(false);
     }
   }
   return (
     <section className="academic-calendar" aria-label="Academic year, semester and calendar">
-      <form className="academic-create-period" onSubmit={submit}>
+      <form
+        className="academic-create-period"
+        ref={fields.ref}
+        noValidate
+        onSubmit={fields.submit(submit)}
+      >
         <p className="muted">
           Asia/Manila. Use the approved dates; saving a change requires drafts to be revalidated.
         </p>

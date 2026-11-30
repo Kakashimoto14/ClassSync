@@ -5,7 +5,6 @@ import { StatusBadge } from '../components/ui/StatusBadge';
 import {
   checkAcademicReadiness,
   generateAcademicSchedule,
-  listAcademicPeriods,
   type AcademicReadiness,
   type AcademicPeriod,
 } from '../lib/academic-api';
@@ -29,6 +28,9 @@ import { InlineError } from '../components/ui/InlineError';
 import { PageHeader } from '../components/layout/PageHeader';
 import { MetaDetails } from '../components/layout/MetaDetails';
 import './scheduling.css';
+import { draftsQuery, fetchPeriods, periodsKey, selectablePeriods } from '../lib/admin-queries';
+import { AiSpotlight } from './AiSpotlight';
+import { useAppQuery, useAppQueryClient, useAuthorityKey } from '../lib/app-query';
 
 export function SchedulingSourcePage() {
   const [search] = useSearchParams();
@@ -222,21 +224,31 @@ export function ReadinessSummary({ checked }: { checked: AcademicReadiness }) {
 }
 function AcademicGenerationPage() {
   const [search, setSearch] = useSearchParams();
-  const [periods, setPeriods] = useState<AcademicPeriod[]>([]),
+  const client = useAppQueryClient();
+  const authority = useAuthorityKey();
+  // A cached list paints the term picker at once.
+  const [cached] = useState(() =>
+    selectablePeriods(client.getQueryData(periodsKey(authority)) as never),
+  );
+  const [periods, setPeriods] = useState<AcademicPeriod[]>(cached?.periods ?? []),
     [period, setPeriod] = useState(search.get('period') ?? readWorkspace('administrator').period);
   const [checked, setChecked] = useState<AcademicReadiness | null>(null),
     [result, setResult] = useState<GenerationResult | null>(null);
   const [error, setError] = useState(''),
-    [loading, setLoading] = useState(true),
+    [loading, setLoading] = useState(!cached),
     [busy, setBusy] = useState(false),
     [retry, setRetry] = useState(0),
     [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'idle'>('idle');
+  const drafts = useAppQuery({
+    ...draftsQuery(authority),
+    enabled: schedulingSandboxEnabled && !!period,
+  });
   const active = useRef(false),
     heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (!schedulingSandboxEnabled) return;
     let ignore = false;
-    listAcademicPeriods()
+    fetchPeriods(client, authority, false, search.get('period') ?? '')
       .then((v) => {
         if (!ignore) {
           setPeriods(v.periods);
@@ -252,6 +264,8 @@ function AcademicGenerationPage() {
     return () => {
       ignore = true;
     };
+    // The cache client and identity are stable for a mounted page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retry]);
   useEffect(() => {
     if (!period || !schedulingSandboxEnabled) return;
@@ -299,6 +313,9 @@ function AcademicGenerationPage() {
       setBusy(false);
     }
   }
+  const latest = (drafts.data?.drafts ?? [])
+    .filter((item) => item.period_id === period)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
   const success =
     result && ['feasible', 'optimal'].includes(result.solver_status) && result.validation?.valid;
   // Publishing happens on the saved draft, so it is the active step once a save is confirmed.
@@ -323,6 +340,27 @@ function AcademicGenerationPage() {
           </Link>
         }
       />
+      <section className="ai-review" aria-labelledby="ai-spotlight-heading">
+        <AiSpotlight
+          headingId="ai-spotlight-heading"
+          summary={
+            latest
+              ? 'Your latest saved draft for this period is ready for Gemini analysis and validated fixes.'
+              : 'Generate and save a draft, then Gemini analyzes the campus week and suggests validated fixes.'
+          }
+          action={
+            latest && (
+              <Link
+                className="button button--secondary"
+                to={`/admin/schedule-manager/drafts/${encodeURIComponent(latest.id)}?source=academic#ai-review`}
+                state={{ runAi: true }}
+              >
+                Run Gemini AI Campus Analysis
+              </Link>
+            )
+          }
+        />
+      </section>
       <ol className="ux-steps" aria-label="Scheduling steps">
         {['Select period', 'Generate', 'Review', 'Save draft', 'Publish'].map((name, index) => (
           <li

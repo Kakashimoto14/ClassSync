@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { institutionalRequest } from '../../lib/institutional-api';
+import { announcementsQuery, type Notice } from '../../lib/facility-issues';
 import { isDenied, useAppQuery, useAuthorityKey } from '../../lib/app-query';
 import { calendarDateLabel, type CalendarOccurrence } from '../../lib/calendar-model';
 import { timeRange } from '../../lib/student-presentation';
@@ -7,14 +7,6 @@ import { ClassSyncSkeleton } from '../loading/ClassSyncLoading';
 import { InlineError } from '../ui/InlineError';
 import { AlertTriangle, Megaphone } from 'lucide-react';
 import './alerts-feed.css';
-
-interface Notice {
-  id: string;
-  title: string;
-  body: string;
-  audience: string[];
-  updated_at: string;
-}
 
 const published = (value: string) =>
   new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeZone: 'Asia/Manila' }).format(
@@ -37,14 +29,7 @@ export function AlertsFeed({
   action: (item: CalendarOccurrence) => ReactNode;
 }) {
   const authority = useAuthorityKey();
-  const query = useAppQuery<Notice[]>({
-    queryKey: ['alerts', authority, role],
-    queryFn: ({ signal }) =>
-      institutionalRequest<{ announcements?: Notice[] }>('community/announcements', {
-        role,
-        signal,
-      }).then((value) => (value.announcements ?? []).filter((item) => item.audience.includes(role))),
-  });
+  const query = useAppQuery<Notice[]>(announcementsQuery(authority, role));
   const failed = !!query.error && (!query.data || isDenied(query.error));
   const notices = failed ? null : (query.data ?? null);
 

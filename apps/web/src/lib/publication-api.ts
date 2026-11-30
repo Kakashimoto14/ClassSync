@@ -2,6 +2,7 @@ import { firebaseApp } from './firebase';
 import { env } from './env';
 import { appMode, requireLiveCapability } from '../config/runtime-config';
 import { institutionalRequest } from './institutional-api';
+import { markAcademicWrite } from './app-query';
 
 export async function timetableHeaders(): Promise<Record<string, string>> {
   requireLiveCapability();
@@ -15,6 +16,8 @@ export async function timetableRequest<T>(
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
+  // Publishing and request decisions change the published term list.
+  if (body !== undefined) markAcademicWrite();
   if (appMode === 'institutional')
     return institutionalRequest<T>(`timetables/${path}`, {
       body,
@@ -22,6 +25,8 @@ export async function timetableRequest<T>(
       signal,
       role: 'administrator',
       timeout: 30000,
+    }).finally(() => {
+      if (body !== undefined) markAcademicWrite();
     });
   requireLiveCapability();
   const response = await fetch(`${env.apiBaseUrl}/timetables/${path}`, {

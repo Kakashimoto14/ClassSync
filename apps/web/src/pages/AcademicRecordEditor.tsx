@@ -13,6 +13,7 @@ import { PatternPolicySelect, ShapeRuleFields } from './SchedulingRuleFields';
 import { FailureBanner, FieldError } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
 import { requiredGaps } from '../lib/academic-required';
+import { useFieldErrors } from '../lib/field-errors';
 
 const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const activityOptions: Array<{ value: ActivityType; label: string }> = [
@@ -137,9 +138,11 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
   const [record, setRecord] = useState<AcademicRecord>(() => existing ? structuredClone(existing.record) as AcademicRecord : initialRecord(kind, snapshot.period.id));
   const [error, setError] = useFailure();
   const [busy, setBusy] = useState(false);
+  const [stale, setStale] = useState(false);
   const [locks, setLocks] = useState<Assignment[]>(() => record.kind === 'constraints' ? structuredClone(record.locked_assignments ?? []) : []);
   const [enrollments, setEnrollments] = useState(() => JSON.stringify(record.kind === 'constraints' ? record.enrollments ?? [] : [], null, 2));
   const active = useRef(false);
+  const fields = useFieldErrors();
   const update = (name: string, value: unknown) => setRecord(r => {
     const next = { ...r, [name]: value } as AcademicRecord;
       if (r.kind === 'subjects' && next.kind === 'subjects') {
@@ -196,21 +199,21 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
     return rows.map(r => ({ id: r.id, label: academicLabel(r, snapshot) }));
   };
   const text = (label: string, name: string, value: string | null | undefined, required = false, disabled = false) => <label>{label} <span className="academic-field-indicator" aria-hidden="true">{required ? 'Required' : 'Optional'}</span><input name={name} required={required} disabled={disabled} value={value ?? ''} placeholder={referencePlaceholders[name] ?? (required ? `Enter ${label.toLowerCase()}` : 'Optional')} onChange={e => update(name, e.target.value || (required ? '' : null))}/></label>;
-  const number = (label: string, name: string, value: number | null | undefined, step = 1, min = 0) => <label>{label} <span className="academic-field-indicator" aria-hidden="true">Optional</span><input name={name} type="number" min={min} step={step} value={value ?? ''} placeholder="Optional" onChange={e => update(name, e.target.value === '' ? null : Number(e.target.value))}/></label>;
+  const number = (label: string, name: string, value: number | null | undefined, step = 1, min = 0, required = false) => <label>{label} <span className="academic-field-indicator" aria-hidden="true">{required ? 'Required' : 'Optional'}</span><input name={name} type="number" required={required} min={min} step={step} value={value ?? ''} placeholder={required ? 'Required' : 'Optional'} onChange={e => update(name, e.target.value === '' ? null : Number(e.target.value))}/></label>;
   const check = (label: string, name: string, value: boolean | undefined) => <label className="academic-checkbox"><input type="checkbox" checked={value ?? false} onChange={e => update(name, e.target.checked)}/>{label} <span className="academic-field-indicator" aria-hidden="true">Optional</span></label>;
-  // A required input inside a closed section opens it, so its message can be seen and focused.
-  function openSections(event: FormEvent) {
-    for (let node = (event.target as HTMLElement).closest('details'); node; node = node.parentElement?.closest('details') ?? null) node.open = true;
-  }
   async function submit(event: FormEvent) {
     event.preventDefault(); if (active.current) return;
     active.current = true; setBusy(true); setError('');
     try {
       const next = record.kind === 'constraints' ? { ...record, locked_assignments: locks, enrollments: appMode === 'institutional' ? record.enrollments ?? [] : JSON.parse(enrollments) } : record;
-      if (next.kind === 'subjects' && next.required_weekly_minutes == null && !next.curriculum_version_id) throw new Error('Enter required weekly contact minutes.');
-      if (next.kind === 'subjects' && next.required_weekly_minutes != null && (!next.patterns?.length || next.patterns.some(p => p.durations.reduce((a, b) => a + b, 0) !== next.required_weekly_minutes))) throw new Error('Allowed meeting patterns must total the required weekly contact minutes.');
+      if (next.kind === 'subjects' && next.required_weekly_minutes == null && !next.curriculum_version_id) { fields.reject([{ name: 'required_weekly_minutes', message: 'Enter required weekly contact minutes.' }]); return; }
+      if (next.kind === 'subjects' && next.required_weekly_minutes != null && (!next.patterns?.length || next.patterns.some(p => p.durations.reduce((a, b) => a + b, 0) !== next.required_weekly_minutes))) { fields.reject([{ name: 'required_weekly_minutes', message: 'Allowed meeting patterns must total the required weekly contact minutes.' }]); return; }
       onSaved(await saveAcademicRecord(snapshot.period.id, { expected_revision: existing?.revision ?? 0, record: next }));
-    } catch (e) { setError(e, 'Record save failed.'); }
+    } catch (e) {
+      // Rejections about a field belong on that field, not in a banner with a reload.
+      if (!fields.place(e)) setError(e, 'Record save failed.');
+      setStale(![400, 422].includes((e as { status?: number }).status ?? 0));
+    }
     finally { active.current = false; setBusy(false); }
   }
   const program = record.kind === 'sections' ? academicRecords(snapshot, 'programs').find(p => p.id === record.program_id) : undefined;
@@ -224,7 +227,7 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
     const count = gaps.filter(gap => gap.section === title).length;
     return count > 0 && <span className="required-badge">{count} required</span>;
   };
-  return <form className="workspace-card academic-record-form" onSubmit={submit} onInvalidCapture={openSections} aria-label={`${existing ? 'Edit' : 'New'} ${kind} record`} aria-busy={busy}>
+  return <form className="workspace-card academic-record-form" ref={fields.ref} noValidate onSubmit={fields.submit(submit)} aria-label={`${existing ? 'Edit' : 'New'} ${kind} record`} aria-busy={busy}>
     <h2>{existing ? 'Edit' : 'New'} {kind === 'faculty' ? 'faculty member' : kind === 'constraints' ? 'scheduling constraints' : kind === 'offerings' ? 'subject offering' : kind.replace(/s$/, '')}</h2>
     {gaps.length > 0 && <div className="editor-required" role="group" aria-label="Required before scheduling">
       <span className="required-badge">{gaps.length} required</span>
@@ -268,10 +271,10 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
       </>}
       {record.kind === 'sections' && <>
         <CurriculumSelection record={record} onChange={setRecord}/>
-        <label>Program<select required value={record.program_id} onChange={e => { update('program_id', e.target.value); update('custom_label', null); }}><option value="">Choose program</option>{choices('programs').map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
-        {customSection ? text('Program-specific section label', 'custom_label', record.custom_label, true) : <div className="academic-field-grid"><label>Year level<select required value={record.year_level ?? ''} onChange={e => update('year_level', e.target.value ? Number(e.target.value) : null)}><option value="">Choose year level</option>{[1, 2, 3, 4].map(year => <option key={year} value={year}>{year}</option>)}</select></label><label>Section identifier<select required value={record.section_letter ?? ''} onChange={e => update('section_letter', e.target.value || null)}><option value="">Choose section</option>{'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(letter => <option key={letter} value={letter}>{letter}</option>)}</select></label></div>}
+        <label>Program<select name="program_id" required value={record.program_id} onChange={e => { update('program_id', e.target.value); update('custom_label', null); }}><option value="">Choose program</option>{choices('programs').map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
+        {customSection ? text('Program-specific section label', 'custom_label', record.custom_label, true) : <div className="academic-field-grid"><label>Year level<select name="year_level" required value={record.year_level ?? ''} onChange={e => update('year_level', e.target.value ? Number(e.target.value) : null)}><option value="">Choose year level</option>{[1, 2, 3, 4].map(year => <option key={year} value={year}>{year}</option>)}</select></label><label>Section identifier<select name="section_letter" required value={record.section_letter ?? ''} onChange={e => update('section_letter', e.target.value || null)}><option value="">Choose section</option>{'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(letter => <option key={letter} value={letter}>{letter}</option>)}</select></label></div>}
         <p className="muted">Belongs to {snapshot.period.title}. Section identifiers are separate from stable database IDs.</p>
-        <details><summary>Section capacity and student population {sectionBadge('Section capacity and student population')}</summary>{number('Section capacity', 'capacity', record.capacity, 1, 1)}{number('Student population', 'population', record.population, 1, 1)}{check('Population is verified', 'population_verified', record.population_verified)}</details>
+        <details><summary>Section capacity and student population {sectionBadge('Section capacity and student population')}</summary>{number('Section capacity', 'capacity', record.capacity, 1, 1)}{number('Student population', 'population', record.population, 1, 1, record.population_verified)}{check('Population is verified', 'population_verified', record.population_verified)}</details>
         <details><summary>Institutional section verification {sectionBadge('Institutional section verification')}</summary>{number('Entry cohort year', 'entry_cohort_year', record.entry_cohort_year, 1, 1900)}{check('Cohort-to-curriculum assignment is verified', 'cohort_assignment_verified', record.cohort_assignment_verified)}{check('Official section identity is verified', 'identity_verified', record.identity_verified)}{text('Verification source/reference', 'verification_reference', record.verification_reference, record.cohort_assignment_verified || record.identity_verified || record.population_verified)}</details>
       </>}
       {record.kind === 'faculty' && <>
@@ -289,18 +292,18 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
         {record.alias && <p>{record.alias}{record.alias_unconfirmed ? ' · unconfirmed label' : ''}</p>}
         <label>Known operational condition<select value={record.condition ?? 'unknown'} onChange={e => update('condition', e.target.value)}><option value="unknown">Unknown / unverified</option><option value="operational">Confirmed operational</option><option value="maintenance">Maintenance / unavailable</option></select></label>
         {check('Explicitly eligible for scheduling', 'schedulable', record.schedulable)}
-        <div className="academic-field-grid"><label>Room type<select value={record.room_type ?? ''} onChange={e => update('room_type', e.target.value || null)}><option value="">Unspecified</option>{roomTypeOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{number('Capacity (if supplied)', 'capacity', record.capacity, 1, 1)}</div>
+        <div className="academic-field-grid"><label>Room type<select name="room_type" required={record.type_verified} value={record.room_type ?? ''} onChange={e => update('room_type', e.target.value || null)}><option value="">Unspecified</option>{roomTypeOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>{number('Capacity (if supplied)', 'capacity', record.capacity, 1, 1, record.capacity_verified)}</div>
         {cdm && <p className="muted">The inventory designation is a classification only. Facilities must verify the room type, operation, equipment, capacity and availability separately.</p>}
         {check('Room type is verified', 'type_verified', record.type_verified)}{check('Capacity is verified', 'capacity_verified', record.capacity_verified)}
         <CommaField label="Equipment (comma-separated)" initial={record.equipment?.join(', ') ?? ''} onChange={value => update('equipment', comma(value))}/>{check('Equipment list is verified', 'equipment_verified', record.equipment_verified)}
-        <label>Verification source / note<textarea rows={3} value={record.verification_note ?? ''} onChange={e => update('verification_note', e.target.value)}/></label>
+        <label>Verification source / note<textarea name="verification_note" rows={3} required={!!(record.schedulable || (record.condition ?? 'unknown') !== 'unknown' || record.type_verified || record.capacity_verified || record.equipment_verified)} value={record.verification_note ?? ''} onChange={e => update('verification_note', e.target.value)}/></label>
         <WeeklyWindows label="Resource availability" value={record.availability ?? []} onChange={v => update('availability', v)}/>
         {check('Availability and blocked windows are verified', 'availability_verified', record.availability_verified)}
         <details><summary>Resource restrictions</summary><WeeklyWindows label="Resource blocked" value={record.blocked ?? []} onChange={v => update('blocked', v)}/><label className="academic-checkbox"><input type="checkbox" checked={record.allowed_program_ids != null} onChange={e => update('allowed_program_ids', e.target.checked ? [] : null)}/>Restrict to selected programs</label>{record.allowed_program_ids != null && <ChoiceList label="Allowed programs" options={choices('programs')} value={record.allowed_program_ids} onChange={v => update('allowed_program_ids', v)}/>}</details>
       </>}
       {record.kind === 'offerings' && <>
-        <label>Subject<select required value={record.subject_id} onChange={e => update('subject_id', e.target.value)}><option value="">Choose subject</option>{choices('subjects').map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
-        <label>Section<select required value={record.section_id} onChange={e => update('section_id', e.target.value)}><option value="">Choose section</option>{choices('sections').map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
+        <label>Subject<select name="subject_id" required value={record.subject_id} onChange={e => update('subject_id', e.target.value)}><option value="">Choose subject</option>{choices('subjects').map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
+        <label>Section<select name="section_id" required value={record.section_id} onChange={e => update('section_id', e.target.value)}><option value="">Choose section</option>{choices('sections').map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
         <label>Activity type<select value={record.activity_type ?? 'academic_instruction'} onChange={e => { update('activity_type', e.target.value as ActivityType); update('room_ids', []); }}><option value="">Choose activity type</option>{activityOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
         <ChoiceList label="Assigned or eligible faculty" options={choices('faculty')} value={record.teacher_ids ?? []} onChange={v => update('teacher_ids', v)}/>
         <ChoiceList label="Activity-compatible schedulable rooms" options={choices('resources')} value={record.room_ids ?? []} onChange={v => update('room_ids', v)}/>
@@ -347,7 +350,7 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
       {'active' in record && check('Active in this academic period', 'active', record.active)}
     </fieldset>
     <FailureBanner failure={error} />
-    {error && onReload && <><Button type="button" variant="secondary" onClick={onReload}>Reload saved records</Button><p className="muted">Reload discards this unsaved form and retrieves the server-confirmed records.</p></>}
+    {error && stale && onReload && <><Button type="button" variant="secondary" onClick={onReload}>Reload saved records</Button><p className="muted">Reload discards this unsaved form and retrieves the server-confirmed records.</p></>}
     <div className="draft-actions"><Button type="submit" disabled={busy} loading={busy}>{busy ? 'Saving academic record…' : 'Save Record'}</Button><Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button></div>
     <p className="muted">Existing generated drafts keep their original snapshots. Current-record edits do not rewrite them.</p>
   </form>;

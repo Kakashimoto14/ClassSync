@@ -18,6 +18,7 @@ import { PageHeader } from '../components/layout/PageHeader';
 import './admin-operations.css';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
+import { useFieldErrors } from '../lib/field-errors';
 
 const buildings = [...new Set(provisionalCdmRooms.map((room) => room.building))].sort();
 const roomName = (id: string) => provisionalCdmRooms.find((room) => room.id === id)?.name ?? id;
@@ -44,6 +45,7 @@ const newDraft = (roomId: string, reason = ''): Draft => ({
 });
 
 export function BuildingsPage({ detail = false }: { detail?: boolean }) {
+  const fields = useFieldErrors();
   const [params] = useSearchParams();
   const building = params.get('building') ?? '';
   const selectedRoom = params.get('room') ?? '';
@@ -132,7 +134,7 @@ export function BuildingsPage({ detail = false }: { detail?: boolean }) {
     event.preventDefault();
     if (!draft) return;
     if (draft.starts >= draft.ends) {
-      setError('The end must be after the start.');
+      fields.reject([{ name: 'ends', message: 'The end must be after the start.' }]);
       return;
     }
     void run(async () => setImpact(await preflightRestriction(command(draft))));
@@ -331,22 +333,28 @@ export function BuildingsPage({ detail = false }: { detail?: boolean }) {
           {readFailure}
           {!draft && <FailureBanner failure={error} />}
           {draft && (
-            <form className="workspace-card" aria-label="Room restriction" onSubmit={check}>
+            <form
+              className="workspace-card"
+              aria-label="Room restriction"
+              ref={fields.ref}
+              noValidate
+              onSubmit={fields.submit(check)}
+            >
               <h2>{draft.revision ? 'Edit restriction' : 'New restriction'}</h2>
               <div className="admin-ops__form">
                 <label>
                   Room
-                  <select required value={draft.room_id} onChange={(event) => change({ room_id: event.target.value })}>
+                  <select name="room_id" required value={draft.room_id} onChange={(event) => change({ room_id: event.target.value })}>
                     {schedulable.map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}
                   </select>
                 </label>
                 <label>
                   Starts (campus time)
-                  <input required type="datetime-local" value={draft.starts} onChange={(event) => change({ starts: event.target.value })} />
+                  <input name="starts" required type="datetime-local" value={draft.starts} onChange={(event) => change({ starts: event.target.value })} />
                 </label>
                 <label>
                   Ends (campus time)
-                  <input required type="datetime-local" value={draft.ends} onChange={(event) => change({ ends: event.target.value })} />
+                  <input name="ends" required type="datetime-local" value={draft.ends} onChange={(event) => change({ ends: event.target.value })} />
                 </label>
                 <label>
                   Type
@@ -357,7 +365,7 @@ export function BuildingsPage({ detail = false }: { detail?: boolean }) {
                 </label>
                 <label>
                   Reason
-                  <input required maxLength={200} value={draft.reason} onChange={(event) => change({ reason: event.target.value })} />
+                  <input name="reason" required maxLength={200} value={draft.reason} onChange={(event) => change({ reason: event.target.value })} />
                 </label>
               </div>
               {impact && (

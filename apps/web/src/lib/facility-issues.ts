@@ -71,3 +71,59 @@ export const transitionIssue = (
     method: 'POST',
     body,
   });
+
+// Reads behind the Alerts tab, shared with tab prefetching.
+export interface Notice {
+  id: string;
+  title: string;
+  body: string;
+  audience: string[];
+  updated_at: string;
+}
+
+export interface DecidedRequest {
+  id: string;
+  status: 'pending' | 'approved' | 'fulfilled' | 'rejected';
+  decision_note?: string | null;
+  updated_at?: string;
+  context: {
+    class: { date: string; subject: { code: string }; room: { name: string } };
+    proposed_room: { name: string };
+  };
+}
+
+export const announcementsQuery = (authority: string, role: 'student' | 'teacher') => ({
+  queryKey: ['alerts', authority, role],
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    institutionalRequest<{ announcements?: Notice[] }>('community/announcements', {
+      role,
+      signal,
+    }).then((value) => (value.announcements ?? []).filter((item) => item.audience.includes(role))),
+});
+
+export const requestDecisionsQuery = (authority: string) => ({
+  queryKey: ['teacher', authority, 'requests'],
+  staleTime: 0,
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    institutionalRequest<{ requests: DecidedRequest[] }>('timetables/requests', {
+      role: 'teacher',
+      signal,
+    }).then((data) =>
+      data.requests
+        .filter((item) => item.status !== 'pending')
+        .sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))
+        .slice(0, 10),
+    ),
+});
+
+export const issueUpdatesQuery = (authority: string) => ({
+  queryKey: ['teacher', authority, 'issues'],
+  staleTime: 0,
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    listIssues('teacher', signal).then((data) =>
+      (data.issues ?? [])
+        .filter((item) => item.status !== 'open')
+        .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+        .slice(0, 10),
+    ),
+});

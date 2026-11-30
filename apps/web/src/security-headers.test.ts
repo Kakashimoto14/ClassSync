@@ -39,8 +39,8 @@ describe('vercel.json security headers', () => {
     expect(headers.get('strict-transport-security')).toMatch(/^max-age=31536000; includeSubDomains$/);
     for (const feature of ['camera', 'microphone', 'geolocation', 'payment'])
       expect(headers.get('permissions-policy')).toContain(`${feature}=()`);
-    // This opener policy would sever the Google sign-in popup from the page.
-    expect(headers.has('cross-origin-opener-policy')).toBe(false);
+    // Isolates the page while keeping the Google sign-in popup's link back to it.
+    expect(headers.get('cross-origin-opener-policy')).toBe('same-origin-allow-popups');
     expect(headers.has('cross-origin-embedder-policy')).toBe(false);
   });
 

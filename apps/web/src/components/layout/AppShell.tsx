@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { Bell, ChevronDown, LogOut, Menu, Search, Settings, UserRound } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useDevelopmentRole } from '../../auth/useDevelopmentRole';
@@ -42,6 +43,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   const commandMenu = useRef<HTMLElement>(null);
   const commandItems = useRef<Array<HTMLAnchorElement | null>>([]);
   const closeMenu = useCallback(() => setMobileOpen(false), []);
+
+  // Sibling tabs are warmed from a lazy chunk, on navigation intent or once Home settles.
+  const queryClient = useContext(QueryClientContext);
+  const member = university.state.status === 'authorized' && university.state.membership;
+  const warm = (event?: object) => {
+    if (queryClient && member)
+      void import('../../lib/prefetch').then((m) => m.warmTabs(queryClient, member, event));
+  };
+  useEffect(() => {
+    const timer = window.setTimeout(warm, 1500);
+    return () => window.clearTimeout(timer);
+    // One idle warm-up per page and identity; the doorway only acts on Home.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname, member && member.uid]);
 
   useEffect(() => {
     closeMenu();
@@ -296,7 +311,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className={`app-shell brand-shell ${role === 'student' ? 'student-shell' : ''}`}>
+    <div
+      className={`app-shell brand-shell ${role === 'student' ? 'student-shell' : ''}`}
+      onMouseOver={warm}
+      onFocus={warm}
+      onTouchStart={warm}
+    >
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>

@@ -393,6 +393,7 @@ function DraftDetailContent({
               { label: 'Hard conflicts', value: draft.hard_conflict_count },
             ]}
           />
+          {editable && <DraftAiReview draft={draft} />}
           <SchedulingTimetable
             key={draft.id}
             input={draft.input_snapshot}
@@ -403,7 +404,6 @@ function DraftDetailContent({
                 : undefined
             }
           />
-          {editable && <DraftAiReview draft={draft} />}
           {editable && <DraftAssignmentEditor draft={draft} target={editTarget} onSaved={(value) => navigate(draftPath(value.id, 'academic'))} />}
           <PublicationPanel draft={draft} source={source} />
           {source === 'academic' && draft.input_snapshot.synthetic && (

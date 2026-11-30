@@ -3,6 +3,7 @@ import { requireLiveCapability } from '../config/runtime-config';
 import { appMode } from '../config/runtime-config';
 import { firebaseApp } from './firebase';
 import { institutionalRequest } from './institutional-api';
+import { markAcademicWrite } from './app-query';
 import type {
   AcademicPeriodList,
   AcademicSnapshot,
@@ -22,6 +23,15 @@ export type AcademicKind = NonNullable<RecordWrite['record']['kind']>;
 export type AcademicRecord = RecordWrite['record'] & { id: string; kind: AcademicKind };
 
 async function academicRequest<T>(path: string, body?: unknown, method = 'GET'): Promise<T> {
+  // A change, confirmed or not, makes cached period lists stale.
+  try {
+    return await sendAcademic<T>(path, body, method);
+  } finally {
+    if (method !== 'GET') markAcademicWrite();
+  }
+}
+
+async function sendAcademic<T>(path: string, body?: unknown, method = 'GET'): Promise<T> {
   if (appMode === 'institutional')
     // One repeat only: three 50-second attempts left a dead service hanging for minutes.
     return institutionalRequest<T>(path, {
@@ -57,17 +67,26 @@ async function academicRequest<T>(path: string, body?: unknown, method = 'GET'):
     if (!response.ok) {
       const detail = payload.error?.message ?? payload.detail ?? 'Academic request failed.';
       if (Array.isArray(detail))
-        throw new Error(
-          detail
-            .map((d: { loc?: string[]; msg: string }) => `${d.loc?.join('.')}: ${d.msg}`)
-            .join('; '),
+        throw Object.assign(
+          new Error(
+            detail
+              .map((d: { loc?: string[]; msg: string }) => `${d.loc?.join('.')}: ${d.msg}`)
+              .join('; '),
+          ),
+          {
+            status: response.status,
+            fields: detail.map((d: { loc?: string[]; msg: string }) => ({
+              field: d.loc?.join('.') ?? '',
+              message: d.msg,
+            })),
+          },
         );
       if (typeof detail === 'object')
         throw new Error(
           detail.issues?.map((i: { message: string }) => i.message).join('; ') ??
             'Academic inputs are not ready. Recheck readiness.',
         );
-      throw new Error(String(detail));
+      throw Object.assign(new Error(String(detail)), { status: response.status });
     }
     return payload.data as T;
   } finally {

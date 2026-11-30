@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  listSchedulingDrafts,
   loadSchedulingDraft,
   schedulingSandboxEnabled,
   type DraftDetail,
@@ -15,36 +14,26 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { CommandBar, CommandField } from '../components/layout/CommandBar';
 import { MetaDetails } from '../components/layout/MetaDetails';
 import './scheduling.css';
+import { useAppQuery, useAuthorityKey } from '../lib/app-query';
+import { draftsQuery } from '../lib/admin-queries';
 import { appMode } from '../config/runtime-config';
 const connectedWorkspace = appMode === 'institutional' || schedulingSandboxEnabled;
+const DraftAiReview = lazy(() =>
+  import('./DraftAiReview').then((module) => ({ default: module.DraftAiReview })),
+);
 export function ConflictCenterPage() {
-  const [loading, setLoading] = useState(true);
-  const [drafts, setDrafts] = useState<Array<{ id: string; title: string }>>([]),
-    [id, setId] = useState(''),
+  const listing = useAppQuery({
+    ...draftsQuery(useAuthorityKey()),
+    enabled: connectedWorkspace,
+  });
+  const drafts = listing.data?.drafts ?? [];
+  const [chosen, setId] = useState<string | null>(null),
     [draft, setDraft] = useState<DraftDetail | null>(null),
     [error, setError] = useState(''),
     [retry, setRetry] = useState(0);
-  useEffect(() => {
-    if (!connectedWorkspace) return;
-    let ignore = false;
-    setLoading(true);
-    listSchedulingDrafts(0, 'academic')
-      .then((v) => {
-        if (!ignore) {
-          setDrafts(v.drafts);
-          setId((old) => old || v.drafts[0]?.id || '');
-        }
-      })
-      .catch((e) => {
-        if (!ignore) setError(e.message);
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [retry]);
+  const id = chosen ?? drafts[0]?.id ?? '';
+  const loading = listing.isPending && connectedWorkspace;
+  const listError = !listing.data && listing.error ? listing.error.message : '';
   useEffect(() => {
     if (!id || !connectedWorkspace) return;
     let ignore = false;
@@ -77,7 +66,10 @@ export function ConflictCenterPage() {
           <Button
             variant="secondary"
             disabled={!id || loading}
-            onClick={() => setRetry((n) => n + 1)}
+            onClick={() => {
+              void listing.refetch();
+              setRetry((n) => n + 1);
+            }}
           >
             Reload draft
           </Button>
@@ -96,20 +88,21 @@ export function ConflictCenterPage() {
         </CommandField>
       </CommandBar>
       <MetaDetails summary="How validation works">
-        <p>Deterministic independent validation · language-model explanations are not enabled.</p>
+        <p>Validation is deterministic and independent. Gemini only suggests moves, which are validated the same way.</p>
       </MetaDetails>
-      {error && (
+      {(error || listError) && (
         <InlineError
           title="Couldn't load saved timetables"
-          message={error}
+          message={error || listError}
           onRetry={() => {
             setError('');
+            void listing.refetch();
             setRetry((n) => n + 1);
           }}
         />
       )}
       {loading && <ClassSyncSkeleton layout="table" label="Loading saved timetables" />}
-      {!loading && !drafts.length && !error && (
+      {!loading && !drafts.length && !error && !listError && (
         <section className="workspace-card conflict-empty-state">
           <h2>Generate a draft first</h2>
           <p>
@@ -131,6 +124,9 @@ export function ConflictCenterPage() {
       )}
       {draft && (
         <>
+          <Suspense fallback={<ClassSyncSkeleton rows={2} label="Loading AI assistance" />}>
+            <DraftAiReview key={'ai' + draft.id} draft={draft} focus="conflicts" />
+          </Suspense>
           <IndependentValidation
             key={draft.id}
             input={draft.input_snapshot}

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
-import { listAcademicPeriods, loadAcademicRoster, createAcademicRosterStudent,
+import { loadAcademicRoster, createAcademicRosterStudent,
   updateAcademicRosterStudent, deleteAcademicRosterStudent,
   type AcademicPeriod, type AcademicRosterPage, type RosterStudentWrite } from '../lib/academic-api';
 import { Button } from '../components/ui/Button';
@@ -13,6 +13,9 @@ import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { appMode } from '../config/runtime-config';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
+import { fetchPeriods } from '../lib/admin-queries';
+import { useAppQueryClient, useAuthorityKey } from '../lib/app-query';
+import { useFieldErrors } from '../lib/field-errors';
 
 const RosterImportDialog = lazy(() =>
   import('./RosterImportDialog').then((module) => ({ default: module.RosterImportDialog })),
@@ -27,6 +30,7 @@ const blankStudent = (): StudentForm => ({
 });
 
 export function AcademicStudentRosterPage() {
+  const fields = useFieldErrors();
   const [periods, setPeriods] = useState<AcademicPeriod[]>([]);
   const [periodId, setPeriodId] = useState('');
   const [page, setPage] = useState<AcademicRosterPage | null>(null);
@@ -49,10 +53,12 @@ export function AcademicStudentRosterPage() {
   const [bulkStatus, setBulkStatus] = useState<StudentForm['enrollment_status']>('active');
   const [importOpen, setImportOpen] = useState(false);
 
+  const client = useAppQueryClient();
+  const authority = useAuthorityKey();
   useEffect(() => {
     if (appMode !== 'institutional') return;
     let ignore = false;
-    listAcademicPeriods().then((result) => {
+    fetchPeriods(client, authority).then((result) => {
       if (ignore) return;
       setPeriods(result.periods);
       setPeriodId((current) => current || result.periods[0]?.id || '');
@@ -60,7 +66,7 @@ export function AcademicStudentRosterPage() {
       if (!ignore) setLoadError(cause instanceof Error ? cause.message : 'Roster periods could not be loaded.');
     }).finally(() => { if (!ignore) setLoading(false); });
     return () => { ignore = true; };
-  }, [reload]);
+  }, [reload, client, authority]);
 
   useEffect(() => {
     if (appMode !== 'institutional' || !periodId) return;
@@ -188,7 +194,7 @@ export function AcademicStudentRosterPage() {
       setFormOpen(false);
       setEditingId('');
     } catch (cause) {
-      setError(cause, 'Student record could not be saved.');
+      if (!fields.place(cause)) setError(cause, 'Student record could not be saved.');
     } finally {
       setSaving(false);
     }
@@ -263,20 +269,20 @@ export function AcademicStudentRosterPage() {
     {loadError && <InlineError title="Couldn't load the roster" message={loadError}
       onRetry={() => { setLoadError(''); setLoading(true); setReload((value) => value + 1); }}/>}
     {!formOpen && <FailureBanner failure={error} />}
-    {formOpen && <form className="student-roster-form" aria-label={editingId ? 'Edit student' : 'Add student'} onSubmit={saveStudent}>
+    {formOpen && <form className="student-roster-form" aria-label={editingId ? 'Edit student' : 'Add student'} ref={fields.ref} noValidate onSubmit={fields.submit(saveStudent)}>
       <h3>{editingId ? `Edit ${editingId}` : 'Add student'}</h3>
       {!editingId && <p>To enroll a student from an earlier period, enter the same student ID, name and email. Their university record and status are not changed.</p>}
-      <label>Full name<input required maxLength={160} value={form.full_name} placeholder="e.g., Aira Santos" onChange={(event) => setForm({ ...form, full_name: event.target.value })}/><small>Enter the student’s registered full name. Required.</small></label>
-      <label>Student ID<input required pattern="[0-9]{2}-[0-9]{5}" maxLength={8} value={form.student_id} placeholder="24-00101" onChange={(event) => setForm({ ...form, student_id: event.target.value })}/><small>Use the student number from the roster. Required.</small></label>
-      <label>Email<input required type="email" maxLength={320} value={form.email} placeholder="student@student.pnm.edu.ph" onChange={(event) => setForm({ ...form, email: event.target.value })}/><small>Enter the roster contact email. A changed address is marked unverified. Required.</small></label>
-      <label>Year level<select required value={form.year_level} onChange={(event) => {
+      <label>Full name<input name="full_name" required maxLength={160} value={form.full_name} placeholder="e.g., Aira Santos" onChange={(event) => setForm({ ...form, full_name: event.target.value })}/><small>Enter the student’s registered full name. Required.</small></label>
+      <label>Student ID<input name="student_id" required title="Use the format 24-00101." pattern="[0-9]{2}-[0-9]{5}" maxLength={8} value={form.student_id} placeholder="24-00101" onChange={(event) => setForm({ ...form, student_id: event.target.value })}/><small>Use the student number from the roster. Required.</small></label>
+      <label>Email<input name="email" required type="email" maxLength={320} value={form.email} placeholder="student@student.pnm.edu.ph" onChange={(event) => setForm({ ...form, email: event.target.value })}/><small>Enter the roster contact email. A changed address is marked unverified. Required.</small></label>
+      <label>Year level<select name="year_level" required value={form.year_level} onChange={(event) => {
         const nextYear = Number(event.target.value);
         const nextSection = activeSections.find((item) => item.year_level === nextYear);
         setForm({ ...form, year_level: nextYear, section_id: nextSection?.id ?? '' });
       }}>
         {[1, 2, 3, 4].map((value) => <option key={value} value={value}>{value}{value === 1 ? 'st' : value === 2 ? 'nd' : value === 3 ? 'rd' : 'th'} Year</option>)}
       </select><small>Choose the student’s current year. Required.</small></label>
-      <label>Section<select required value={form.section_id} onChange={(event) => setForm({ ...form, section_id: event.target.value })}>
+      <label>Section<select name="section_id" required value={form.section_id} onChange={(event) => setForm({ ...form, section_id: event.target.value })}>
         <option value="">Choose a section</option>{sectionsForYear.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
       </select><small>Only active sections for this year are listed. Required.</small></label>
       <label>Enrollment status<select value={form.enrollment_status} onChange={(event) => setForm({ ...form, enrollment_status: event.target.value as StudentForm['enrollment_status'] })}>

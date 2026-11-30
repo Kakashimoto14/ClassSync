@@ -9,6 +9,9 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { CommandBar, CommandField } from '../components/layout/CommandBar';
 import { MetaDetails } from '../components/layout/MetaDetails';
 import './admin-operations.css';
+import { useAppQueryClient, useAuthorityKey } from '../lib/app-query';
+import { publishedListQuery } from '../lib/use-schedule-workspace';
+import { periodsStaleTime } from '../lib/app-query';
 
 const HISTORY_PAGE_SIZE = 50;
 
@@ -61,13 +64,20 @@ export function PublicationAuditPage() {
   const [historyOffset, setHistoryOffset] = useState(0);
   const [historyHasMore, setHistoryHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
+  const client = useAppQueryClient();
+  const authority = useAuthorityKey();
   useEffect(() => {
     setPeriodsError('');
-    timetableRequest<{ periods: Array<{ id: string; title: string }> }>(
-      (schedulingSandboxEnabled ? 'sandbox/' : '') + 'periods',
-    )
+    client
+      .fetchQuery({
+        ...publishedListQuery(authority, 'administrator'),
+        staleTime: periodsStaleTime,
+        retry: false,
+      })
       .then((v) => setPeriods(v.periods))
       .catch((e) => setPeriodsError(e.message));
+    // The cache client and identity are stable for a mounted page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodsAttempt]);
   useEffect(() => {
     if (!period) return;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Lock } from 'lucide-react';
+import { Lock, Sparkles } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import {
@@ -10,7 +10,7 @@ import {
 } from '../lib/academic-api';
 import { useAppQuery, useAuthorityKey } from '../lib/app-query';
 import { buildStages, type Stage, type StageDraft, type StagePublication } from '../lib/guided-stages';
-import { listSchedulingDrafts } from '../lib/scheduling-api';
+import { draftsQuery } from '../lib/admin-queries';
 import { timetableRequest } from '../lib/publication-api';
 import { AcademicCalendarEditor } from './AcademicCalendarEditor';
 import './guided-stages.css';
@@ -32,15 +32,7 @@ function useStageFacts(snapshot: AcademicSnapshot, checked: AcademicReadiness | 
     },
     staleTime: 0,
   });
-  const drafts = useAppQuery<StageDraft[]>({
-    queryKey: ['admin', authority, 'stage-drafts', id],
-    queryFn: async () => {
-      const result = await listSchedulingDrafts(0, 'academic');
-      if (!result?.drafts) throw new Error('Saved drafts are unavailable.');
-      return result.drafts;
-    },
-    staleTime: 0,
-  });
+  const drafts = useAppQuery(draftsQuery(authority));
   const publication = useAppQuery<StagePublication | null>({
     queryKey: ['admin', authority, 'stage-publication', id],
     queryFn: async () => {
@@ -55,7 +47,7 @@ function useStageFacts(snapshot: AcademicSnapshot, checked: AcademicReadiness | 
   return {
     // A check the Administrator just ran is newer than the background one.
     readiness: checked ?? readiness.data ?? (readiness.isError ? null : undefined),
-    drafts: drafts.data ?? (drafts.isError ? null : undefined),
+    drafts: (drafts.data?.drafts as StageDraft[] | undefined) ?? (drafts.isError ? null : undefined),
     publication: publication.data,
     recheck: () => void readiness.refetch(),
   };
@@ -88,7 +80,10 @@ export function GuidedStageRail({
   const current = stages.find((stage) => stage.state !== 'done')?.number;
 
   return (
-    <ol className="guided-stages" aria-label="Guided scheduling stages">
+    <ol
+      className="guided-stages"
+      aria-label="Guided scheduling stages"
+    >
       {stages.map((stage) => (
         <li
           key={stage.number}
@@ -129,6 +124,15 @@ export function GuidedStageRail({
                 )}
               </>
             ))}
+          {stage.number === 5 && (
+            <p className="ai-ready">
+              <Sparkles size={15} aria-hidden="true" />
+              <strong>
+                {stage.state === 'locked' ? 'AI Advisor opens after readiness' : 'AI Advisor Ready'}
+              </strong>
+              <span>Gemini analysis and validated fixes</span>
+            </p>
+          )}
           <Blockers stage={stage} />
           {stage.number === 5 && facts.readiness === null && (
             <Button variant="secondary" onClick={facts.recheck}>

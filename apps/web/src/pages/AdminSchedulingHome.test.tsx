@@ -189,5 +189,7 @@ it('re-renders from cache with no skeleton after switching away, while revalidat
   render(page);
   expect(screen.getByRole('link', { name: 'Generate weekly schedule' })).toBeInTheDocument();
   expect(screen.queryByText('Loading scheduling data')).not.toBeInTheDocument();
-  await waitFor(() => expect(academic.listAcademicPeriods).toHaveBeenCalledOnce());
+  // Readiness revalidates; the shared term list stays fresh for five minutes (Pass G3).
+  await waitFor(() => expect(academic.checkAcademicReadiness).toHaveBeenCalledTimes(2));
+  expect(academic.listAcademicPeriods).not.toHaveBeenCalled();
 });

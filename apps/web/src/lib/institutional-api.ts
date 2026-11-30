@@ -104,6 +104,14 @@ async function send<T>(path: string, options: RequestOptions): Promise<T> {
       throw Object.assign(new Error('Session changed.'), { status: 401 });
     if (!response.ok) {
       const detail = payload.error?.message ?? payload.detail?.error?.message ?? payload.detail;
+      const fields =
+        payload.error?.fields ??
+        (Array.isArray(detail)
+          ? detail.map((item: { loc?: unknown[]; msg?: string }) => ({
+              field: item.loc?.join('.') ?? '',
+              message: item.msg ?? 'Invalid value',
+            }))
+          : undefined);
       const message =
         typeof detail === 'string'
           ? detail
@@ -113,6 +121,7 @@ async function send<T>(path: string, options: RequestOptions): Promise<T> {
       throw Object.assign(new Error(message), {
         status: response.status,
         serverCode: payload.error?.code ?? payload.detail?.error?.code,
+        fields,
       });
     }
     return payload.data as T;

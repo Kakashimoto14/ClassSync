@@ -15,6 +15,7 @@ import { periodLabel } from '../lib/workspace-context';
 import type { CalendarOccurrence } from '../lib/calendar-model';
 import { AlertBanner, FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
+import { useFieldErrors } from '../lib/field-errors';
 
 export interface ClassroomRequest {
   id: string;
@@ -445,6 +446,7 @@ export function ClassroomRequestsPage({
 }
 
 function CreateClassroomRequest() {
+  const fields = useFieldErrors();
   const workspace = useScheduleWorkspace('teacher');
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -521,7 +523,7 @@ function CreateClassroomRequest() {
         // The room was taken since the options loaded: refresh live occupancy.
         setConflict(message);
         setRefreshOptions((value) => value + 1);
-      } else setError(failure, message);
+      } else if (!fields.place(failure)) setError(failure, message);
     } finally {
       setBusy(false);
     }
@@ -545,7 +547,12 @@ function CreateClassroomRequest() {
         />
       )}
       {workspace.loading && <ClassSyncSkeleton layout="table" label="Loading your published classes" />}
-      <form className="academic-create-period" onSubmit={(event) => void submit(event)}>
+      <form
+        className="academic-create-period"
+        ref={fields.ref}
+        noValidate
+        onSubmit={fields.submit(submit)}
+      >
         <div>
           <label htmlFor="request-period">Academic period</label>
           <select
@@ -574,6 +581,7 @@ function CreateClassroomRequest() {
           <label htmlFor="request-class">Published class</label>
           <select
             id="request-class"
+            name="class_date"
             required
             value={selected}
             onChange={(event) => setSelected(event.target.value)}
@@ -595,6 +603,7 @@ function CreateClassroomRequest() {
             <label htmlFor="request-room">Proposed classroom</label>
             <select
               id="request-room"
+              name="proposed_room_id"
               required
               value={room}
               onChange={(event) => setRoom(event.target.value)}
@@ -630,6 +639,7 @@ function CreateClassroomRequest() {
           <label htmlFor="request-reason">Reason for change</label>
           <textarea
             id="request-reason"
+            name="reason"
             required
             minLength={3}
             maxLength={1000}
@@ -646,7 +656,7 @@ function CreateClassroomRequest() {
         <Button
           type="submit"
           loading={busy}
-          disabled={busy || !event || !room || !options || reason.trim().length < 3}
+          disabled={busy}
         >
           {busy ? 'Submitting request…' : 'Submit classroom request'}
         </Button>

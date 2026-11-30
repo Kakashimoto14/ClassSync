@@ -12,13 +12,14 @@ import {
 } from 'lucide-react';
 import {
   checkAcademicReadiness,
-  listAcademicPeriods,
   type AcademicReadiness,
 } from '../lib/academic-api';
+import type { DraftList } from '../lib/scheduling-api';
 import {
-  listSchedulingDrafts,
-  type DraftList,
-} from '../lib/scheduling-api';
+  draftsQuery as adminDrafts,
+  periodsQuery as adminPeriods,
+  selectablePeriods,
+} from '../lib/admin-queries';
 import { timetableRequest } from '../lib/publication-api';
 import {
   defaultPeriod,
@@ -101,15 +102,10 @@ function ConnectedOverview() {
   const [saved] = useState(() => readWorkspace('administrator').period);
   // Administrators edit these records elsewhere: show the cache, then always revalidate.
   const periodsQuery = useAppQuery({
-    queryKey: ['admin', authority, 'periods'],
-    staleTime: 0,
-    queryFn: () => listAcademicPeriods(),
+    ...adminPeriods(authority),
+    select: (list) => selectablePeriods(list),
   });
-  const draftsQuery = useAppQuery({
-    queryKey: ['admin', authority, 'drafts'],
-    staleTime: 0,
-    queryFn: () => listSchedulingDrafts(0, 'academic'),
-  });
+  const draftsQuery = useAppQuery(adminDrafts(authority));
   const periods: WorkspacePeriod[] = periodsQuery.data?.periods ?? [];
   const period =
     chosen === ''

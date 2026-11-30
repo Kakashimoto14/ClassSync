@@ -19,8 +19,10 @@ import {
 import './teacher-workspace.css';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
+import { useFieldErrors } from '../lib/field-errors';
 
 export function TeacherIssueReportPage() {
+  const fields = useFieldErrors();
   const workspace = useScheduleWorkspace('teacher');
   const [selected, setSelected] = useState('');
   const [room, setRoom] = useState('');
@@ -95,6 +97,7 @@ export function TeacherIssueReportPage() {
       setNotice('Report sent. An Administrator will review it.');
       setReload((value) => value + 1);
     } catch (failure) {
+      if (fields.place(failure)) return;
       setError(
         failure instanceof Error
           ? failure.message
@@ -120,7 +123,12 @@ export function TeacherIssueReportPage() {
         {requestedMissing && (
           <p role="status">That class is not in the loaded dates. Choose the class or room below.</p>
         )}
-        <form className="issue-form" onSubmit={(value) => void submit(value)}>
+        <form
+          className="issue-form"
+          ref={fields.ref}
+          noValidate
+          onSubmit={fields.submit(submit)}
+        >
           <div>
             <label htmlFor="issue-period">Academic period</label>
             <select
@@ -158,7 +166,7 @@ export function TeacherIssueReportPage() {
           </div>
           <div>
             <label htmlFor="issue-room">Room</label>
-            <select id="issue-room" required value={room} onChange={(e) => setRoom(e.target.value)}>
+            <select id="issue-room" name="room_id" required value={room} onChange={(e) => setRoom(e.target.value)}>
               <option value="">Choose a room</option>
               {schedulableRooms.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -185,6 +193,7 @@ export function TeacherIssueReportPage() {
             <label htmlFor="issue-description">Describe the issue</label>
             <textarea
               id="issue-description"
+              name="description"
               required
               minLength={3}
               maxLength={2000}
@@ -199,7 +208,7 @@ export function TeacherIssueReportPage() {
           <Button
             type="submit"
             loading={busy}
-            disabled={busy || !room || description.trim().length < 3}
+            disabled={busy}
           >
             {busy ? 'Sending report…' : 'Submit report'}
           </Button>

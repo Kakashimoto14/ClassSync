@@ -7,6 +7,7 @@ import { PageHeader } from '../components/layout/PageHeader';
 import './triage.css';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
+import { useFieldErrors } from '../lib/field-errors';
 
 interface Announcement {
   id: string;
@@ -19,6 +20,7 @@ interface Announcement {
 const audiences: UserRole[] = ['student', 'teacher', 'administrator'];
 
 export function AnnouncementsPage({ role }: { role: UserRole }) {
+  const fields = useFieldErrors();
   const [rows, setRows] = useState<Announcement[] | null>(null);
   const [error, setError] = useFailure();
   const [formError, setFormError] = useFailure();
@@ -77,7 +79,7 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
       setNotice(editing ? 'Announcement updated.' : 'Announcement published.');
       reload((value) => value + 1);
     } catch (failure) {
-      setFormError(failure, 'Announcement not confirmed.');
+      if (!fields.place(failure)) setFormError(failure, 'Announcement not confirmed.');
       if ([401, 403].includes((failure as { status?: number }).status ?? 0)) setRows(null);
     } finally {
       setBusy(false);
@@ -181,12 +183,15 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
           <form
             id="announcement-composer"
             hidden={!composing && !editing}
-            onSubmit={save}
+            ref={fields.ref}
+            noValidate
+            onSubmit={fields.submit(save)}
             className="academic-create-period"
           >
             <label htmlFor="announcement-title">Title</label>
             <input
               id="announcement-title"
+              name="title"
               maxLength={120}
               required
               value={title}
@@ -196,6 +201,7 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
             <label htmlFor="announcement-body">Message</label>
             <textarea
               id="announcement-body"
+              name="body"
               maxLength={3000}
               required
               rows={4}

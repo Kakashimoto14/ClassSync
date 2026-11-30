@@ -53,6 +53,7 @@ const accountPath = '/auth/account';
 // Set by "use another email" so signing out lands on account creation.
 const AFTER_SIGN_OUT = 'classsync.after-signout';
 const STUDENT_ID_PATTERN = /^[0-9]{2}-[0-9]{5}$/;
+const CHECK_FIRST = 'Complete the check, then select Continue with Google again.';
 
 export function EntranceLayout({ children }: { children: ReactNode }) {
   const synthetic = devServer && import.meta.env.VITE_CLASSSYNC_SYNTHETIC_PREVIEW === 'true';
@@ -278,7 +279,11 @@ function CredentialsForm({
   const [googleCheck, setGoogleCheck] = useState(false);
   const [googleError, setGoogleError] = useState('');
   const turnstileRef = useRef<TurnstileWidgetHandle>(null);
-  const onTurnstileToken = useCallback((value: string) => setTurnstileToken(value), []);
+  const onTurnstileToken = useCallback((value: string) => {
+    setTurnstileToken(value);
+    // A passed check answers the "complete the check" alert; other failures stay.
+    if (value) setGoogleError((shown) => (shown === CHECK_FIRST ? '' : shown));
+  }, []);
   const heading = useRef<HTMLHeadingElement>(null);
   const emailField = useRef<HTMLInputElement>(null);
   const passwordField = useRef<HTMLInputElement>(null);
@@ -491,7 +496,7 @@ function CredentialsForm({
     setNotice('');
     if (!turnstileToken) {
       setGoogleCheck(true);
-      setGoogleError('Complete the check, then select Continue with Google again.');
+      setGoogleError(CHECK_FIRST);
       return;
     }
     setBusy(true);

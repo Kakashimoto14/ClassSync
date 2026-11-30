@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import {
-  loadCurriculumCatalog,
   type AcademicRecord,
   type CurriculumCatalog,
 } from '../lib/academic-api';
 import { Button } from '../components/ui/Button';
 import { AlertBanner } from '../components/ui/AlertBanner';
-import { useFailure } from '../lib/failure';
+import { describeFailure } from '../lib/failure';
+import { useAppQuery, useAuthorityKey } from '../lib/app-query';
+import { curriculumQuery } from '../lib/admin-queries';
 
 export function CurriculumSelection({
   record,
@@ -16,51 +17,33 @@ export function CurriculumSelection({
   record: AcademicRecord;
   onChange: (value: AcademicRecord) => void;
 }) {
-  const [catalog, setCatalog] = useState<CurriculumCatalog | null>(null);
-  const [error, setError] = useFailure();
-  const [retry, setRetry] = useState(0);
+  const query = useAppQuery<CurriculumCatalog>(curriculumQuery(useAuthorityKey()));
+  const catalog = query.data ?? null;
+  const failure = query.error && !query.data ? describeFailure(query.error) : null;
   const [selected, setSelected] = useState(
     record.kind === 'subjects' || record.kind === 'sections'
       ? (record.curriculum_version_id ?? '')
       : '',
   );
   const [institute, setInstitute] = useState('');
-  useEffect(() => {
-    let ignore = false;
-    loadCurriculumCatalog()
-      .then((value) => {
-        if (!ignore) setCatalog(value);
-      })
-      .catch((e) => {
-        if (!ignore) setError(e);
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [retry, setError]);
   if (record.kind !== 'subjects' && record.kind !== 'sections') return null;
   const source = catalog?.versions.find((v) => v.id === selected);
   return (
     <fieldset className="curriculum-review">
       <legend>Versioned curriculum review</legend>
-      <p>
-        39 sources · 8 programs. Extracted courses require review. Entry cohort stays assigned when
-        year level changes. Puray sources remain separate.
-      </p>
-      {error && (
-        <AlertBanner title={error.title} action={<Button
-            type="button"
-            onClick={() => {
-              setError('');
-              setRetry((n) => n + 1);
-            }}
-          >
-            Retry curriculum catalog
-          </Button>}>
-          {error.message}
+      {failure && (
+        <AlertBanner
+          title={failure.title}
+          action={
+            <Button type="button" onClick={() => void query.refetch()}>
+              Retry curriculum catalog
+            </Button>
+          }
+        >
+          {failure.message}
         </AlertBanner>
       )}
-      {!catalog && !error && <ClassSyncSkeleton rows={2} label="Loading curriculum sources" />}
+      {!catalog && !failure && <ClassSyncSkeleton rows={2} label="Loading curriculum sources" />}
       {catalog && (
         <>
           <label>
@@ -99,19 +82,6 @@ export function CurriculumSelection({
                 ))}
             </select>
           </label>
-          {source && (
-            <p>
-              Printed curriculum: {source.printed_curriculum_ay}. Source:{' '}
-              {source.source_archive_member}. SHA-256: {source.source_sha256}. Applicability needs
-              Registrar review.
-            </p>
-          )}
-          {record.kind === 'sections' && (
-            <p>
-              Entry cohort: {record.entry_cohort_year ?? 'Not assigned'}. This selection does not
-              confirm that the section exists.
-            </p>
-          )}
           {record.kind === 'subjects' && (
             <label>
               Exact curriculum course
@@ -150,10 +120,29 @@ export function CurriculumSelection({
               </select>
             </label>
           )}
-          <p>
-            Printed hours are evidence only. Enter approved weekly minutes and patterns separately.
-            Saving an incomplete review record does not make it ready to schedule.
-          </p>
+          {record.kind === 'subjects' && (
+            <p>Printed hours are evidence only. Enter approved weekly minutes and patterns.</p>
+          )}
+          <details className="curriculum-provenance">
+            <summary>Curriculum provenance details</summary>
+            <p>
+              39 sources · 8 programs. Extracted courses require review. Entry cohort stays assigned
+              when year level changes. Puray sources remain separate.
+            </p>
+            {source && (
+              <p>
+                Printed curriculum: {source.printed_curriculum_ay}. Source:{' '}
+                {source.source_archive_member}. SHA-256: {source.source_sha256}. Applicability needs
+                Registrar review.
+              </p>
+            )}
+            {record.kind === 'sections' && (
+              <p>
+                Entry cohort: {record.entry_cohort_year ?? 'Not assigned'}. This selection does not
+                confirm that the section exists.
+              </p>
+            )}
+          </details>
         </>
       )}
     </fieldset>

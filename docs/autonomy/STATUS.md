@@ -4025,3 +4025,109 @@ browser reduced-motion emulation. Control (3:1) contrast and focus rings were no
 only seen in a few screenshots. Self-review only.
 
 **Rollback.** Revert the modified files and delete the two new tests. No data or schema change.
+
+## 1 December 2026 — Pass G3: tab speed, form validation, branded email links, Gemini AI surface (local only)
+
+Worktree `C:\Projects\ClassSync`, branch `main`, base/current HEAD `6fe944d`, uncommitted.
+Approval: the owner's G3 instruction for this session (not added to `APPROVALS.md`). No commit,
+push, deployment, new package or live service call; `docs/reference/` not touched.
+
+**Tab speed.**
+- Cause of repeated `periods` reads, from code (live traffic not inspected): each screen fetched in
+  its own effect with only in-flight de-duplication, so every mount or search change read again.
+- Academic period callers now share `['admin', authority, 'periods']`; published-term callers share
+  the schedule list key. Both stay fresh for five minutes and go stale at once after a write from
+  the same browser. A change made by another person can take up to five minutes to appear in a list
+  (live timetables still poll every 30 s).
+- Sibling tabs (code and reads) are warmed 1.5 s after a Home screen when idle, and on hover, focus
+  or touch of a link, from a lazy chunk. Drafts share one key and always revalidate. Curriculum
+  catalog: 30 minutes.
+- Administrator readiness stays a live check, not cached. Period snapshots, announcements
+  management and the roster are not prefetched.
+
+**Forms.**
+- `lib/field-errors.ts` on the record editor (all kinds), create period, calendar, scheduling
+  rules, classroom request, issue report, roster student, announcement and room restriction forms:
+  mark, describe, expand, scroll, focus; clears on a valid value.
+- The Gateway now returns `error.fields` (path and rule text, no submitted values) for downstream
+  422 responses. Rejections with no matching control (for example faculty or room selections) still
+  use the banner. Reload is offered only when the failure is not an input rejection.
+- Auth forms already had inline validation and were not changed.
+- Curriculum provenance is collapsed. Phone forms reserve space above the bottom navigation.
+- Request, issue and create-period submit buttons are no longer disabled for empty fields.
+
+**Sign-in and headers.** The "complete the check" alert clears when Turnstile succeeds; other Google
+errors stay. `Cross-Origin-Opener-Policy: same-origin-allow-popups` added to `vercel.json`.
+
+**Email.** Reset and verification HTML name the destination
+("Open your ClassSync Password Reset Portal" / "Account Verification Portal"); the address is
+printed only in `text/plain`. Spam audit, from code: both actions already used the same sender,
+provider payload and renderer, with no custom headers on either; only the copy differed and is now
+parallel. The one-time-code email was not changed. Inbox placement is **not verified**.
+
+**Gemini surface.** Spotlight on the draft page (moved above the timetable), Conflict Center and
+Generate; four insight cards; before/after cards; CSS-only scanning state; Stage 5 indicator.
+A deterministic fallback is never labelled as AI ("Validator note", "Apply validated move").
+"AI Advisor Ready" describes the workflow state; it does not check that Gemini is configured.
+
+**Choices (please confirm).**
+- Conflict Center now shows two solid buttons (`Get AI Conflict Fixes` and `Validate timetable`),
+  departing from the G2 single-primary decision.
+- On Generate, the spotlight action is outlined because generation is that page's primary action.
+
+**Changed expectations.** Periods no longer refetch on remount (`AdminSchedulingHome.test.tsx`);
+Conflict Center copy; renamed AI actions (`DraftAiReview.phase-f3`, `PhaseD2`); the header test now
+requires the opener policy it previously forbade.
+
+**Rendered check** (temporary stubbed harness with synthetic data, removed with
+`.claude/launch.json` before the gates): record editor, AI review and Conflict Center at 360px, AI
+review at 1280px. No horizontal overflow; first invalid field focused and in view; Save and Cancel
+clear of the bottom navigation. Not rendered: Generate spotlight, Stage 5 indicator, other forms,
+768/1024/1440px, dark mode, 200% zoom.
+
+**Open.** No live Gemini, mail, Google, Turnstile or Firebase run; no screen reader or physical
+device; tab-switch timing not measured. Self-review only.
+
+**Rollback.** Revert the modified files and delete the new ones. No data or schema change.
+
+**Gates (final code, run sequentially).** `npm run lint`, `typecheck`, `build`: passed.
+`check_bundle_budget.mjs`: main entry **95,231 bytes** (+722), 2,769 below the 98,000 soft stop and
+6,145 below the 101,376 limit. `npm run test:web`, run alone: 117 files, **1,347 passed** (+17),
+368 s. `pytest services/notification services/gateway services/scheduling`: **953 passed**, 757 s.
+`ruff check services/notification services/gateway` and `git diff --check`: passed.
+`test:security` and `test:artifacts` were not run.
+
+## 1 December 2026 — Pass G3 follow-up: Conflict Center button, Reports and Room Utilization (local only)
+
+Same worktree, base HEAD `6fe944d`, uncommitted with Pass G3. Approval: the owner's follow-up
+instruction in this session. No commit, push, deployment, new package, backend change or live
+service call; `docs/reference/` not touched.
+
+- `Validate timetable` is outlined, so `Get AI Conflict Fixes` is the Conflict Center's one solid
+  button. This resolves the first open choice in the G3 entry and replaces the G2 decision.
+- Room types read in words ("Computer Lab") in `Utilization by room type`, the room table and
+  their CSV files.
+- Report tables with seven or more columns wrap headings and use tighter cells from 700px.
+- Room Utilization has a **Live Campus Room Monitoring (Asia/Manila)** strip: Occupied,
+  Available, Restricted among schedulable rooms, from the selected period's published calendar for
+  today and the existing restrictions list. Counts refresh every 60 s; no new endpoint.
+
+**Limits of the strip.** Only the selected period's timetable is read, so a class published under
+another period sharing a room is not counted. Operating hours are not checked, so rooms read
+"Available" outside class hours. It is schedule data, not sensing. No counts are shown without a
+publication, outside the term dates, or when either read fails on first load.
+
+**Rendered check** (temporary stubbed harness, synthetic data, removed with `.claude/launch.json`
+before the gates): `Section daily shape` overflowed 64px at 1024 without the new class and 0 with
+it; no overflow at 768, 800, 1024, 1280; strip at 360 without page overflow.
+
+**Gates.** `npm run lint`, `typecheck`, `build`, `git diff --check`: passed.
+`check_bundle_budget.mjs`: main entry **95,231 bytes** (unchanged; limit asked: 95,500).
+`npm run test:web`, run alone: 118 files, **1,355 passed** (+8), 354 s. Python suites not rerun: no
+Python file changed since the G3 run.
+
+**Tests.** New `pages/PhaseG3Reports.test.tsx`; the Conflict Center expectation in
+`PhaseG2.test.tsx` changed by intent (primary to outlined).
+
+**Open.** Not verified with live data, in particular that published room ids match the report's
+schedulable room ids on the hosted dataset.

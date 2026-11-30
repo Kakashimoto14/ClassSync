@@ -24,6 +24,7 @@ import { studentTimetableRequest } from './student-timetable-api';
 import { institutionalRequest } from './institutional-api';
 import { isDenied, useAppQuery, useAppQueryClient, useAuthorityKey, useSlow } from './app-query';
 import { viewState } from './view-state';
+import { periodsStaleTime } from './app-query';
 
 type Listing = {
   periods: WorkspacePeriod[];
@@ -37,6 +38,69 @@ function readTimetable<T>(path: string, role: UserRole, signal?: AbortSignal) {
       : institutionalRequest<T>(`timetables/${path}`, { signal, role })
     : timetableRequest<T>(path, undefined, signal);
 }
+
+const sourcePrefix = () => (schedulingSandboxEnabled ? 'sandbox/' : '');
+
+/** The one published term list per identity: schedules, rooms, alerts and audit share it. */
+export const publishedListQuery = (authority: string, role: UserRole) => ({
+  queryKey: ['timetable', authority, 'list', 'published', sourcePrefix(), role],
+  queryFn: async ({ signal }: { signal: AbortSignal }): Promise<Listing> => {
+    const value = await readTimetable<{ periods: WorkspacePeriod[] }>(
+      sourcePrefix() + 'periods',
+      role,
+      signal,
+    );
+    return { periods: value.periods, drafts: [] };
+  },
+});
+
+export function timetableRange(date: string, dashboard: boolean) {
+  const month = date.slice(0, 7);
+  const first = month + '-01';
+  const last = new Date(
+    Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) + (dashboard ? 1 : 0), 0),
+  )
+    .toISOString()
+    .slice(0, 10);
+  const start = dashboard
+    ? addDays(date, -((new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7))
+    : addDays(first, -((new Date(first + 'T00:00:00Z').getUTCDay() + 6) % 7));
+  // The API permits at most 63 inclusive days. Start with the complete displayed
+  // week and look ahead without exceeding that contract at month boundaries.
+  const end = dashboard
+    ? addDays(start, 62)
+    : addDays(last, (7 - new Date(last + 'T00:00:00Z').getUTCDay()) % 7);
+  return { start, end };
+}
+
+export const calendarSearch = (role: UserRole, identity: string, start: string, end: string) =>
+  new URLSearchParams({
+    start,
+    end,
+    role,
+    section: role === 'student' ? identity : '',
+    teacher: role === 'teacher' ? identity : '',
+  }).toString();
+
+export const calendarKeyFor = (
+  authority: string,
+  mode: string,
+  role: UserRole,
+  id: string,
+  search: string,
+) => ['timetable', authority, 'calendar', mode, sourcePrefix(), role, id, search];
+
+export const readTimetableCalendar = (
+  role: UserRole,
+  period: string,
+  search: string,
+  signal?: AbortSignal,
+) =>
+  readTimetable<CalendarData>(
+    `${sourcePrefix()}calendar/${encodeURIComponent(period)}?${search}`,
+    role,
+    signal,
+  );
 
 export function useScheduleWorkspace(role: UserRole, dashboard = false) {
   const [params, setParams] = useSearchParams();
@@ -86,31 +150,11 @@ export function useScheduleWorkspace(role: UserRole, dashboard = false) {
   const [notice, setNotice] = useState('');
   const [connected, setConnected] = useState(true);
   const previous = useRef<{ scope: string; version: string | null; hash: string }>(null);
-  const prefix = schedulingSandboxEnabled ? 'sandbox/' : '';
+  const prefix = sourcePrefix();
   const date = dashboard ? manilaToday() : context.date;
-  const month = date.slice(0, 7);
-  const first = month + '-01';
-  const last = new Date(
-    Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) + (dashboard ? 1 : 0), 0),
-  )
-    .toISOString()
-    .slice(0, 10);
-  const start = dashboard
-    ? addDays(date, -((new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7))
-    : addDays(first, -((new Date(first + 'T00:00:00Z').getUTCDay() + 6) % 7));
-  // The API permits at most 63 inclusive days. Start with the complete displayed
-  // week and look ahead without exceeding that contract at month boundaries.
-  const end = dashboard
-    ? addDays(start, 62)
-    : addDays(last, (7 - new Date(last + 'T00:00:00Z').getUTCDay()) % 7);
+  const { start, end } = timetableRange(date, dashboard);
   const { identity, mode } = context;
-  const query = new URLSearchParams({
-    start,
-    end,
-    role,
-    section: role === 'student' ? identity : '',
-    teacher: role === 'teacher' ? identity : '',
-  }).toString();
+  const query = calendarSearch(role, identity, start, end);
   const live = appMode === 'institutional' && mode === 'published';
   // Administrators change these records, so their screens revalidate on every visit.
   const staleTime = role === 'administrator' ? 0 : 30_000;
@@ -118,7 +162,8 @@ export function useScheduleWorkspace(role: UserRole, dashboard = false) {
   const poll = (data: unknown) => (live && data !== undefined ? 30_000 : false);
   const listing = useAppQuery<Listing>({
     queryKey: ['timetable', authority, 'list', mode, prefix, role],
-    staleTime,
+    // Live terms are shared and polled below, so revisiting a tab does not read them again.
+    staleTime: live ? periodsStaleTime : staleTime,
     refetchInterval: (q) => poll(q.state.data),
     queryFn: async ({ signal }) => {
       if (mode === 'presentation' && presentationEnabled) {
@@ -136,12 +181,7 @@ export function useScheduleWorkspace(role: UserRole, dashboard = false) {
       }
       if (mode === 'review' && schedulingSandboxEnabled)
         return { periods: [], drafts: await listCalendarSamples() };
-      const value = await readTimetable<{ periods: WorkspacePeriod[] }>(
-        prefix + 'periods',
-        role,
-        signal,
-      );
-      return { periods: value.periods, drafts: [] };
+      return publishedListQuery(authority, role).queryFn({ signal });
     },
   });
   const listed = listing.data;
@@ -166,16 +206,13 @@ export function useScheduleWorkspace(role: UserRole, dashboard = false) {
     mode === 'review'
       ? !!draft && drafts.some((d) => d.id === draft)
       : !!period && (!live || periods.some((item) => item.id === period));
-  const calendarKey = [
-    'timetable',
+  const calendarKey = calendarKeyFor(
     authority,
-    'calendar',
     mode,
-    prefix,
     role,
     mode === 'review' ? draft : period,
     query,
-  ];
+  );
   const calendar = useAppQuery<CalendarData>({
     queryKey: calendarKey,
     enabled,
@@ -191,11 +228,7 @@ export function useScheduleWorkspace(role: UserRole, dashboard = false) {
         ? presentationCalendar(role, identity, start, end)
         : mode === 'review' && schedulingSandboxEnabled
           ? loadSampleCalendar(draft, query, signal)
-          : readTimetable<CalendarData>(
-              `${prefix}calendar/${encodeURIComponent(period)}?${query}`,
-              role,
-              signal,
-            ));
+          : readTimetableCalendar(role, period, query, signal));
       // A late, older publication never replaces a newer one.
       const held = client.getQueryData<CalendarData>(calendarKey);
       return held && (value.sequence ?? 0) < (held.sequence ?? 0) ? held : value;

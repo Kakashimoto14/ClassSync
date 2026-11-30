@@ -236,11 +236,12 @@ describe('workspace markup', () => {
     );
   });
 
-  it('gives the Conflict Center check the single solid action and an h2', () => {
+  // Pass G3: the Conflict Center's one solid action is the AI one, so this check is outlined.
+  it('keeps the Conflict Center check outlined under an h2', () => {
     const input = {} as Parameters<typeof IndependentValidation>[0]['input'];
     const view = render(<IndependentValidation input={input} assignments={[]} standalone />);
     expect(screen.getByRole('heading', { level: 2, name: 'Independent conflict check' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Validate timetable' })).toHaveClass('button--primary');
+    expect(screen.getByRole('button', { name: 'Validate timetable' })).toHaveClass('button--secondary');
     view.rerender(<IndependentValidation input={input} assignments={[]} />);
     expect(screen.getByRole('heading', { level: 3 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Validate timetable' })).toHaveClass('button--secondary');

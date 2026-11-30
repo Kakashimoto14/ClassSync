@@ -6,7 +6,6 @@ import { InlineError } from '../components/ui/InlineError';
 import { PageHeader } from '../components/layout/PageHeader';
 import { CommandBar, CommandField } from '../components/layout/CommandBar';
 import {
-  listAcademicPeriods,
   loadAcademicPeriod,
   saveAcademicRecord,
   type AcademicPeriod,
@@ -18,6 +17,9 @@ import { COMMUTER_DEFAULTS } from './commuter-rules';
 import { PatternPolicySelect, ShapeRuleFields } from './SchedulingRuleFields';
 import { AlertBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
+import { fetchPeriods } from '../lib/admin-queries';
+import { useAppQueryClient, useAuthorityKey } from '../lib/app-query';
+import { useFieldErrors } from '../lib/field-errors';
 
 type Constraints = Extract<AcademicRecord, { kind: 'constraints' }>;
 const message = (failure: unknown, fallback: string) =>
@@ -31,9 +33,11 @@ export function SchedulingRulesPage() {
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
 
+  const client = useAppQueryClient();
+  const authority = useAuthorityKey();
   useEffect(() => {
     let ignore = false;
-    listAcademicPeriods()
+    fetchPeriods(client, authority)
       .then((value) => {
         if (!ignore) setPeriods(value.periods ?? []);
       })
@@ -43,7 +47,7 @@ export function SchedulingRulesPage() {
     return () => {
       ignore = true;
     };
-  }, [reload]);
+  }, [reload, client, authority]);
 
   useEffect(() => {
     let ignore = false;
@@ -123,6 +127,7 @@ function RulesForm({
   onSaved: (snapshot: AcademicSnapshot) => void;
   onReload: () => void;
 }) {
+  const fields = useFieldErrors();
   const existing = snapshot.records.find((item) => item.record.kind === 'constraints');
   const record = (existing?.record ?? { id: 'rules', kind: 'constraints' }) as Constraints;
   const [shape, setShape] = useState(record.daily_shape ?? null);
@@ -156,7 +161,9 @@ function RulesForm({
       className="workspace-card academic-record-form"
       aria-label="Scheduling rules"
       aria-busy={busy}
-      onSubmit={submit}
+      ref={fields.ref}
+      noValidate
+      onSubmit={fields.submit(submit)}
     >
       <fieldset disabled={busy} className="academic-form-fields">
         <ShapeRuleFields value={shape} onChange={setShape} />

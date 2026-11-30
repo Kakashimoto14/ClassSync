@@ -107,3 +107,35 @@ def test_service_proxy_sanitizes_downstream_errors(payload, expected, monkeypatc
 
     assert response.status_code == 503
     assert json.loads(response.body)["error"]["message"] == expected
+
+
+def test_validation_details_keep_field_paths_and_rules_but_no_submitted_values():
+    fields = main.downstream_fields(
+        {
+            "detail": [
+                {
+                    "loc": ["body", "record", "sections", "population"],
+                    "msg": "Field required",
+                    "type": "missing",
+                    "input": {"secret": "do-not-forward"},
+                },
+                {
+                    "loc": ["body", "record"],
+                    "msg": "Input tag 'do-not-forward' does not match",
+                    "type": "union_tag_invalid",
+                },
+                "ignored",
+            ]
+        }
+    )
+
+    assert fields == [
+        {"field": "record.sections.population", "message": "Field required"},
+        {"field": "record", "message": "Choose a supported value."},
+    ]
+    assert "do-not-forward" not in str(fields)
+
+
+@pytest.mark.parametrize("payload", [None, {}, {"detail": "text"}, {"error": {"code": "x"}}])
+def test_responses_without_a_validation_list_add_no_fields(payload):
+    assert main.downstream_fields(payload) == []

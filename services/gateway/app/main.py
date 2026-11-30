@@ -379,12 +379,14 @@ async def service_proxy(service_name, path, request):
         payload = response.json()
         if response.is_error:
             code, message = downstream_error(payload)
+            fields = downstream_fields(payload) if response.status_code == 422 else []
             return JSONResponse(
                 status_code=response.status_code,
                 content={
                     "error": {
                         "code": code,
                         "message": message,
+                        **({"fields": fields} if fields else {}),
                         "requestId": request.state.request_id,
                     }
                 },
@@ -412,6 +414,28 @@ def downstream_error(payload: object) -> tuple[str, str]:
         elif "error" not in payload and isinstance(payload.get("detail"), str):
             detail = payload["detail"]
     return code, safe_public_error_message(detail)
+
+
+def downstream_fields(payload: object) -> list[dict[str, str]]:
+    """Field paths and rule messages from a validation response, never the submitted values."""
+    detail = payload.get("detail") if isinstance(payload, dict) else None
+    if not isinstance(detail, list):
+        return []
+    fields = []
+    for item in detail[:8]:
+        if not isinstance(item, dict) or not isinstance(item.get("loc"), list):
+            continue
+        path = ".".join(
+            str(part)
+            for part in item["loc"]
+            if part != "body" and re.fullmatch(r"[a-z0-9_]{1,40}", str(part))
+        )
+        # A union tag message repeats the submitted value, so only its path is kept.
+        message = item.get("msg")
+        if str(item.get("type", "")).startswith("union_tag"):
+            message = "Choose a supported value."
+        fields.append({"field": path, "message": safe_public_error_message(message)})
+    return fields
 
 
 def forwarded_headers(request):

@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ShieldCheck } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { FailureBanner } from '../components/ui/AlertBanner';
@@ -21,9 +22,41 @@ import {
   roomLabel,
   slotLabel,
 } from '../lib/scheduling-labels';
-import './draft-ai-review.css';
+import { AiSpotlight } from './AiSpotlight';
 
 const MATCHES_SHOWN = 8;
+
+type Finding = ScheduleAnalysis['findings'][number];
+
+/** The server's finding kinds, grouped the way an Administrator reads a campus week. */
+const INSIGHTS = [
+  {
+    kind: 'conflict',
+    title: 'Conflict Hotspots',
+    empty: 'No hard conflicts found by the validator.',
+    figure: (m: ScheduleAnalysis['metrics']) =>
+      `${m.hard_conflicts} hard ${m.hard_conflicts === 1 ? 'conflict' : 'conflicts'}`,
+  },
+  {
+    kind: 'room',
+    title: 'Room Utilization Balance',
+    empty: 'No room hotspot reported.',
+    figure: (m: ScheduleAnalysis['metrics']) => `${m.room_utilization_percent}% of room hours used`,
+  },
+  {
+    kind: 'faculty',
+    title: 'Faculty Workload Insights',
+    empty: 'No workload outlier reported.',
+    figure: (m: ScheduleAnalysis['metrics']) =>
+      `${m.faculty_load_min_hours}–${m.faculty_load_max_hours} h per week`,
+  },
+  {
+    kind: 'gap',
+    title: 'Section Idle Time',
+    empty: 'No long gap between classes reported.',
+    figure: (m: ScheduleAnalysis['metrics']) => `${m.section_gap_minutes} idle min`,
+  },
+];
 
 function fallbackReason(code: string | null | undefined) {
   if (code === 'not_configured' || code === 'invalid_model') return 'Gemini is not configured.';
@@ -55,8 +88,18 @@ function RunBadge({ run }: { run: AiRun }) {
   );
 }
 
-export function DraftAiReview({ draft }: { draft: DraftDetail }) {
+export function DraftAiReview({
+  draft,
+  focus = 'campus',
+}: {
+  draft: DraftDetail;
+  /** `conflicts` goes from the analysis straight to fixes for the first conflict. */
+  focus?: 'campus' | 'conflicts';
+}) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [addressed, setAddressed] = useState('');
+  const [clear, setClear] = useState(false);
   const input = draft.input_snapshot;
   const assignments = draft.generation_result.assignments;
   const [busy, setBusy] = useState<'health' | 'conflict' | 'apply' | null>(null);
@@ -106,19 +149,38 @@ export function DraftAiReview({ draft }: { draft: DraftDetail }) {
       setBusy(null);
     }
   }
-  const analyze = () =>
-    run('health', async () => setAnalysis(await requestDraftAdvice(draft.id, 'health', undefined)));
-  const suggest = (id: string) =>
-    run('conflict', async () => {
-      const found = assignments.find((item) => item.id === id);
-      if (!found) return;
-      setTargetId(id);
-      setMoves(null);
-      setMoves({
-        target: found,
-        advice: await requestDraftAdvice(draft.id, 'conflict', { assignment_id: id }),
-      });
+  async function fetchMoves(id: string, issue: string) {
+    const found = assignments.find((item) => item.id === id);
+    if (!found) return;
+    setTargetId(id);
+    setAddressed(issue);
+    setMoves(null);
+    setMoves({
+      target: found,
+      advice: await requestDraftAdvice(draft.id, 'conflict', { assignment_id: id }),
     });
+  }
+  const analyze = () =>
+    run('health', async () => {
+      setClear(false);
+      const result = await requestDraftAdvice(draft.id, 'health', undefined);
+      setAnalysis(result);
+      if (focus !== 'conflicts') return;
+      const first = result.findings.find((f) => f.kind === 'conflict' && f.assignment_id);
+      if (first) await fetchMoves(first.assignment_id!, first.title);
+      else setClear(true);
+    });
+  const suggest = (id: string, issue = 'A class you selected to move') =>
+    run('conflict', () => fetchMoves(id, issue));
+  // "Run" pressed on another page arrives here and starts the analysis once.
+  const requested = !!(location.state as { runAi?: boolean } | null)?.runAi;
+  useEffect(() => {
+    if (!requested) return;
+    navigate(location.pathname + location.search + location.hash, { replace: true, state: null });
+    void analyze();
+    // Only the arrival itself starts a run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const apply = (suggestion: MoveSuggestion) =>
     run('apply', async () => {
       // A two-step repair moves both sessions together; the server revalidates the whole draft.
@@ -158,26 +220,57 @@ export function DraftAiReview({ draft }: { draft: DraftDetail }) {
         ['Section idle time', `${analysis.metrics.section_gap_minutes} min`],
       ]
     : [];
+  const insight = (finding: Finding) => (
+    <li key={finding.id}>
+      <strong>{finding.title}</strong>
+      <p>{finding.detail}</p>
+      {finding.rationale && <p className="ai-rationale">{readable(finding.rationale)}</p>}
+      {finding.assignment_id && (
+        <Button
+          variant="ghost"
+          disabled={busy !== null}
+          aria-label={`Find a better slot: ${finding.title}`}
+          onClick={() => void suggest(finding.assignment_id!, finding.title)}
+        >
+          Find a better slot
+        </Button>
+      )}
+    </li>
+  );
+  const offerings = input.offerings?.length ?? 0;
+  const byGemini = moves?.advice.ai.source === 'gemini';
 
   return (
     <section
       id="ai-review"
-      className="workspace-card ai-review"
+      className="ai-review"
       aria-labelledby="ai-review-heading"
       aria-busy={busy !== null}
     >
-      <h2 id="ai-review-heading">AI schedule review</h2>
-      <p>Every suggested move is checked by the deterministic validator before you can apply it.</p>
-      <div className="draft-actions">
-        <Button
-          variant="secondary"
-          loading={busy === 'health'}
-          disabled={busy !== null}
-          onClick={() => void analyze()}
-        >
-          Analyze whole draft
-        </Button>
-      </div>
+      <AiSpotlight
+        headingId="ai-review-heading"
+        summary="Gemini reviews a campus summary and ranks fixes. The deterministic engine checks every move before you can apply it."
+        action={
+          <Button loading={busy === 'health'} disabled={busy !== null} onClick={() => void analyze()}>
+            {focus === 'conflicts' ? 'Get AI Conflict Fixes' : 'Run Gemini AI Campus Analysis'}
+          </Button>
+        }
+      />
+
+      {(busy === 'health' || busy === 'conflict') && (
+        <div className="ai-scan" role="status">
+          <span className="ai-scan__track" aria-hidden="true" />
+          {busy === 'health'
+            ? `Analyzing the campus summary of ${offerings} ${offerings === 1 ? 'offering' : 'offerings'}…`
+            : 'Checking candidate moves against every scheduling rule…'}
+        </div>
+      )}
+      {clear && (
+        <p role="status">
+          This draft has no hard conflicts to fix. The insights below show imbalances you can still
+          improve.
+        </p>
+      )}
 
       {analysis && (
         <section className="ai-block" aria-label="Whole-draft analysis">
@@ -190,28 +283,26 @@ export function DraftAiReview({ draft }: { draft: DraftDetail }) {
               </div>
             ))}
           </dl>
-          <ul className="ai-findings">
-            {analysis.findings.map((finding) => (
-              <li key={finding.id}>
-                <div>
-                  <strong>{finding.title}</strong>
-                  <p>{finding.detail}</p>
-                  {finding.rationale && (
-                    <p className="ai-rationale">{readable(finding.rationale)}</p>
+          <div className="ai-insights">
+            {INSIGHTS.map((group) => {
+              const found = analysis.findings.filter((item) => item.kind === group.kind);
+              return (
+                <article
+                  key={group.kind}
+                  className={`ai-insight ai-insight--${group.kind}`}
+                  aria-label={group.title}
+                >
+                  <h3>{group.title}</h3>
+                  <p className="ai-insight__figure">{group.figure(analysis.metrics)}</p>
+                  {found.length ? (
+                    <ul>{found.map(insight)}</ul>
+                  ) : (
+                    <p className="muted">{group.empty}</p>
                   )}
-                </div>
-                {finding.assignment_id && (
-                  <Button
-                    variant="ghost"
-                    disabled={busy !== null}
-                    onClick={() => void suggest(finding.assignment_id!)}
-                  >
-                    Find a better slot
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+                </article>
+              );
+            })}
+          </div>
         </section>
       )}
 
@@ -271,7 +362,9 @@ export function DraftAiReview({ draft }: { draft: DraftDetail }) {
                 key={`${suggestion.assignment.id}-${index}`}
                 aria-label={`Validated move ${index + 1}`}
               >
-                <p className="ai-rationale">{readable(suggestion.reason)}</p>
+                <p className="ai-moves__issue">
+                  <span>Addresses</span> {readable(addressed)}
+                </p>
                 {[
                   suggestion.assignment,
                   ...(suggestion.also_moves ? [suggestion.also_moves] : []),
@@ -283,23 +376,31 @@ export function DraftAiReview({ draft }: { draft: DraftDetail }) {
                     </dd>
                     {changes(move).map(([kind, from, to]) => (
                       <div key={kind}>
-                        <dt>{kind}</dt>
+                        <dt>{kind}: before → after</dt>
                         <dd>
-                          {from} → {to}
+                          <span className="ai-diff__from">{from}</span>
+                          {' → '}
+                          <span className="ai-diff__to">{to}</span>
                         </dd>
                       </div>
                     ))}
                   </dl>
                 ))}
-                <p className="ai-valid">Validated · no hard conflicts</p>
+                <p className="ai-diff__why">{byGemini ? 'AI rationale' : 'Validator note'}</p>
+                <p className="ai-rationale">{readable(suggestion.reason)}</p>
+                <p className="ai-valid">
+                  <ShieldCheck size={15} aria-hidden="true" />
+                  Deterministically Verified · 0 New Conflicts
+                </p>
                 <Button
                   variant="secondary"
                   loading={busy === 'apply'}
                   disabled={busy !== null}
                   onClick={() => void apply(suggestion)}
                 >
-                  Apply as new draft
+                  {byGemini ? 'Apply AI Suggestion' : 'Apply validated move'}
                 </Button>
+                <p className="muted">Saves a new draft. Nothing is published.</p>
               </article>
             ))}
           </div>

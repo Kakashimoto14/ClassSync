@@ -14,16 +14,28 @@ export interface PublishedRoom {
   equipment: string[];
 }
 
+export const publishedRoomsQuery = (
+  authority: string,
+  role: UserRole,
+  period: string,
+  version?: string | null,
+) => ({
+  queryKey: ['rooms', authority, role, period, version],
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    institutionalRequest<{ version: string; rooms: PublishedRoom[] }>(
+      `timetables/rooms/${encodeURIComponent(period)}`,
+      { role, signal },
+    ),
+});
+
 export function usePublishedRoomDirectory(role: UserRole, period: string, version?: string | null) {
   const { state } = useUniversitySession();
   const authority = useAuthorityKey();
   const scoped =
     state.status === 'authorized' && state.membership.role === role && !!period && !!version;
   const query = useAppQuery<{ version: string; rooms: PublishedRoom[] }>({
-    queryKey: ['rooms', authority, role, period, version],
+    ...publishedRoomsQuery(authority, role, period, version),
     enabled: scoped,
-    queryFn: ({ signal }) =>
-      institutionalRequest(`timetables/rooms/${encodeURIComponent(period)}`, { role, signal }),
   });
   const value = scoped ? query.data : undefined;
   // A transient refresh failure keeps the listed rooms; a denial removes them.

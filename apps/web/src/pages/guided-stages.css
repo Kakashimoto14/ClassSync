@@ -104,3 +104,13 @@
   width: 100%;
   min-width: 0;
 }
+
+.ai-ready {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #1e40af;
+  font-size: 13px;
+}
