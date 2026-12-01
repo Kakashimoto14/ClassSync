@@ -543,3 +543,12 @@ API/RBAC/Firebase auth logic" and "Only install `motion` if `npm audit --audit-l
 strictly at 0 vulnerabilities and CSP remains clean." Scope: lockfile repair, web landing page,
 sign-in layout, tests, a local rendered check and documentation. No commit, push, deployment,
 backend change or live service call.
+
+## 2 December 2026 — visual and motion elevation of the public overview and sign-in
+
+Owner instruction in this session, quoted: "run an executive-level visual & motion elevation pass on
+BOTH the Public Landing Page and the Split-Screen Sign-In Page" and "commit and push directly to
+`feature/public-landing-and-audit-fix` so PR #2 and Vercel Preview update automatically". Allowed:
+the already-installed `motion` package; self-hosted `@fontsource-variable/*` packages only while
+`npm audit --audit-level=low` stays at 0; main entry at or below 98,000 bytes. Not allowed: changes
+to signed-in workspaces or backend/Firebase behaviour. No merge or other deployment.

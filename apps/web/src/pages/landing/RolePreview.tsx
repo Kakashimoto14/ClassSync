@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { LandingIcon } from './LandingIcon';
+import { useSpringy, useStill } from './motion-kit';
 
 // Every record below is an illustration. Nothing here reads or writes ClassSync data.
 
@@ -40,39 +43,62 @@ type TabId = (typeof tabs)[number]['id'];
 
 export const ANALYSIS_MS = 1400;
 
-function ConflictDemo() {
-  const [step, setStep] = useState<'conflict' | 'analyzing' | 'resolved'>('conflict');
+type Step = 'conflict' | 'analyzing' | 'resolved';
+
+function ConflictDemo({ step, onStep }: { step: Step; onStep: (step: Step) => void }) {
+  const spring = useSpringy();
+  const still = useStill();
   useEffect(() => {
     if (step !== 'analyzing') return;
-    const timer = window.setTimeout(() => setStep('resolved'), ANALYSIS_MS);
+    const timer = window.setTimeout(() => onStep('resolved'), ANALYSIS_MS);
     return () => window.clearTimeout(timer);
-  }, [step]);
+  }, [step, onStep]);
   const resolved = step === 'resolved';
+  // The same element in either room, so it travels between them instead of being redrawn.
+  const moving = (
+    <m.span
+      layoutId="lp-moving-class"
+      className={resolved ? 'lp-class lp-class--ok' : 'lp-class lp-class--bad'}
+      transition={spring}
+    >
+      <strong>BSIT-2A</strong> Data Structures
+    </m.span>
+  );
 
   return (
     <div className="lp-mock">
       <div className="lp-mock__head">
         <h4>Conflict Center</h4>
-        <span className={resolved ? 'lp-pill lp-pill--ok' : 'lp-pill lp-pill--bad'}>
-          <LandingIcon name={resolved ? 'check' : 'alert'} />
-          {resolved ? '0 conflicts' : '1 conflict'}
-        </span>
+        <AnimatePresence initial={false} mode="popLayout">
+          <m.span
+            key={resolved ? 'clear' : 'clash'}
+            className={resolved ? 'lp-pill lp-pill--ok' : 'lp-pill lp-pill--bad'}
+            initial={still ? false : { scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={spring}
+          >
+            <LandingIcon name={resolved ? 'check' : 'alert'} />
+            {resolved ? '0 conflicts' : '1 conflict'}
+          </m.span>
+        </AnimatePresence>
       </div>
-      <p className="lp-mock__meta">Monday · 9:00 – 10:30 AM</p>
-      <ul className="lp-rows">
-        <li className="lp-row lp-row--bad" data-resolved={resolved || undefined}>
-          <span>
-            <strong>BSIT-3A</strong> Network Fundamentals
-          </span>
+      <p className="lp-mock__meta">Monday, 9:00 – 10:30 AM</p>
+      <ul className="lp-board" data-step={step}>
+        <li>
           <span className="lp-room">SCI-218</span>
-        </li>
-        <li
-          className={resolved ? 'lp-row lp-row--ok lp-row--moved' : 'lp-row lp-row--bad'}
-        >
-          <span>
-            <strong>BSIT-2A</strong> Data Structures
+          <span className="lp-slot">
+            <span className={resolved ? 'lp-class lp-class--ok' : 'lp-class lp-class--bad'}>
+              <strong>BSIT-3A</strong> Network Fundamentals
+            </span>
+            {!resolved && moving}
           </span>
-          <span className="lp-room">{resolved ? 'MB-204' : 'SCI-218'}</span>
+        </li>
+        <li>
+          <span className="lp-room">MB-204</span>
+          <span className="lp-slot">
+            {resolved ? moving : <span className="lp-slot__free">Free at this time</span>}
+          </span>
         </li>
       </ul>
       <p className="lp-status" role="status">
@@ -80,11 +106,6 @@ function ConflictDemo() {
         {step === 'analyzing' && 'Analyzing room capacities…'}
         {resolved && 'Reassigned to MB-204 • 0 conflicts'}
       </p>
-      {step === 'analyzing' && (
-        <div className="lp-progress" aria-hidden="true">
-          <span />
-        </div>
-      )}
       {/* One button throughout, so keyboard focus stays put while its label changes. */}
       <button
         type="button"
@@ -92,7 +113,7 @@ function ConflictDemo() {
         aria-disabled={step === 'analyzing' || undefined}
         onClick={() => {
           if (step === 'analyzing') return;
-          setStep(resolved ? 'conflict' : 'analyzing');
+          onStep(resolved ? 'conflict' : 'analyzing');
         }}
       >
         {step === 'conflict' && 'Resolve with AI Advisor'}
@@ -200,10 +221,10 @@ function StudentDemo() {
   );
 }
 
-const demos = { admin: ConflictDemo, teacher: TeachingDayDemo, student: StudentDemo };
-
 export function RolePreview() {
+  const spring = useSpringy();
   const [active, setActive] = useState<TabId>('admin');
+  const [step, setStep] = useState<Step>('conflict');
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const index = tabs.findIndex((tab) => tab.id === active);
 
@@ -225,7 +246,9 @@ export function RolePreview() {
   }
 
   return (
-    <div className="lp-frame">
+    <div className="lp-frame" data-step={step}>
+      {/* A single pass of light along the top edge when the sample is resolved. */}
+      <span className="lp-frame__shimmer" aria-hidden="true" />
       <div className="lp-frame__bar">
         <span className="lp-frame__dots" aria-hidden="true">
           <i />
@@ -234,13 +257,7 @@ export function RolePreview() {
         </span>
         <p>Interactive preview — no sign-in required</p>
       </div>
-      <div
-        className="lp-tabs"
-        role="tablist"
-        aria-label="Choose a role to preview"
-        style={{ '--lp-tab': index } as CSSProperties}
-      >
-        <span className="lp-tabs__pill" aria-hidden="true" />
+      <div className="lp-tabs" role="tablist" aria-label="Choose a role to preview">
         {tabs.map((tab, position) => (
           <button
             key={tab.id}
@@ -256,12 +273,19 @@ export function RolePreview() {
             onClick={() => setActive(tab.id)}
             onKeyDown={move}
           >
-            {tab.label}
+            {active === tab.id && (
+              <m.span
+                layoutId="lp-tab-indicator"
+                className="lp-tabs__pill"
+                transition={spring}
+                aria-hidden="true"
+              />
+            )}
+            <span className="lp-tabs__label">{tab.label}</span>
           </button>
         ))}
       </div>
       {tabs.map((tab) => {
-        const Demo = demos[tab.id];
         // Panels stay mounted so a sample keeps its state while another role is open.
         return (
           <div
@@ -283,7 +307,9 @@ export function RolePreview() {
                 ))}
               </ul>
             </div>
-            <Demo />
+            {tab.id === 'admin' && <ConflictDemo step={step} onStep={setStep} />}
+            {tab.id === 'teacher' && <TeachingDayDemo />}
+            {tab.id === 'student' && <StudentDemo />}
           </div>
         );
       })}

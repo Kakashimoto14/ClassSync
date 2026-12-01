@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { BENTO_MS } from './FeatureBento';
 import { LandingPage } from './LandingPage';
 import { ANALYSIS_MS } from './RolePreview';
+import { ROTATE_MS } from './RotatingHeadline';
 
 function reducedMotion(matches: boolean) {
   Object.defineProperty(window, 'matchMedia', {
@@ -34,9 +36,12 @@ afterEach(() => vi.useRealTimers());
 
 it('offers sign-in and student registration in one step, with three section links', () => {
   show();
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-    'Zero schedule clashes. Clearer campus days.',
-  );
+  expect(
+    screen.getByRole('heading', {
+      level: 1,
+      name: 'Zero schedule clashes, double-booked rooms, double-booked teachers or overlapping sections. Clearer campus days.',
+    }),
+  ).toBeInTheDocument();
   for (const name of ['Sign in', 'Open Workspace →', 'Sign in to ClassSync →', 'Open your workspace →'])
     expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/auth/login');
   expect(screen.getByRole('link', { name: 'Create your account' })).toHaveAttribute(
@@ -117,4 +122,36 @@ it('describes the installed app truthfully: schedules are not available offline'
   fireEvent.click(screen.getByRole('button', { name: 'Simulate going offline' }));
   expect(page).toHaveTextContent('A clear “You are offline” page asks you to reconnect.');
   expect(page).not.toHaveTextContent(/offline ready|cached schedule/i);
+});
+
+const word = () => [...document.querySelectorAll('.lp-rotator__word')].at(-1)?.textContent;
+
+it('rotates the problem in the headline, and holds it while motion is paused', () => {
+  vi.useFakeTimers();
+  show();
+  expect(word()).toBe('schedule clashes.');
+  expect(document.querySelector('.lp-rotator')).toHaveAttribute('aria-live', 'off');
+  act(() => vi.advanceTimersByTime(ROTATE_MS));
+  expect(word()).toBe('double-booked rooms.');
+  fireEvent.click(screen.getByRole('button', { name: 'Pause motion' }));
+  act(() => vi.advanceTimersByTime(ROTATE_MS * 3));
+  expect(word()).toBe('double-booked rooms.');
+});
+
+it('keeps the first headline phrase and the settled card for reduced motion', () => {
+  vi.useFakeTimers();
+  reducedMotion(true);
+  const { page } = show();
+  act(() => vi.advanceTimersByTime(ROTATE_MS * 3));
+  expect(word()).toBe('schedule clashes.');
+  expect(page).toHaveTextContent('Each class has its own room');
+});
+
+it('shows the clash card moving only while motion runs', () => {
+  vi.useFakeTimers();
+  const { page } = show();
+  expect(page).toHaveTextContent('Same room, same time');
+  act(() => vi.advanceTimersByTime(BENTO_MS));
+  expect(page).toHaveTextContent('Each class has its own room');
+  expect(page.querySelectorAll('.lp-matrix__cell .lp-chipclass')).toHaveLength(3);
 });

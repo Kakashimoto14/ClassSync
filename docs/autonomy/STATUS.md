@@ -4183,3 +4183,49 @@ screenshots now show the back link (and swapped columns on desktop).
 
 **Follow-up (same day).** The owner then requested a pull request. The work above is committed on
 `feature/public-landing-and-audit-fix`; `main` is unchanged. CI results are on the pull request.
+
+## 2 December 2026 — visual and motion elevation of the overview and sign-in (PR #2 branch)
+
+Branch `feature/public-landing-and-audit-fix`, base `b9bd7a7`. Approval: `APPROVALS.md`, second
+2 December entry (includes commit and push to this branch). PR #2 showed 10 of 10 checks passing
+before this pass began. Signed-in workspaces, API, RBAC and Firebase logic untouched.
+
+**Delivered.** Overview: timetable-grid backdrop with SVG check pulses and mouse spotlight; rotating
+headline (spring blur-slide, four phrases the validator can back); large crimson primary button;
+shared-element sliding role tabs; conflict sample where `BSIT-2A` moves to `MB-204`; three rebuilt
+cards (Card 1 now one class per cell, removing the text collision); steps joined by a progress line;
+wine-dark closing card. Sign-in: true split with a wine-dark panel (sample week with ITADBMS,
+ITHUMCI, ITIASE1, ITELECT, APPSDEV; "0 Conflicts Verified"; "Firebase Auth • RBAC Protected";
+"Illustrative schedule preview"). Fonts: Bricolage Grotesque, Fraunces italic, JetBrains Mono, from
+three `@fontsource-variable` packages (OFL-1.1); Inter unchanged. `vite.config.ts` stops `.woff2`
+files being inlined as `data:` URIs, which the content policy would block.
+
+**Deviations from the brief.** (1) `layoutId` animations need `domMax`, not `domAnimation`, so the
+overview uses `domMax` (lazy chunk only). (2) "manual hunting" and "timetable delays" were not used
+as headline phrases: they cannot be backed; "double-booked teachers" and "overlapping sections" were.
+(3) The sign-in panel plays one sweep (about 4.6 s) and then rests, with no Pause button, because the
+email-verification screen's test requires exactly three actions and a looping animation beside a
+form is distracting; nothing there loops (tested).
+
+**Gates (final code).** `npm audit --audit-level=low`: 0. `typecheck`, `lint`: passed. `test:web`:
+121 files, 1378 passed (+4), 388 s. `test:security` 20 passed. `test:artifacts` 5 passed.
+`build:presentation`, `build`: passed. Main entry **96,234 bytes** (+127; soft stop 98,000). Lazy
+chunks: overview JS 22.79 kB (7.25 gzip) and CSS 23.34 kB; `motion-vendor` 129.37 kB (42.51 gzip),
+fonts CSS 4.14 kB; sign-in panel JS 2.12 kB and CSS 4.40 kB. Only react, ui and firebase vendor
+chunks are preloaded; neither the main entry nor the sign-in chunk imports `motion`. `npm ls --all`,
+`git diff --check`: passed. Python suites not run: no Python change.
+
+**Rendered check** (scratch build, synthetic Firebase values, production headers, built-in browser).
+Overview at 1440, 1024, 768, 390, 360 and 320 (no overflow); sign-in at 1440, 1024, 768 and 390.
+Pause: 17 running animations to 0, nothing changed over 8 s, resume restored them. Card 1: no
+overlap or clipping in either state at 320, 360 and 1440 after a fix at 320. No CSP violation and no
+external request on desktop; a phone user agent also loads Firebase Auth's own Google helper
+(existing behaviour). All four fonts loaded from our origin. Found and fixed: headline gap from
+wrapped phrases, header collision below 390 px, "Sat" label under the button. At 390 px no
+overview or sign-in link or button was under 44 px. Sign-in at 768 and 390 shows the form only.
+
+**Open.** Reduced motion verified by test only. Not checked: screen readers, physical devices, 200%
+zoom, tool-based contrast audit, page-load timing, the Vercel preview. The service worker did not
+register in the embedded browser (unchanged, undiagnosed). Self-review only.
+
+**Rollback.** Revert the commit; no data or schema change.

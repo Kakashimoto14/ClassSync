@@ -61,20 +61,25 @@
     transform: translateY(0);
   }
 }
+/* Desktop is a true split: the form's own column on the left, the panel edge to edge. */
 @media (min-width: 960px) {
   .connected-entrance {
-    padding: 72px 32px 32px;
+    align-items: stretch;
+    justify-items: stretch;
+    padding: 0;
   }
   .connected-entrance__frame {
-    grid-template-columns: 420px minmax(0, 1fr);
-    align-items: stretch;
-    column-gap: clamp(24px, 3vw, 40px);
-    width: min(1080px, 100%);
+    grid-template-columns: minmax(468px, 5fr) minmax(0, 7fr);
+    width: 100%;
+    min-height: 100svh;
   }
   .connected-entrance__access {
     grid-column: 1;
     grid-row: 1;
     align-self: center;
+    justify-self: center;
+    width: min(420px, calc(100% - 48px));
+    margin-block: 80px 32px;
     padding: 28px 32px;
     box-shadow: var(--shadow-elevated);
   }
@@ -90,8 +95,8 @@
   }
   .connected-entrance__header > .connected-entrance__back {
     position: absolute;
-    top: 16px;
-    right: 32px;
+    top: 20px;
+    left: 24px;
     margin: 0;
     padding: 0 14px;
     border: 1px solid var(--border-control);
