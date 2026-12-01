@@ -4131,3 +4131,113 @@ Python file changed since the G3 run.
 
 **Open.** Not verified with live data, in particular that published room ids match the report's
 schedulable room ids on the hosted dataset.
+
+## 2 December 2026 — CI dependency repair, public overview and split sign-in (local only)
+
+Branch `main`, base/current HEAD `d7f7284`, uncommitted. Approval: `APPROVALS.md`, 2 December
+entry. No commit, push, deployment, backend change, new package or live service call. Pre-existing
+untracked manuscript files and `docs/reference/` were not touched.
+
+**Dependencies.** `cross-spawn` 7.0.6 to 7.1.2 (`npm audit fix`). `npm audit fix` left React Router
+at 7.18.4, so `react-router-dom` was raised to `^7.18.7` (lockfile now nests the two Router packages
+under `apps/web`). A copy installed from the lockfile alone passed `npm ci --ignore-scripts`,
+`npm ls --all` and `npm audit --audit-level=low` (0).
+
+**Delivered.** `/` now shows a lazy-loaded public overview to signed-out, unavailable or
+still-restoring sessions in institutional mode; every other state keeps the previous entrance and
+redirects. A yes/no `localStorage` hint (`classsync.returning`) stops the overview flashing while a
+returning person's session is restored. Overview: role samples, three feature cards, three steps,
+four questions, closing action, pause/reduced-motion handling. Sign-in: form left, preview right,
+"Back to overview". Authentication and role logic unchanged. Traceability:
+`docs/hci/landing-ux-traceability.md`.
+
+**Deviations from the brief, for truthfulness.** No "offline ready" or cached-schedule claim (the
+service worker never stores schedules). "Stay synced" rather than "in real time" (about 30 s
+polling). The advisor sample says an administrator reviews each move.
+
+**Incident.** The first full web run hit the 600 s runner limit with `ENOSPC` (C: had 0 MB free).
+The owner freed space; the runs below completed.
+
+**Gates (final code).** `npm audit --audit-level=low`: 0. `typecheck`, `lint`: passed.
+`test:web`: 121 files, 1374 passed (+19), 409 s. After that run only the selected filter chip's CSS
+changed; the three new test files (19) were rerun and passed. `build`: passed.
+`check_bundle_budget.mjs`: main entry **96,107 bytes** (+876; soft stop 98,000, limit 101,376).
+Lazy overview: JS 18.21 kB (5.87 gzip), CSS 16.81 kB (4.10 gzip), not preloaded. `test:security`:
+20 passed. `npm ls --all`, `git diff --check`: passed. `test:artifacts` (5 passed) and
+`build:presentation` passed before the later overview markup and CSS fixes and were not rerun.
+Python suites not run: no Python change.
+
+**Rendered check.** Scratch build with synthetic Firebase values, served with the `vercel.json`
+headers, in the built-in browser. Overview at 1440, 768, 390 (no overflow; 360 and 320 measured, no
+overflow) and sign-in at 1440, 768, 390. No CSP violation and no external request where measured.
+Pause stopped all running animations and was stored. Found and fixed: FAQ rows picking up the global
+disclosure style, "Sign in" wrapping at 768px, nav not marking "How it works", hero text starting
+transparent. At 390px no overview link or button was under 44px except the hidden skip link.
+
+**Open.** Linux CI not run. Reduced motion verified by test only. The service worker failed to
+register in the embedded browser (`sw.js` unchanged; not diagnosed). No page-load timing on a real
+network, screen reader, physical device, 200% zoom or hosted check. Self-review only. Sign-in
+screenshots now show the back link (and swapped columns on desktop).
+
+**Rollback.** Revert the modified files and delete the new ones. No data or schema change.
+
+**Follow-up (same day).** The owner then requested a pull request. The work above is committed on
+`feature/public-landing-and-audit-fix`; `main` is unchanged. CI results are on the pull request.
+
+## 2 December 2026 — visual and motion elevation of the overview and sign-in (PR #2 branch)
+
+Branch `feature/public-landing-and-audit-fix`, base `b9bd7a7`. Approval: `APPROVALS.md`, second
+2 December entry (includes commit and push to this branch). PR #2 showed 10 of 10 checks passing
+before this pass began. Signed-in workspaces, API, RBAC and Firebase logic untouched.
+
+**Delivered.** Overview: timetable-grid backdrop with SVG check pulses and mouse spotlight; rotating
+headline (spring blur-slide, four phrases the validator can back); large crimson primary button;
+shared-element sliding role tabs; conflict sample where `BSIT-2A` moves to `MB-204`; three rebuilt
+cards (Card 1 now one class per cell, removing the text collision); steps joined by a progress line;
+wine-dark closing card. Sign-in: true split with a wine-dark panel (sample week with ITADBMS,
+ITHUMCI, ITIASE1, ITELECT, APPSDEV; "0 Conflicts Verified"; "Firebase Auth • RBAC Protected";
+"Illustrative schedule preview"). Fonts: Bricolage Grotesque, Fraunces italic, JetBrains Mono, from
+three `@fontsource-variable` packages (OFL-1.1); Inter unchanged. `vite.config.ts` stops `.woff2`
+files being inlined as `data:` URIs, which the content policy would block.
+
+**Deviations from the brief.** (1) `layoutId` animations need `domMax`, not `domAnimation`, so the
+overview uses `domMax` (lazy chunk only). (2) "manual hunting" and "timetable delays" were not used
+as headline phrases: they cannot be backed; "double-booked teachers" and "overlapping sections" were.
+(3) The sign-in panel plays one sweep (about 4.6 s) and then rests, with no Pause button, because the
+email-verification screen's test requires exactly three actions and a looping animation beside a
+form is distracting; nothing there loops (tested).
+
+**Gates (final code).** `npm audit --audit-level=low`: 0. `typecheck`, `lint`: passed. `test:web`:
+121 files, 1378 passed (+4), 388 s. `test:security` 20 passed. `test:artifacts` 5 passed.
+`build:presentation`, `build`: passed. Main entry **96,234 bytes** (+127; soft stop 98,000). Lazy
+chunks: overview JS 22.79 kB (7.25 gzip) and CSS 23.34 kB; `motion-vendor` 129.37 kB (42.51 gzip),
+fonts CSS 4.14 kB; sign-in panel JS 2.12 kB and CSS 4.40 kB. Only react, ui and firebase vendor
+chunks are preloaded; neither the main entry nor the sign-in chunk imports `motion`. `npm ls --all`,
+`git diff --check`: passed. Python suites not run: no Python change.
+
+**Rendered check** (scratch build, synthetic Firebase values, production headers, built-in browser).
+Overview at 1440, 1024, 768, 390, 360 and 320 (no overflow); sign-in at 1440, 1024, 768 and 390.
+Pause: 17 running animations to 0, nothing changed over 8 s, resume restored them. Card 1: no
+overlap or clipping in either state at 320, 360 and 1440 after a fix at 320. No CSP violation and no
+external request on desktop; a phone user agent also loads Firebase Auth's own Google helper
+(existing behaviour). All four fonts loaded from our origin. Found and fixed: headline gap from
+wrapped phrases, header collision below 390 px, "Sat" label under the button. At 390 px no
+overview or sign-in link or button was under 44 px. Sign-in at 768 and 390 shows the form only.
+
+**Open.** Reduced motion verified by test only. Not checked: screen readers, physical devices, 200%
+zoom, tool-based contrast audit, page-load timing, the Vercel preview. The service worker did not
+register in the embedded browser (unchanged, undiagnosed). Self-review only.
+
+**Rollback.** Revert the commit; no data or schema change.
+
+**Follow-up QA fixes (same day, PR #2 branch).** (1) Sign-in sample week: `ITELECT` is now
+`ITELEC3` and `APPSDEV` is now `ITAPPSD`, as the owner directed to match the BSIT-3A portal; the
+earlier entry above used the old codes. These are still illustrative, not read from any record.
+(2) "How it works": the three steps no longer start transparent. They slide up 18 px once when the
+section is reached and are otherwise fully visible; the connector has a faint always-drawn track and
+a brighter fill that grows on arrival. Regression tests added (steps never transparent with an
+observer that never fires, which fails on the old behaviour; sign-in codes). The sign-in input focus
+ring was not touched. Checks: `typecheck`, `lint`, 10 affected test files (76 tests), `build` and
+`check_bundle_budget.mjs` passed; main entry 96,234 bytes (unchanged); audit 0. Rendered at 1440px:
+steps below the fold unscrolled measured opacity 1; sign-in preview shows the new codes, nothing
+clipped. The full web suite was not rerun for this two-file change; CI runs it on the push.

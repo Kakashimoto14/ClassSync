@@ -103,6 +103,8 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     build: {
+      // The content policy allows fonts from this origin only, so none may become a data: URI.
+      assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
       rollupOptions: {
         output: {
           manualChunks(id) {

@@ -4,6 +4,7 @@ import { AppLayout } from '../layouts/AppLayout';
 import { appMode } from '../config/runtime-config';
 import { developmentRoutesAvailable, type AppMode } from '../config/app-mode';
 import { AuthPage } from '../pages/AuthPage';
+import { HomeEntry } from '../pages/HomeEntry';
 import { ForbiddenPage, RoleProviderLayout, RoleRoute } from './RouteGuard';
 import { routeDefinitions } from './route-config';
 import { SystemErrorGate } from './SystemErrorGate';
@@ -52,7 +53,7 @@ export function createAppRoutes(mode: AppMode): RouteObject[] {
         {
           element: <AppLayout />,
           children: [
-            { index: true, element: <AuthPage /> },
+            { index: true, element: <HomeEntry /> },
             ...developmentRoutes,
             { path: 'forbidden', element: <ForbiddenPage /> },
             { path: 'auth/login', element: <AuthPage /> },

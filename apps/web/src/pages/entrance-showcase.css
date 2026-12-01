@@ -1,83 +1,217 @@
-/* Loaded with the lazy showcase chunk. Visibility and grid placement live in the entrance sheet. */
+/* Loaded with the lazy showcase chunk. Visibility and grid placement live in the entrance sheet.
+   A wine-dark command panel beside the form; CSS motion here is transform and opacity only. */
+.entrance-showcase {
+  --panel-obsidian: #14070b;
+  --panel-wine: #2a0b14;
+  --panel-ivory: #fbf3ef;
+  --panel-muted: rgb(251 243 239 / 74%);
+  --panel-line: rgb(251 243 239 / 11%);
+  --panel-rose-gold: #e8b4a0;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(32px, 4vw, 72px) clamp(20px, 3.4vw, 64px);
+  background:
+    radial-gradient(70% 55% at 82% 6%, rgb(153 27 46 / 72%), transparent 70%),
+    radial-gradient(60% 50% at 6% 94%, rgb(153 27 46 / 46%), transparent 70%),
+    radial-gradient(40% 34% at 96% 78%, rgb(232 180 160 / 16%), transparent 70%),
+    linear-gradient(158deg, var(--panel-obsidian) 20%, var(--panel-wine));
+  color: var(--panel-ivory);
+}
+/* Fine architectural timetable gridlines. */
+.entrance-showcase::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    repeating-linear-gradient(90deg, var(--panel-line) 0 1px, transparent 1px 88px),
+    repeating-linear-gradient(180deg, var(--panel-line) 0 1px, transparent 1px 56px);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 45%, rgb(0 0 0 / 35%), #000 85%);
+  mask-image: radial-gradient(ellipse at 50% 45%, rgb(0 0 0 / 35%), #000 85%);
+}
+.entrance-showcase__inner {
+  width: min(620px, 100%);
+  margin: 0 auto;
+}
+.entrance-showcase__school {
+  margin-bottom: 14px;
+  color: var(--panel-rose-gold);
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
 .entrance-showcase__headline {
-  max-width: 22ch;
-  color: var(--ink-primary);
-  font-size: clamp(1.75rem, 2.8vw, 2.5rem);
-  font-weight: 700;
-  line-height: 1.12;
+  max-width: 16ch;
+  font-family: 'Bricolage Grotesque Variable', Inter, system-ui, sans-serif;
+  font-size: clamp(2rem, 3.6vw, 3.5rem);
+  font-weight: 740;
+  line-height: 1.04;
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
-.entrance-showcase__school {
-  margin-bottom: 12px;
-  color: var(--brand-crimson);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-.entrance-showcase__lead {
-  max-width: 48ch;
-  margin-top: 12px;
-  color: var(--ink-secondary);
-  font-size: 0.9375rem;
+.entrance-showcase__headline em {
+  color: var(--panel-rose-gold);
+  font-family: 'Fraunces Variable', Georgia, serif;
+  font-weight: 380;
+  white-space: nowrap;
 }
 .entrance-week {
-  margin: 28px 0 0;
-  padding: 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--surface-primary);
-  box-shadow: var(--shadow-card);
+  margin: 36px 0 0;
+  padding: 14px;
+  border: 1px solid rgb(251 243 239 / 16%);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgb(251 243 239 / 10%), rgb(251 243 239 / 4%));
+  box-shadow:
+    inset 0 1px 0 rgb(251 243 239 / 16%),
+    0 40px 70px -30px rgb(0 0 0 / 75%);
 }
 .entrance-week__grid {
+  position: relative;
   display: grid;
-  grid-template-columns: 40px repeat(5, minmax(0, 1fr));
-  grid-template-rows: 24px repeat(5, 40px);
-  gap: 4px;
+  grid-template-columns: 42px repeat(3, minmax(0, 1fr));
+  grid-template-rows: 22px repeat(4, minmax(52px, auto));
+  gap: 6px;
+  font-family: 'JetBrains Mono Variable', ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
 }
 .entrance-week__day {
   grid-row: 1;
-  color: var(--ink-secondary);
+  color: var(--panel-muted);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 650;
   text-align: center;
 }
 .entrance-week__time {
   grid-column: 1;
-  color: var(--ink-muted);
+  align-self: start;
+  padding-top: 6px;
+  color: var(--panel-muted);
   font-size: 0.6875rem;
 }
-.entrance-week__session {
-  display: grid;
-  align-content: start;
-  gap: 2px;
+.entrance-week__slot {
   min-width: 0;
-  padding: 6px 6px 4px 8px;
+  padding: 8px 8px 8px 9px;
+  border-left: 3px solid;
+  border-radius: 9px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.entrance-week__slot--lab {
+  border-color: #93c5fd;
+  background: rgb(147 197 253 / 14%);
+}
+.entrance-week__slot--lecture {
+  border-color: var(--panel-rose-gold);
+  background: rgb(232 180 160 / 15%);
+}
+.entrance-week__slot--rose {
+  border-color: #fb7185;
+  background: rgb(251 113 133 / 17%);
+}
+.entrance-week__dot {
+  color: var(--panel-muted);
+}
+/* The active-sync line: one soft column of light crossing the week. */
+.entrance-week__sync {
+  position: absolute;
+  inset: 22px 0 0 48px;
   overflow: hidden;
-  border-left: 3px solid var(--session-lecture);
-  border-radius: 6px;
-  background: var(--session-lecture-soft);
-  color: var(--ink-primary);
-  font-size: 0.6875rem;
-  line-height: 1.25;
+  pointer-events: none;
 }
-.entrance-week__session small {
-  color: var(--ink-secondary);
-  font-size: 0.6875rem;
+.entrance-week__sync span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-right: 2px solid rgb(232 180 160 / 80%);
+  background: linear-gradient(90deg, transparent 70%, rgb(232 180 160 / 20%));
+  opacity: 0;
 }
-.entrance-week__session--computer-lab {
-  border-color: var(--session-computer-lab);
-  background: var(--session-computer-lab-soft);
+.entrance-week__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  font-weight: 650;
 }
-.entrance-week__session--science-lab {
-  border-color: var(--session-science-lab);
-  background: var(--session-science-lab-soft);
+.entrance-week__status li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid rgb(251 243 239 / 18%);
+  border-radius: 999px;
 }
-.entrance-week__session--athletic {
-  border-color: var(--session-athletic);
-  background: var(--session-athletic-soft);
+.entrance-week__status .entrance-week__verified {
+  border-color: rgb(52 211 153 / 50%);
+  background: rgb(52 211 153 / 13%);
+  color: #a7f3d0;
+}
+.entrance-week__verified path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .entrance-week figcaption {
-  margin-top: 10px;
-  color: var(--ink-muted);
+  margin-top: 12px;
+  color: var(--panel-muted);
   font-size: 0.75rem;
+}
+/* The form's title shares the panel's display face. */
+.connected-entrance__access h1 {
+  font-family: 'Bricolage Grotesque Variable', Inter, system-ui, sans-serif;
+  letter-spacing: -0.03em;
+}
+/* Narrow desktop columns: give each class two lines. */
+@media (max-width: 1199px) {
+  .entrance-week__dot {
+    display: none;
+  }
+  .entrance-week__room {
+    display: block;
+    white-space: nowrap;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .entrance-week__sync span {
+    animation: entrance-sync 4.4s ease-in-out 0.2s 1;
+  }
+  .entrance-week__verified svg {
+    animation: entrance-check 500ms ease-out 4.3s 1;
+  }
+}
+.entrance-showcase[data-motion='paused'] .entrance-week__sync span,
+.entrance-showcase[data-motion='paused'] .entrance-week__verified svg {
+  animation: none;
+}
+@keyframes entrance-sync {
+  0% {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  12%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+}
+@keyframes entrance-check {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.45);
+  }
 }

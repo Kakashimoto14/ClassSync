@@ -27,7 +27,7 @@ import { cooldownRemaining, retryAfterFrom, startCooldown } from '../auth/cooldo
 import { useUniversitySession } from '../auth/university-session-context';
 import { UniversitySessionPanel } from '../auth/UniversitySessionPanel';
 import { PasswordInput } from '../auth/PasswordInput';
-import { devServer } from '../config/runtime-config';
+import { devServer, institutionalAccessRequired } from '../config/runtime-config';
 import './institutional-entrance.css';
 
 const AccountOnboardingPanel = lazy(() =>
@@ -55,17 +55,22 @@ const AFTER_SIGN_OUT = 'classsync.after-signout';
 const STUDENT_ID_PATTERN = /^[0-9]{2}-[0-9]{5}$/;
 const CHECK_FIRST = 'Complete the check, then select Continue with Google again.';
 
-export function EntranceLayout({ children }: { children: ReactNode }) {
+export function EntranceLayout({ children, overview = false }: { children: ReactNode; overview?: boolean }) {
   const synthetic = devServer && import.meta.env.VITE_CLASSSYNC_SYNTHETIC_PREVIEW === 'true';
   return (
     <main className="connected-entrance">
       <div className="connected-entrance__frame">
-        {/* The form comes first in the document; the grid places the showcase on the left. */}
+        {/* The form comes first in the document and on the left; the preview sits beside it. */}
         <section className="connected-entrance__access" aria-label="ClassSync account access">
           <header className="connected-entrance__header">
             <Link to="/" aria-label="ClassSync home">
               <ClassSyncLogo size="medium" decorative />
             </Link>
+            {overview && (
+              <Link className="connected-entrance__back" to="/">
+                ← Back to overview
+              </Link>
+            )}
             {synthetic && (
               <p className="connected-entrance__preview">
                 Local test environment &middot; Synthetic accounts only
@@ -182,8 +187,12 @@ export function InstitutionalEntrance() {
       </EntranceLayout>
     );
 
+  // Only offered where "/" really shows the overview; other session states redirect from it.
+  const overview =
+    institutionalAccessRequired && ['signed-out', 'checking', 'unavailable'].includes(state.status);
+
   return (
-    <EntranceLayout>
+    <EntranceLayout overview={overview}>
       {canSignIn ? (
         // Deliberately unkeyed: switching between sign-in and sign-up keeps what was typed.
         <CredentialsForm
