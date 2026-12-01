@@ -1,0 +1,120 @@
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { LandingPage } from './LandingPage';
+import { ANALYSIS_MS } from './RolePreview';
+
+function reducedMotion(matches: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: vi.fn((query: string) => ({
+      matches: matches && query.includes('reduced-motion'),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  });
+}
+
+function show() {
+  const view = render(
+    <MemoryRouter>
+      <LandingPage />
+    </MemoryRouter>,
+  );
+  return { ...view, page: view.container.querySelector('.lp')! };
+}
+
+const tabPanel = () => within(screen.getByRole('tabpanel'));
+
+beforeEach(() => {
+  localStorage.clear();
+  reducedMotion(false);
+});
+afterEach(() => vi.useRealTimers());
+
+it('offers sign-in and student registration in one step, with three section links', () => {
+  show();
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+    'Zero schedule clashes. Clearer campus days.',
+  );
+  for (const name of ['Sign in', 'Open Workspace →', 'Sign in to ClassSync →', 'Open your workspace →'])
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/auth/login');
+  expect(screen.getByRole('link', { name: 'Create your account' })).toHaveAttribute(
+    'href',
+    '/auth/signup',
+  );
+  const links = within(screen.getByRole('navigation', { name: 'Page sections' })).getAllByRole('link');
+  expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+    ['Overview', '#overview'],
+    ['Roles', '#roles'],
+    ['How it works', '#how-it-works'],
+  ]);
+  expect(screen.getByText('Interactive preview — no sign-in required')).toBeInTheDocument();
+  expect(document.querySelectorAll('.lp-faq details')).toHaveLength(4);
+});
+
+it('resolves the sample conflict, can reset it, and makes no request', () => {
+  vi.useFakeTimers();
+  const fetcher = vi.spyOn(globalThis, 'fetch');
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Resolve with AI Advisor' }));
+  expect(tabPanel().getByRole('status')).toHaveTextContent('Analyzing room capacities…');
+  expect(screen.getByRole('button', { name: 'Analyzing…' })).toHaveAttribute('aria-disabled', 'true');
+  act(() => vi.advanceTimersByTime(ANALYSIS_MS));
+  expect(tabPanel().getByRole('status')).toHaveTextContent('Reassigned to MB-204 • 0 conflicts');
+  fireEvent.click(screen.getByRole('button', { name: 'Reset sample' }));
+  expect(tabPanel().getByText('1 conflict')).toBeInTheDocument();
+  expect(fetcher).not.toHaveBeenCalled();
+  fetcher.mockRestore();
+});
+
+it('switches role previews by click and arrow keys and keeps each sample as it was left', () => {
+  show();
+  const teacher = screen.getByRole('tab', { name: 'Teacher' });
+  fireEvent.click(teacher);
+  fireEvent.click(tabPanel().getByRole('button', { name: 'Submit Room Change Request' }));
+  expect(tabPanel().getByRole('status')).toHaveTextContent('Sample request submitted');
+
+  fireEvent.keyDown(teacher, { key: 'ArrowRight' });
+  const student = screen.getByRole('tab', { name: 'Student' });
+  expect(student).toHaveAttribute('aria-selected', 'true');
+  expect(student).toHaveFocus();
+  expect(tabPanel().getByRole('status')).toHaveTextContent('3 of 4 rooms available');
+  fireEvent.click(tabPanel().getByRole('button', { name: 'Science' }));
+  expect(tabPanel().getByRole('status')).toHaveTextContent('1 of 2 rooms available');
+
+  fireEvent.keyDown(student, { key: 'ArrowLeft' });
+  fireEvent.click(tabPanel().getByRole('button', { name: 'Undo sample request' }));
+  expect(tabPanel().getByRole('status')).toHaveTextContent('Need a different room');
+});
+
+it('pauses motion, remembers the choice, and can resume', () => {
+  const { page, unmount } = show();
+  const toggle = screen.getByRole('button', { name: 'Pause motion' });
+  expect(page).toHaveAttribute('data-motion', 'running');
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  expect(page).toHaveAttribute('data-motion', 'paused');
+  unmount();
+
+  const again = show();
+  expect(again.page).toHaveAttribute('data-motion', 'paused');
+  fireEvent.click(screen.getByRole('button', { name: 'Pause motion' }));
+  expect(again.page).toHaveAttribute('data-motion', 'running');
+});
+
+it('honours the reduced-motion setting without offering a toggle that does nothing', () => {
+  reducedMotion(true);
+  const { page } = show();
+  expect(page).toHaveAttribute('data-motion', 'paused');
+  expect(screen.queryByRole('button', { name: 'Pause motion' })).not.toBeInTheDocument();
+  expect(screen.getByText('Motion off · system setting')).toBeInTheDocument();
+});
+
+it('describes the installed app truthfully: schedules are not available offline', () => {
+  const { page } = show();
+  expect(page).toHaveTextContent('Schedules need a connection and are not stored on the device.');
+  fireEvent.click(screen.getByRole('button', { name: 'Simulate going offline' }));
+  expect(page).toHaveTextContent('A clear “You are offline” page asks you to reconnect.');
+  expect(page).not.toHaveTextContent(/offline ready|cached schedule/i);
+});

@@ -1,5 +1,6 @@
 /* Sign-in, sign-up, verification and onboarding. Colours and geometry come from tokens.css. */
 .connected-entrance {
+  position: relative;
   box-sizing: border-box;
   display: grid;
   align-items: center;
@@ -62,35 +63,70 @@
 }
 @media (min-width: 960px) {
   .connected-entrance {
-    padding: 32px;
+    padding: 72px 32px 32px;
   }
   .connected-entrance__frame {
-    grid-template-columns: minmax(0, 1fr) 420px;
-    align-items: center;
-    column-gap: clamp(40px, 6vw, 80px);
-    width: min(1120px, 100%);
+    grid-template-columns: 420px minmax(0, 1fr);
+    align-items: stretch;
+    column-gap: clamp(24px, 3vw, 40px);
+    width: min(1080px, 100%);
   }
   .connected-entrance__access {
-    grid-column: 2;
+    grid-column: 1;
     grid-row: 1;
+    align-self: center;
     padding: 28px 32px;
     box-shadow: var(--shadow-elevated);
   }
   .entrance-showcase {
-    display: block;
-    grid-column: 1;
+    display: flex;
+    grid-column: 2;
     grid-row: 1;
     min-width: 0;
+  }
+  /* A transform on the card would become the link's containing block while it plays. */
+  .connected-entrance__access:has(.connected-entrance__back) {
+    animation-name: none;
+  }
+  .connected-entrance__header > .connected-entrance__back {
+    position: absolute;
+    top: 16px;
+    right: 32px;
+    margin: 0;
+    padding: 0 14px;
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-control);
+    background: var(--surface-primary);
   }
 }
 
 .connected-entrance__header {
   margin-bottom: 16px;
 }
+.connected-entrance__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 8px;
+}
 .connected-entrance__header > a {
   display: inline-flex;
   align-items: center;
   min-height: var(--control-h);
+}
+.connected-entrance__header > .connected-entrance__back {
+  min-height: 44px;
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.connected-entrance__header > .connected-entrance__back:hover {
+  color: var(--brand-crimson);
+}
+.connected-entrance__preview {
+  flex-basis: 100%;
 }
 .connected-entrance__header .classsync-logo picture {
   width: 160px;
@@ -490,8 +526,7 @@
 }
 /* One focused screen: the mark centres over the centred column. */
 .connected-entrance__access:has(.verify-email) .connected-entrance__header {
-  display: grid;
-  justify-items: center;
+  justify-content: center;
 }
 .verify-email__address {
   justify-self: center;

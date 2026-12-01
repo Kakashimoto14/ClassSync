@@ -532,3 +532,14 @@ Guardrails, quoted: "Strict main-entry JS budget (`<= 98,000` soft stop / `<= 10
 limit)", "Zero new npm packages" and "All `Ui motion animation` polish MUST be pure CSS
 (`transform`/`opacity` only) with `@media (prefers-reduced-motion: reduce)`". F1–F4 and G1
 contracts are preserved.
+
+## 2 December 2026 — dependency audit repair and public landing experience
+
+Owner instruction in this session, quoted: "Fix the failing CI `dependency-security` job first: Run
+`npm audit fix`" and "Build an extraordinary First-Time Public Landing Experience (`/` for
+unauthenticated visitors) + cohesive Split-Screen Auth Entry". Guardrails, quoted: "Do NOT alter
+authenticated workspaces (Admin Setup/Reports, Teacher Dashboard, Student Home) or existing
+API/RBAC/Firebase auth logic" and "Only install `motion` if `npm audit --audit-level=low` stays
+strictly at 0 vulnerabilities and CSP remains clean." Scope: lockfile repair, web landing page,
+sign-in layout, tests, a local rendered check and documentation. No commit, push, deployment,
+backend change or live service call.

@@ -4131,3 +4131,55 @@ Python file changed since the G3 run.
 
 **Open.** Not verified with live data, in particular that published room ids match the report's
 schedulable room ids on the hosted dataset.
+
+## 2 December 2026 — CI dependency repair, public overview and split sign-in (local only)
+
+Branch `main`, base/current HEAD `d7f7284`, uncommitted. Approval: `APPROVALS.md`, 2 December
+entry. No commit, push, deployment, backend change, new package or live service call. Pre-existing
+untracked manuscript files and `docs/reference/` were not touched.
+
+**Dependencies.** `cross-spawn` 7.0.6 to 7.1.2 (`npm audit fix`). `npm audit fix` left React Router
+at 7.18.4, so `react-router-dom` was raised to `^7.18.7` (lockfile now nests the two Router packages
+under `apps/web`). A copy installed from the lockfile alone passed `npm ci --ignore-scripts`,
+`npm ls --all` and `npm audit --audit-level=low` (0).
+
+**Delivered.** `/` now shows a lazy-loaded public overview to signed-out, unavailable or
+still-restoring sessions in institutional mode; every other state keeps the previous entrance and
+redirects. A yes/no `localStorage` hint (`classsync.returning`) stops the overview flashing while a
+returning person's session is restored. Overview: role samples, three feature cards, three steps,
+four questions, closing action, pause/reduced-motion handling. Sign-in: form left, preview right,
+"Back to overview". Authentication and role logic unchanged. Traceability:
+`docs/hci/landing-ux-traceability.md`.
+
+**Deviations from the brief, for truthfulness.** No "offline ready" or cached-schedule claim (the
+service worker never stores schedules). "Stay synced" rather than "in real time" (about 30 s
+polling). The advisor sample says an administrator reviews each move.
+
+**Incident.** The first full web run hit the 600 s runner limit with `ENOSPC` (C: had 0 MB free).
+The owner freed space; the runs below completed.
+
+**Gates (final code).** `npm audit --audit-level=low`: 0. `typecheck`, `lint`: passed.
+`test:web`: 121 files, 1374 passed (+19), 409 s. After that run only the selected filter chip's CSS
+changed; the three new test files (19) were rerun and passed. `build`: passed.
+`check_bundle_budget.mjs`: main entry **96,107 bytes** (+876; soft stop 98,000, limit 101,376).
+Lazy overview: JS 18.21 kB (5.87 gzip), CSS 16.81 kB (4.10 gzip), not preloaded. `test:security`:
+20 passed. `npm ls --all`, `git diff --check`: passed. `test:artifacts` (5 passed) and
+`build:presentation` passed before the later overview markup and CSS fixes and were not rerun.
+Python suites not run: no Python change.
+
+**Rendered check.** Scratch build with synthetic Firebase values, served with the `vercel.json`
+headers, in the built-in browser. Overview at 1440, 768, 390 (no overflow; 360 and 320 measured, no
+overflow) and sign-in at 1440, 768, 390. No CSP violation and no external request where measured.
+Pause stopped all running animations and was stored. Found and fixed: FAQ rows picking up the global
+disclosure style, "Sign in" wrapping at 768px, nav not marking "How it works", hero text starting
+transparent. At 390px no overview link or button was under 44px except the hidden skip link.
+
+**Open.** Linux CI not run. Reduced motion verified by test only. The service worker failed to
+register in the embedded browser (`sw.js` unchanged; not diagnosed). No page-load timing on a real
+network, screen reader, physical device, 200% zoom or hosted check. Self-review only. Sign-in
+screenshots now show the back link (and swapped columns on desktop).
+
+**Rollback.** Revert the modified files and delete the new ones. No data or schema change.
+
+**Follow-up (same day).** The owner then requested a pull request. The work above is committed on
+`feature/public-landing-and-audit-fix`; `main` is unchanged. CI results are on the pull request.

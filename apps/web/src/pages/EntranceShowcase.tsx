@@ -17,10 +17,24 @@ const times = ['07:30', '08:30', '09:30', '10:30', '11:30'];
 export function EntranceShowcase() {
   return (
     <aside className="entrance-showcase" aria-label="ClassSync campus services">
+      <svg
+        className="entrance-showcase__contours"
+        viewBox="0 0 600 700"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <g fill="none" stroke="currentColor">
+          <path d="M-20 60C90 10 190 110 310 70S490 10 620 70" />
+          <path d="M-20 110C100 60 200 160 320 120S500 60 620 120" />
+          <path d="M-20 610C100 560 200 660 330 620S500 560 620 610" />
+          <path d="M-20 660C110 610 210 710 340 670S510 610 620 660" />
+        </g>
+      </svg>
       <p className="entrance-showcase__school">Colegio de Montalban</p>
       {/* Decorative copy, not a heading: the form's h1 is the page's only heading. */}
       <p className="entrance-showcase__headline">
-        Your classes, rooms and schedule changes in one place.
+        Your classes, rooms and schedule changes <em>in one place.</em>
       </p>
       <p className="entrance-showcase__lead">
         ClassSync is the college&rsquo;s timetable service for students, teachers and administrators.

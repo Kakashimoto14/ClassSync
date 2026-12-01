@@ -1,4 +1,29 @@
 /* Loaded with the lazy showcase chunk. Visibility and grid placement live in the entrance sheet. */
+.entrance-showcase {
+  position: relative;
+  overflow: hidden;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(24px, 3vw, 40px);
+  border: 1px solid color-mix(in srgb, var(--brand-crimson) 14%, var(--surface-primary));
+  border-radius: 20px;
+  background: linear-gradient(150deg, var(--brand-crimson-soft), #fbf8f5 62%);
+}
+.entrance-showcase > * {
+  position: relative;
+}
+.entrance-showcase > .entrance-showcase__contours {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: color-mix(in srgb, var(--brand-crimson) 12%, transparent);
+}
+.entrance-showcase__headline em {
+  color: var(--brand-crimson);
+  font-family: ui-serif, Georgia, 'Times New Roman', serif;
+  font-weight: 500;
+}
 .entrance-showcase__headline {
   max-width: 22ch;
   color: var(--ink-primary);
