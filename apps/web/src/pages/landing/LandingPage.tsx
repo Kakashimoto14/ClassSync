@@ -57,8 +57,9 @@ const questions = [
   },
 ];
 
-const waiting = { opacity: 0, y: 28 };
-const arrived = { opacity: 1, y: 0 };
+// Steps rise a little but never fade: a fast scroll or a full-page capture must still show them.
+const waiting = { y: 18 };
+const arrived = { y: 0 };
 const onceVisible = { once: true, amount: 0.25 } as const;
 
 export function LandingPage() {
@@ -229,7 +230,9 @@ export function LandingPage() {
               >
                 <h2 id="lp-how">How it works</h2>
                 <div className="lp-journey">
-                  {/* Joins the three steps in the order a person takes them. */}
+                  {/* Joins the three steps in the order a person takes them. The faint track is
+                      always drawn; only its brighter fill grows as the section arrives. */}
+                  <span className="lp-journey__track" aria-hidden="true" />
                   <m.span
                     className="lp-journey__line"
                     aria-hidden="true"

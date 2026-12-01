@@ -1128,6 +1128,7 @@
   position: relative;
   margin-top: 44px;
 }
+.lp-journey__track,
 .lp-journey__line {
   position: absolute;
   top: 24px;
@@ -1135,6 +1136,11 @@
   display: none;
   width: calc(100% * 2 / 3 + 16px);
   height: 2px;
+}
+.lp-journey__track {
+  background: rgb(153 27 46 / 18%);
+}
+.lp-journey__line {
   background: linear-gradient(90deg, var(--brand-crimson), var(--lp-rose-gold));
   transform-origin: left;
 }
@@ -1173,6 +1179,7 @@
   .lp .lp-steps {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .lp-journey__track,
   .lp-journey__line {
     display: block;
   }

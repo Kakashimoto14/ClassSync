@@ -10,9 +10,9 @@ const sessions = [
   { day: 0, time: 0, code: 'ITADBMS', room: 'Lab 2', tone: 'lab' },
   { day: 2, time: 0, code: 'ITIASE1', room: 'Rm 105', tone: 'lecture' },
   { day: 1, time: 1, code: 'ITHUMCI', room: 'Rm 103', tone: 'rose' },
-  { day: 0, time: 2, code: 'ITELECT', room: 'Lab 1', tone: 'rose' },
+  { day: 0, time: 2, code: 'ITELEC3', room: 'Lab 1', tone: 'rose' },
   { day: 2, time: 2, code: 'ITADBMS', room: 'Lab 2', tone: 'lab' },
-  { day: 1, time: 3, code: 'APPSDEV', room: 'Lab 3', tone: 'lecture' },
+  { day: 1, time: 3, code: 'ITAPPSD', room: 'Lab 3', tone: 'lecture' },
 ] as const;
 
 export function EntranceShowcase() {

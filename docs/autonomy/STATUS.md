@@ -4229,3 +4229,15 @@ zoom, tool-based contrast audit, page-load timing, the Vercel preview. The servi
 register in the embedded browser (unchanged, undiagnosed). Self-review only.
 
 **Rollback.** Revert the commit; no data or schema change.
+
+**Follow-up QA fixes (same day, PR #2 branch).** (1) Sign-in sample week: `ITELECT` is now
+`ITELEC3` and `APPSDEV` is now `ITAPPSD`, as the owner directed to match the BSIT-3A portal; the
+earlier entry above used the old codes. These are still illustrative, not read from any record.
+(2) "How it works": the three steps no longer start transparent. They slide up 18 px once when the
+section is reached and are otherwise fully visible; the connector has a faint always-drawn track and
+a brighter fill that grows on arrival. Regression tests added (steps never transparent with an
+observer that never fires, which fails on the old behaviour; sign-in codes). The sign-in input focus
+ring was not touched. Checks: `typecheck`, `lint`, 10 affected test files (76 tests), `build` and
+`check_bundle_budget.mjs` passed; main entry 96,234 bytes (unchanged); audit 0. Rendered at 1440px:
+steps below the fold unscrolled measured opacity 1; sign-in preview shows the new codes, nothing
+clipped. The full web suite was not rerun for this two-file change; CI runs it on the push.

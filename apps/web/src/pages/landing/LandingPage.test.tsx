@@ -155,3 +155,24 @@ it('shows the clash card moving only while motion runs', () => {
   expect(page).toHaveTextContent('Each class has its own room');
   expect(page.querySelectorAll('.lp-matrix__cell .lp-chipclass')).toHaveLength(3);
 });
+
+it('never leaves the three steps transparent, even before a scroll observer reports them', () => {
+  // An observer that never fires: the worst case for a fast scroll or a full-page capture.
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  try {
+    show();
+    const steps = [...document.querySelectorAll<HTMLElement>('.lp-steps li')];
+    expect(steps).toHaveLength(3);
+    for (const step of steps) expect(step.style.opacity).not.toBe('0');
+    expect(document.querySelector('.lp-journey__track')).toBeInTheDocument();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
