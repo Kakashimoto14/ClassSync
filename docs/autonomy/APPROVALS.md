@@ -552,3 +552,17 @@ BOTH the Public Landing Page and the Split-Screen Sign-In Page" and "commit and 
 the already-installed `motion` package; self-hosted `@fontsource-variable/*` packages only while
 `npm audit --audit-level=low` stays at 0; main entry at or below 98,000 bytes. Not allowed: changes
 to signed-in workspaces or backend/Firebase behaviour. No merge or other deployment.
+
+## 2 December 2026 — Pass H1 (workspace elevation): branch, PR #3 and PR #2 merge
+
+Owner instruction, quoted: "Create a new branch from `main` (`feature/workspace-ui-ux-elevation`),
+commit cleanly (leaving untracked manuscript files untouched), push, and open **PR #3**". Scope:
+shared workspace tokens and typography, motion, in-page confirmation, email links with Copy, the
+silent pre-warm and the zero-database `GET /api/v1/health/ping`. No API, RBAC, auth, schema or
+Postman contract change; no new package.
+
+Owner answers, quoted: "Yes, merge PR #2" (merged as `6a05fe0` after all checks passed) and
+"Landing's bundled fonts" in place of Plus Jakarta Sans. A lockfile-only `npm audit fix` (ws,
+websocket-driver, websocket-extensions patch versions) was applied to keep the audit at zero.
+Guardrails, quoted: main entry under 98,000 bytes, no GitHub Actions cron, untracked manuscript
+files and `docs/reference/` left alone. No deployment or live service call was made.

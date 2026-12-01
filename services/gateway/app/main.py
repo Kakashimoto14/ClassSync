@@ -279,6 +279,12 @@ def api_health() -> HealthResponse:
     return HealthResponse(service="gateway")
 
 
+@app.get("/api/v1/health/ping", include_in_schema=False)
+async def health_ping() -> dict[str, str]:
+    """Keep-alive probe: unauthenticated, constant response, never opens a database connection."""
+    return {"status": "ok"}
+
+
 @app.get("/api/v1/auth/me")
 def current_user(request: Request) -> dict:
     return {"data": require_authenticated(request)}

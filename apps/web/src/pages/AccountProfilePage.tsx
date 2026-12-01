@@ -16,6 +16,27 @@ import { PageHeader } from '../components/layout/PageHeader';
 import './account-profile.css';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
+import { EmailLink } from '../components/ui/CopyValue';
+import { useMotionPreference } from './motion-preference';
+
+/** The one "Pause motion" choice, shared with the public overview and every workspace. */
+function MotionSetting() {
+  const { reduced, paused, toggle } = useMotionPreference();
+  return (
+    <div className="account-section">
+      <h2>Motion</h2>
+      <label className="account-check">
+        <input type="checkbox" checked={paused} onChange={toggle} />
+        <span>Pause motion</span>
+      </label>
+      <p className="muted">
+        {reduced
+          ? 'Your device already asks apps to reduce motion, so ClassSync stays still either way.'
+          : 'Stops transitions and animations across ClassSync. Remembered on this device.'}
+      </p>
+    </div>
+  );
+}
 
 export function AccountProfilePage({
   role,
@@ -124,7 +145,9 @@ export function AccountProfilePage({
         <div className="account-surface">
           <dl className="detail-list">
             <dt>Email</dt>
-            <dd>{profile.email}</dd>
+            <dd>
+              <EmailLink address={profile.email} />
+            </dd>
             <dt>Email status</dt>
             <dd>{profile.emailVerified ? 'Verified' : 'Verification required'}</dd>
             <dt>University access</dt>
@@ -184,6 +207,7 @@ export function AccountProfilePage({
             </Link>
           </nav>
           </div>
+          {settings && <MotionSetting />}
         </div>
       )}
     </section>

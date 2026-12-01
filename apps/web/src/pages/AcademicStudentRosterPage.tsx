@@ -16,6 +16,8 @@ import { useFailure } from '../lib/failure';
 import { fetchPeriods } from '../lib/admin-queries';
 import { useAppQueryClient, useAuthorityKey } from '../lib/app-query';
 import { useFieldErrors } from '../lib/field-errors';
+import { useConfirm } from '../components/ui/ConfirmDialog';
+import { EmailLink } from '../components/ui/CopyValue';
 
 const RosterImportDialog = lazy(() =>
   import('./RosterImportDialog').then((module) => ({ default: module.RosterImportDialog })),
@@ -40,6 +42,7 @@ export function AcademicStudentRosterPage() {
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const [deletingId, setDeletingId] = useState('');
   const [error, setError] = useFailure();
   const [loadError, setLoadError] = useState('');
@@ -111,7 +114,13 @@ export function AcademicStudentRosterPage() {
       on ? [...new Set([...current, ...ids])] : current.filter((id) => !ids.includes(id)));
   async function applyBulkStatus(status: StudentForm['enrollment_status']) {
     if (!page || busy || !selected.length || selected.length > BULK_LIMIT) return;
-    if (!window.confirm(`Set ${selected.length} students to ${status}?`)) return;
+    const confirmed = await confirm({
+      title: `Set ${selected.length} ${selected.length === 1 ? 'student' : 'students'} to ${status}?`,
+      message: 'Each selected roster record changes status immediately. You can change them back later.',
+      confirmLabel: `Set to ${status}`,
+      tone: 'primary',
+    });
+    if (!confirmed || saving) return;
     setSaving(true);
     setError('');
     setNotice('');
@@ -224,7 +233,12 @@ export function AcademicStudentRosterPage() {
   }
   async function removeStudent(item: AcademicRosterPage['items'][number]) {
     if (!page || saving || deletingId) return;
-    if (!window.confirm(`Delete ${item.display_name ?? item.student_id} (${item.student_id}) from this roster? This cannot be undone.`)) return;
+    const confirmed = await confirm({
+      title: `Delete ${item.display_name ?? item.student_id}?`,
+      message: `${item.student_id} is removed from this roster. This cannot be undone.`,
+      confirmLabel: 'Delete student',
+    });
+    if (!confirmed || saving) return;
     setDeletingId(item.student_id);
     setError('');
     setNotice('');
@@ -242,6 +256,7 @@ export function AcademicStudentRosterPage() {
   }
 
   return <section className="page-view student-roster" aria-labelledby="student-roster-title">
+    {confirmDialog}
     <PageHeader title="Student roster" titleId="student-roster-title"
       meta={page && <span>{page.total} {statusFilter === 'all' ? 'roster' : statusFilter} records · 20 per page</span>}/>
     <CommandBar label="Roster filters">
@@ -322,7 +337,7 @@ export function AcademicStudentRosterPage() {
           {
             header: 'Student',
             className: 'student-roster-name',
-            cell: (item) => <span><strong>{item.display_name ?? 'Name not entered'}</strong><small>{item.registered_email ?? 'Email not entered'}</small></span>,
+            cell: (item) => <span><strong>{item.display_name ?? 'Name not entered'}</strong><small>{item.registered_email ? <EmailLink address={item.registered_email} copy={false} /> : 'Email not entered'}</small></span>,
           },
           { header: 'Student ID', className: 'student-roster-id', cell: (item) => <span data-numeric="">{item.student_id}</span> },
           { header: 'Section', className: 'student-roster-section', cell: (item) => <span>{item.section_label}<small>Year {item.year_level}</small></span> },

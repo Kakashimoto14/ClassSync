@@ -3,6 +3,7 @@ import { LazyMotion, MotionConfig, domMax } from 'motion/react';
 import * as m from 'motion/react-m';
 import { Link } from 'react-router-dom';
 import { ClassSyncLogo } from '../../components/brand/ClassSyncLogo';
+import { prewarmApi } from '../../lib/prewarm';
 import '../brand-type';
 import { useMediaQuery, useMotionPreference } from '../motion-preference';
 import { FeatureBento } from './FeatureBento';
@@ -70,6 +71,9 @@ export function LandingPage() {
   const [current, setCurrent] = useState<string>('overview');
   // Without an observer nothing can trigger a reveal, so everything starts in its final state.
   const reveal = !still && 'IntersectionObserver' in window;
+
+  // Wake the API in the background so it is already responsive when the visitor signs in.
+  useEffect(prewarmApi, []);
 
   // A shared link such as /#how-it-works arrives before this lazy page exists.
   useEffect(() => {

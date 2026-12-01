@@ -4241,3 +4241,41 @@ ring was not touched. Checks: `typecheck`, `lint`, 10 affected test files (76 te
 `check_bundle_budget.mjs` passed; main entry 96,234 bytes (unchanged); audit 0. Rendered at 1440px:
 steps below the fold unscrolled measured opacity 1; sign-in preview shows the new codes, nothing
 clipped. The full web suite was not rerun for this two-file change; CI runs it on the push.
+
+## 2 December 2026 — Pass H1: workspace elevation, keep-alive ping and pre-warm (PR #3)
+
+Branch `feature/workspace-ui-ux-elevation`, from `main` at the PR #2 merge `6a05fe0`. Approval:
+`APPROVALS.md`, 2 December 2026. No deployment, live service call or new package.
+
+**Done (IMPLEMENTED, tested locally; CI and Vercel Preview pending on PR #3).**
+- `GET /api/v1/health/ping`: unauthenticated, `200 {"status":"ok"}`, no database connection, hidden
+  from OpenAPI so the contract is unchanged. `/health` and `/api/v1/health` also return static data
+  without touching the database (read from code, not called live). URL for cron-job.org:
+  `https://<render-host>/api/v1/health/ping`. No GitHub Actions cron was added.
+- Silent pre-warm (`lib/prewarm.ts`) from the overview and sign-in, once per session, replacing an
+  unthrottled `/api/v1/health` probe on every sign-in mount. Never blocks or shows an error.
+- Tokens moved to the landing palette (porcelain canvas, warm hairline, charcoal ink); Bricolage
+  Grotesque titles; JetBrains Mono tabular codes and times; cobalt focus kept and now guarded by a
+  stylesheet scan. PWA manifest and offline page background follow the canvas token.
+- In-page `ConfirmDialog` replaces five native `window.confirm` calls; `EmailLink` with Copy;
+  shared Pause motion (also in Account settings); 150–220 ms route and menu reveals; shimmer
+  skeletons; 36 px floor for sidebar group labels and top-bar search; 15-minute query cache.
+- `npm audit fix` (lockfile only: `ws` 8.23.1, `websocket-driver` 0.8.3, `websocket-extensions`
+  0.3.0) cleared two advisories published after PR #2's CI run.
+
+**Gates.** `npm audit --audit-level=low`: 0 vulnerabilities. `npm run typecheck`, `lint`, `build`:
+passed. `check_bundle_budget.mjs apps/web/dist 98000`: main entry **96,507 bytes** (+273 over
+96,234; 1,493 below the limit). `npm run test:web`, run alone: 126 files, **1,402 passed**.
+Gateway health tests: 4 passed. Full `pytest` and `ruff`: see the line below.
+
+**Rendered check** (local dev servers, synthetic or no data, removed afterwards): 64 loads in
+presentation mode across the three roles at 1440, 768, 390 and 360 px: no page overflow, no clipped
+text, no target under 36 px after the search fix. Sandbox (no API) showed error states with Retry.
+See `docs/hci/workspace-ux-traceability.md` for what was not rendered.
+
+**Open.** Landing and sign-in not re-inspected; new dialog, Copy and settings switch not rendered;
+44 px touch targets, reduced-motion behaviour in a browser, navigation timing and layout shift not
+measured; no click-count reduction in conflict, request or room flows; no live Render/Neon check of
+the ping. Self-review only.
+
+**Rollback.** Revert the PR. No data, schema, API or auth change; the lockfile change reverts with it.

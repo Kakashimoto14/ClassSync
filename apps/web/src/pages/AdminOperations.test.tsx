@@ -90,7 +90,6 @@ describe('buildings and restrictions', () => {
 
   it('separates schedulable rooms from excluded spaces and cancels with the saved revision', async () => {
     open();
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     vi.mocked(operations.saveRestriction).mockResolvedValue({ ...restriction, status: 'cancelled' });
     expect(await screen.findByText('Repairs')).toBeInTheDocument();
     expect(screen.getByText('2026-09-07 08:00 to 2026-09-07 10:00')).toBeInTheDocument();
@@ -98,6 +97,8 @@ describe('buildings and restrictions', () => {
     expect(within(screen.getByRole('region', { name: 'Excluded spaces' })).getByText(excluded.name))
       .toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: `Cancel ${room.name} restriction` }));
+    expect(operations.saveRestriction).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel restriction' }));
     await waitFor(() => expect(operations.saveRestriction).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'r1', expected_revision: 2, status: 'cancelled' }),
     ));

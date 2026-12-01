@@ -29,7 +29,7 @@ export function ScheduleEntry({
         <div className="featured-location">
           <MapPin size={20} aria-hidden="true" />
           <div>
-            <strong>{occurrence.room.name}</strong>
+            <strong className="code">{occurrence.room.name}</strong>
             <span>
               {occurrence.room.building}
               {occurrence.room.floor && ` · ${occurrence.room.floor}`}
@@ -68,7 +68,7 @@ export function ScheduleEntry({
         <span className="schedule-entry__location">
           <MapPin size={16} aria-hidden="true" />
           <span>
-            <b>{occurrence.room.name}</b> · {occurrence.room.building}
+            <b className="code">{occurrence.room.name}</b> · {occurrence.room.building}
             {occurrence.room.floor && ` · ${occurrence.room.floor}`}
           </span>
         </span>

@@ -45,7 +45,7 @@ describe('web app manifest', () => {
       scope: '/',
       display: 'standalone',
       theme_color: '#991B2E',
-      background_color: '#F7F7F9',
+      background_color: '#FAF8F8',
     });
     expect(manifest.description.length).toBeGreaterThan(20);
     const tokens = readFileSync(resolve(__dirname, 'tokens.css'), 'utf8').toUpperCase();
