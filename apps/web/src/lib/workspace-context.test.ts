@@ -35,7 +35,9 @@ it('isolates roles and expires context with the preview session', () => {
     date: '2026-10-20',
   });
   expect(readWorkspace('student').period).toBe('p');
-  expect(readWorkspace('teacher').period).toBe('');
+  // The term is shared across roles; the identity and date are not.
+  expect(readWorkspace('teacher').period).toBe('p');
+  expect(readWorkspace('teacher').identity).toBe('');
   sessionStorage.setItem(
     'classsync.preview.v1',
     JSON.stringify({ version: 1, role: 'student', startedAt: startedAt + 1 }),

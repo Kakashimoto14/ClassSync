@@ -86,7 +86,7 @@ describe('cached navigation', () => {
     render(app(client, page));
     expect(screen.getAllByText('Invented Systems').length).toBeGreaterThan(0);
     expect(screen.queryByText(/Loading your/)).not.toBeInTheDocument();
-    expect(screen.queryByText('No schedule available yet')).not.toBeInTheDocument();
+    expect(screen.queryByText('No timetable is published for this term yet')).not.toBeInTheDocument();
   });
 });
 
@@ -102,14 +102,14 @@ describe('loading states', () => {
     );
     const seen: boolean[] = [];
     const observer = new MutationObserver(() =>
-      seen.push(!!document.body.textContent?.includes('No schedule available yet')),
+      seen.push(!!document.body.textContent?.includes('No timetable is published for this term yet')),
     );
     observer.observe(document.body, { subtree: true, childList: true, characterData: true });
     render(app(new QueryClient(), page));
-    expect(screen.queryByText('No schedule available yet')).not.toBeInTheDocument();
+    expect(screen.queryByText('No timetable is published for this term yet')).not.toBeInTheDocument();
     expect(screen.queryByText(/\b0 class/)).not.toBeInTheDocument();
     await act(async () => list.resolve(periods('p')));
-    expect(screen.queryByText('No schedule available yet')).not.toBeInTheDocument();
+    expect(screen.queryByText('No timetable is published for this term yet')).not.toBeInTheDocument();
     expect(screen.queryByText(/\b0 class/)).not.toBeInTheDocument();
     await act(async () => week.resolve(calendar));
     expect((await screen.findAllByText('Invented Systems')).length).toBeGreaterThan(0);
@@ -120,7 +120,7 @@ describe('loading states', () => {
   it('shows the empty state once the term list settles with nothing', async () => {
     request.mockResolvedValue({ periods: [] } as never);
     render(app(new QueryClient(), <StudentHome />));
-    expect(await screen.findByText('No schedule available yet')).toBeInTheDocument();
+    expect(await screen.findByText('No timetable is published for this term yet')).toBeInTheDocument();
   });
 
   it('announces a waking server after four seconds, then reports the failure', async () => {
@@ -137,7 +137,7 @@ describe('loading states', () => {
       list.reject(new Error('The timetable request timed out. Please retry.'));
       await vi.advanceTimersByTimeAsync(1);
     });
-    expect(screen.getByRole('alert')).toHaveTextContent('Your timetable is unavailable');
+    expect(screen.getByRole('alert')).toHaveTextContent('We couldn’t load your timetable');
     expect(screen.queryByText(/Waking campus server/)).not.toBeInTheDocument();
   });
 

@@ -292,3 +292,7 @@ rebuilt the query string from stale parameters), which also affected Pass 1's Ad
 - **Unread state** is kept in this browser only; it is not shared between devices.
 - Reduced-motion behaviour, interaction timing, layout shift, dark mode, 200% zoom, screen readers
   and physical devices were not checked.
+
+## Follow-up (PR #4): shared term, student states, saved drafts
+
+Recorded in `docs/autonomy/STATUS.md` (2 December 2026, "PR #4 follow-up"): one Active Academic Period across Administrator screens (T: store, workspace read, Saved Drafts, Conflicts), differentiated student empty and error states (T: three states, five statuses, offline), Saved Drafts as a filterable table with an inspect drawer (T), breadcrumb shrink rule (T stylesheet; not rendered). Heuristics H1, H3, H5, H6, H9 and the Serial position, Hick and Von Restorff laws are applied as in the earlier tables; nothing in this follow-up was observed in a browser.

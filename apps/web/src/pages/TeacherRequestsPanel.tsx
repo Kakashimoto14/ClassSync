@@ -78,11 +78,6 @@ export function TeacherRequestsPanel({
       <aside className="ws-card ws-card--flush teacher-board__aside" aria-labelledby="teacher-queue-title">
         <div className="ws-card__head">
           <h2 id="teacher-queue-title">Classroom requests</h2>
-          {connected && query.data && (
-            <StatusPill tone={pending.length ? 'warning' : 'success'}>
-              {pending.length ? `${pending.length} pending` : 'None pending'}
-            </StatusPill>
-          )}
         </div>
         {!connected ? (
           <EmptyPanel icon={Inbox} title="Requests need the university service">

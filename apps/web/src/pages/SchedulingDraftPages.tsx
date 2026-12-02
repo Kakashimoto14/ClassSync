@@ -3,12 +3,10 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import {
-  listSchedulingDrafts,
   loadSchedulingDraft,
   saveSchedulingDraft,
   schedulingSandboxEnabled,
   type DraftDetail,
-  type DraftList,
   type GenerationResult,
   type Assignment,
 } from '../lib/scheduling-api';
@@ -25,14 +23,13 @@ import {
   readableText,
 } from '../lib/scheduling-labels';
 import { InlineError } from '../components/ui/InlineError';
-import { StatusPill } from '../components/workspace/StatusPill';
-import { ErrorPanel, WorkspaceHeader } from '../components/workspace/Panels';
 import '../components/workspace/workspace.css';
 import { PageHeader } from '../components/layout/PageHeader';
 import { KpiStrip } from '../components/layout/KpiStrip';
 import { MetaDetails } from '../components/layout/MetaDetails';
 import './scheduling.css';
 import { PublicationPanel } from './PublicationPanel';
+import { DraftListContent } from './SavedDraftsList';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
@@ -161,183 +158,6 @@ export function SavedDraftsPage() {
         setSearch(next);
       }}
     />
-  );
-}
-
-function DraftListContent({
-  source,
-  onSource,
-}: {
-  source: 'synthetic' | 'academic';
-  onSource: (value: string) => void;
-}) {
-  const [data, setData] = useState<DraftList | null>(null);
-  const [error, setError] = useState('');
-  const [offset, setOffset] = useState(0);
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    if (!schedulingWorkspaceEnabled) return;
-    let ignore = false;
-    (source === 'academic' ? listSchedulingDrafts(offset, source) : listSchedulingDrafts(offset))
-      .then((value) => {
-        if (!ignore) setData(value);
-      })
-      .catch((e) => {
-        if (!ignore) setError(e instanceof Error ? e.message : 'Draft list unavailable.');
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [offset, retry, source]);
-  if (!schedulingWorkspaceEnabled) return <DraftUnavailable />;
-  const reload = () => {
-    setData(null);
-    setError('');
-    setRetry((n) => n + 1);
-  };
-  const move = (next: number) => {
-    setData(null);
-    setError('');
-    setOffset(next);
-  };
-  return (
-    <div className="weekly-scheduler scheduling-page">
-      <WorkspaceHeader
-        title="Saved drafts"
-        description="Unpublished timetables awaiting review."
-        actions={
-          <>
-            <Link className="button button--secondary" to="/admin/academic">
-              Guided stages
-            </Link>
-            <Link className="button" to="/admin/ai-scheduling">
-              Generate Weekly Schedule
-            </Link>
-          </>
-        }
-      />
-      <MetaDetails summary="About these drafts">
-        <p>
-          {appMode === 'institutional' ? 'University academic schedules' : 'Development sandbox'} ·{' '}
-          {source === 'academic'
-            ? 'Saved user-entered academic drafts'
-            : 'Saved synthetic test drafts'}{' '}
-          · Unpublished
-        </p>
-      </MetaDetails>
-      {schedulingSandboxEnabled && (
-        <details>
-          <summary>Browse another draft collection</summary>
-          <label>
-            Draft source
-            <select value={source} onChange={(e) => onSource(e.target.value)}>
-              <option value="academic">Academic schedules</option>
-              <option value="synthetic">Engine test samples</option>
-            </select>
-          </label>
-        </details>
-      )}
-      {!data && !error && <ClassSyncSkeleton layout="table" label="Loading saved drafts" />}
-      {error && (
-        <ErrorPanel
-          title="Couldn't load saved drafts"
-          message={error}
-          fix="No draft was changed. Retry to load the list again."
-          onRetry={reload}
-        />
-      )}
-      {data && (
-        <>
-          <p role="status" className="ws-card__hint">
-            {data.drafts.length
-              ? `Showing ${offset + 1}–${offset + data.drafts.length} saved drafts.`
-              : 'No saved drafts yet. Generate and validate a timetable, then save it here.'}
-          </p>
-          {data.drafts.length > 0 && (
-            <div className="ws-card ws-card--flush">
-              <div className="ws-table-wrap">
-                <table className="ws-table" aria-label="Saved scheduling drafts">
-                  <thead>
-                    <tr>
-                      <th scope="col">Draft</th>
-                      <th scope="col">Saved</th>
-                      <th scope="col" data-numeric>
-                        Offerings
-                      </th>
-                      <th scope="col" data-numeric>
-                        Sessions
-                      </th>
-                      <th scope="col">Status</th>
-                      <th scope="col">
-                        <span className="visually-hidden">Action</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.drafts.map((draft) => (
-                      <tr key={draft.id}>
-                        <td data-label="Draft">
-                          <div className="ws-cell-title">
-                            <strong>{draft.title}</strong>
-                            <small>
-                              {draft.source === 'development-entered'
-                                ? 'Local academic records'
-                                : draft.source === 'synthetic-preview'
-                                  ? 'Synthetic engine sample'
-                                  : 'Institutional'}
-                            </small>
-                          </div>
-                        </td>
-                        <td data-label="Saved">
-                          <time dateTime={draft.created_at}>{created(draft.created_at)}</time>
-                        </td>
-                        <td data-label="Offerings" data-numeric className="ws-code">
-                          {draft.offerings_scheduled}/{draft.offerings_requested}
-                        </td>
-                        <td data-label="Sessions" data-numeric className="ws-code">
-                          {draft.session_count}
-                        </td>
-                        <td data-label="Status">
-                          <div className="ws-cell-title">
-                            <StatusPill tone="neutral">Draft · Unpublished</StatusPill>
-                            <StatusPill tone={draft.validated ? 'success' : 'warning'}>
-                              {draft.validated
-                                ? `Validated · ${draft.hard_conflict_count} conflicts`
-                                : 'Validation unavailable'}
-                            </StatusPill>
-                          </div>
-                        </td>
-                        <td data-label="">
-                          <Link
-                            className="button button--secondary ws-row-action"
-                            to={draftPath(draft.id, source)}
-                            aria-label={`Open Draft: ${draft.title}`}
-                          >
-                            Open Draft
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-          <nav className="draft-actions" aria-label="Saved drafts pagination">
-            <Button
-              variant="secondary"
-              disabled={offset === 0}
-              onClick={() => move(Math.max(0, offset - 25))}
-            >
-              Previous
-            </Button>
-            <Button variant="secondary" disabled={!data.has_more} onClick={() => move(offset + 25)}>
-              Next
-            </Button>
-          </nav>
-        </>
-      )}
-    </div>
   );
 }
 

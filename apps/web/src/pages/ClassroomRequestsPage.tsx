@@ -320,7 +320,7 @@ export function ClassroomRequestsPage({
           description="Your classroom change requests and the Administrator decisions on them."
           actions={
             <Link className="button" to="/teacher/change-requests/new">
-              Request a classroom change
+              New room change request
             </Link>
           }
         />

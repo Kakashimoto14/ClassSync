@@ -607,3 +607,33 @@
   align-items: center;
   min-height: var(--control-h);
 }
+
+/* Long trails ("Scheduling / Published Timetable") shrink with an ellipsis beside the account
+   controls instead of clipping mid-word; the time-zone chip yields first on narrow desktops. */
+@media (min-width: 1024px) {
+  .topbar .breadcrumbs,
+  .topbar .topbar-title {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .topbar .breadcrumbs ol {
+    min-width: 0;
+  }
+  .topbar .breadcrumbs li {
+    flex: 0 0 auto;
+  }
+  .topbar .breadcrumbs li:last-child {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-actions {
+    flex: 0 0 auto;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .topbar .workspace-chip {
+    display: none;
+  }
+}

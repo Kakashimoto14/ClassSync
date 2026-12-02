@@ -39,6 +39,7 @@ import { INSTITUTES, programScope, type ScopedRecord } from '../lib/program-scop
 import { fetchPeriods, periodsKey as periodsKeyFor } from '../lib/admin-queries';
 import { markAcademicWrite } from '../lib/app-query';
 import { useConfirm } from '../components/ui/ConfirmDialog';
+import { pickPeriod, setActivePeriod } from '../lib/active-period';
 import { useFieldErrors } from '../lib/field-errors';
 const schedulingSandboxEnabled = appMode !== 'presentation';
 
@@ -146,6 +147,12 @@ function ManagementContent({
           setPeriods(data.periods);
           if (periodId && !data.periods.some((period) => period.id === periodId)) {
             onPeriod(data.periods[0]?.id ?? '');
+          } else if (periodId) {
+            setActivePeriod(periodId);
+          } else {
+            // No term in the address: start from the Active Academic Period chosen elsewhere.
+            const shared = pickPeriod(data.periods.map((period) => period.id));
+            if (shared) onPeriod(shared);
           }
         }
       })

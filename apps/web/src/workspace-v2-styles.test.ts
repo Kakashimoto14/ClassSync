@@ -56,4 +56,9 @@ describe('Workspace redesign v2 styles', () => {
   it('adds no remote request', () => {
     for (const css of [ws, shell]) expect(css).not.toMatch(/(?:url\(|@import)\s*['"]?https?:\/\//);
   });
+
+  it('lets a long breadcrumb shrink with an ellipsis and hides the time-zone chip first on narrow desktops', () => {
+    expect(shell).toMatch(/\.topbar \.breadcrumbs li:last-child \{[^}]*text-overflow: ellipsis;/);
+    expect(shell).toMatch(/max-width: 1279px\) \{\s*\.topbar \.workspace-chip \{\s*display: none;/);
+  });
 });

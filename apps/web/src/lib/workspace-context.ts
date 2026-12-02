@@ -1,6 +1,7 @@
 import { readPreviewSessionState } from '../auth/preview-session';
 import type { UserRole } from '../types/ui';
 import { manilaToday } from './calendar-model';
+import { getActivePeriod, setActivePeriod } from './active-period';
 
 export interface WorkspaceContext {
   period: string;
@@ -25,6 +26,12 @@ const empty = (): WorkspaceContext => ({
   date: manilaToday(),
 });
 export function readWorkspace(role: UserRole): WorkspaceContext {
+  const stored = readStoredWorkspace(role);
+  // The shared Active Academic Period wins, so a term chosen elsewhere is the one shown here.
+  const active = getActivePeriod();
+  return active ? { ...stored, period: active } : stored;
+}
+function readStoredWorkspace(role: UserRole): WorkspaceContext {
   try {
     const value = JSON.parse(sessionStorage.getItem(`classsync.workspace.v2.${role}`) ?? 'null');
     if (value?.session !== (readPreviewSessionState()?.startedAt ?? 0)) return empty();
@@ -48,6 +55,7 @@ export function readWorkspace(role: UserRole): WorkspaceContext {
   }
 }
 export function rememberWorkspace(role: UserRole, context: WorkspaceContext) {
+  setActivePeriod(context.period);
   try {
     sessionStorage.setItem(
       `classsync.workspace.v2.${role}`,

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, CalendarDays, MapPin } from 'lucide-react';
-import { MetricStrip } from '../components/workspace/MetricStrip';
+import { ScheduleStatePanel } from '../components/workspace/ScheduleStatePanel';
+import { useUniversitySession } from '../auth/university-session-context';
+import { periodLabel } from '../lib/workspace-context';
 import { UpNextHero } from '../components/scheduling/UpNextHero';
 import { WeekGrid } from '../components/scheduling/WeekGrid';
 import { clockLabel12, occurrenceEntry, weekDayLabels, weekRecords } from '../lib/week-entries';
@@ -38,6 +40,16 @@ export function StudentHome({
 }) {
   const [params] = useSearchParams();
   const w = useScheduleWorkspace('student', !roomDetail);
+  const university = useUniversitySession();
+  const studentNumber =
+    university.state.status === 'authorized' ? university.state.membership.student_id : undefined;
+  const unassigned = w.unassigned ?? [];
+  const currentTerm = w.periods.find((p) => p.id === w.context.period);
+  const checkedTerm = currentTerm
+    ? periodLabel(currentTerm)
+    : unassigned[0]?.academic_year
+      ? `AY ${unassigned[0].academic_year} · ${unassigned[0].semester === 'first' ? '1st' : '2nd'} Semester`
+      : '';
   const [selected, setSelected] = useState<CalendarOccurrence | null>(null);
   const [roomQuery, setRoomQuery] = useState('');
   const [range, setRange] = useState<'today' | 'week'>('today');
@@ -178,44 +190,16 @@ export function StudentHome({
           {w.notice}
         </p>
       )}
-      {!rooms && !alerts && !w.error && w.data && w.data.status !== 'not-published' && (
-        <MetricStrip
-          label="Your day at a glance"
-          items={[
-            { label: 'Classes today', value: today.length, hint: today.length ? 'On your timetable' : 'None scheduled' },
-            {
-              label: 'Next room',
-              value: next ? next.room.name : '—',
-              hint: next ? `${studentTime(next.starts_at)} · ${next.subject.code}` : 'No upcoming class',
-            },
-            {
-              label: 'Schedule updates',
-              value: changes.length,
-              hint: changes.length ? 'Changed classes' : 'No changes',
-              to: '/student/notifications',
-              attention: changes.length > 0,
-            },
-          ]}
-        />
-      )}
       {w.error ? (
-        <div className="student-panel" role="alert">
-          <h2>
-            {[401, 403].includes(w.errorStatus)
-              ? 'Your schedule is not accessible'
-              : 'Your timetable is unavailable'}
-          </h2>
-          <p>
-            {[401, 403].includes(w.errorStatus)
-              ? 'Your current account may not have an assigned schedule or active access. Check your university membership.'
-              : 'We cannot reach your timetable right now. Try again in a moment.'}
-          </p>
-          <Button onClick={w.retry}>Try again</Button>
-          <details>
-            <summary>Request details</summary>
-            <p>{w.error}</p>
-          </details>
-        </div>
+        <ScheduleStatePanel
+          state={{ kind: 'error', status: w.errorStatus, message: w.error }}
+          onRetry={w.retry}
+          actions={
+            <Link className="button button--secondary" to={roomsPath}>
+              Browse rooms
+            </Link>
+          }
+        />
       ) : w.loading && !w.data ? (
         <div className="student-panel student-loading" aria-busy="true">
           <WakingNotice show={w.status === 'waking'} />
@@ -225,17 +209,33 @@ export function StudentHome({
           <div />
         </div>
       ) : !w.data || w.data.status === 'not-published' ? (
-        <div className="student-panel">
-          <CalendarDays aria-hidden="true" />
-          <h2>No schedule available yet</h2>
-          <p>
-            Your schedule has not been shared for this term. If you expected classes, ask your
-            university to check your enrollment and schedule access.
-          </p>
-          <Button variant="secondary" onClick={w.retry}>
-            Check again
-          </Button>
-        </div>
+        <ScheduleStatePanel
+          state={
+            !w.periods.length && unassigned.length
+              ? {
+                  kind: 'not-assigned',
+                  terms: unassigned.map((t) =>
+                    t.academic_year ? `AY ${t.academic_year} · ${t.semester === 'first' ? '1st' : '2nd'} Semester` : 'a published term',
+                  ),
+                }
+              : { kind: 'unpublished' }
+          }
+          studentNumber={studentNumber}
+          term={checkedTerm}
+          onRetry={w.retry}
+          actions={
+            <>
+              <Link className="button button--secondary" to={roomsPath}>
+                Browse rooms
+              </Link>
+              {w.periods.length > 1 && (
+                <Link className="button button--secondary" to={`${schedulePath}`}>
+                  Switch term
+                </Link>
+              )}
+            </>
+          }
+        />
       ) : alerts ? (
         <section className="student-panel student-alerts-panel">
           <CalendarDays className="student-alert-symbol" size={28} aria-hidden="true" />
@@ -310,48 +310,49 @@ export function StudentHome({
           </div>
         </>
       ) : (
+        <>
+            <UpNextHero
+            status={next && Date.parse(next.starts_at) <= now ? 'In progress' : 'Next class'}
+            next={
+              next && {
+                time: timeRange(next.starts_at, next.ends_at),
+                date: `${next.date === addDays(w.date, 1) ? 'Tomorrow · ' : ''}${calendarDateLabel(next.date)}`,
+                code: next.subject.code,
+                title: next.subject.name,
+                room: next.room.name,
+                place: `${next.room.building}${next.room.floor ? ` · ${next.room.floor}` : ''}`,
+                context: `${next.teacher.name} · ${next.section.name}`,
+                changed: next.changed,
+                onOpen: () => setSelected(next),
+              }
+            }
+            emptyTitle="You're all caught up."
+            emptyDetail="No upcoming classes in the loaded date range."
+            actions={
+              (next || w.context.mode === 'published') && (
+                <>
+                  {next && (
+                    <Link
+                      className="button"
+                      to={`/student/rooms/detail?id=${encodeURIComponent(next.room.id)}&date=${next.date}&schedule=1`}
+                    >
+                      Find room
+                    </Link>
+                  )}
+                  {w.context.mode === 'published' && (
+                    <ExportIcsButton
+                      records={w.records}
+                      role="student"
+                      view={range === 'today' ? 'day' : 'week'}
+                      date={w.date}
+                    />
+                  )}
+                </>
+              )
+            }
+          />
         <div className={`student-home-grid ${range === 'week' ? 'is-week' : ''}`}>
           <div className="student-home-primary">
-            <UpNextHero
-              status={next && Date.parse(next.starts_at) <= now ? 'In progress' : 'Next class'}
-              next={
-                next && {
-                  time: timeRange(next.starts_at, next.ends_at),
-                  date: `${next.date === addDays(w.date, 1) ? 'Tomorrow · ' : ''}${calendarDateLabel(next.date)}`,
-                  code: next.subject.code,
-                  title: next.subject.name,
-                  room: next.room.name,
-                  place: `${next.room.building}${next.room.floor ? ` · ${next.room.floor}` : ''}`,
-                  context: `${next.teacher.name} · ${next.section.name}`,
-                  changed: next.changed,
-                  onOpen: () => setSelected(next),
-                }
-              }
-              emptyTitle="You're all caught up."
-              emptyDetail="No upcoming classes in the loaded date range."
-              actions={
-                (next || w.context.mode === 'published') && (
-                  <>
-                    {next && (
-                      <Link
-                        className="button"
-                        to={`/student/rooms/detail?id=${encodeURIComponent(next.room.id)}&date=${next.date}&schedule=1`}
-                      >
-                        Find room
-                      </Link>
-                    )}
-                    {w.context.mode === 'published' && (
-                      <ExportIcsButton
-                        records={w.records}
-                        role="student"
-                        view={range === 'today' ? 'day' : 'week'}
-                        date={w.date}
-                      />
-                    )}
-                  </>
-                )
-              }
-            />
             <div className="segmented student-range" role="group" aria-label="Schedule range">
               {(['today', 'week'] as const).map((value) => (
                 <button
@@ -461,6 +462,7 @@ export function StudentHome({
             </section>
           </aside>
         </div>
+        </>
       )}
       {detailsDialog}
     </section>

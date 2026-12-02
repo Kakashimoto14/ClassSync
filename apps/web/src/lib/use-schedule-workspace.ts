@@ -29,7 +29,10 @@ import { periodsStaleTime } from './app-query';
 type Listing = {
   periods: WorkspacePeriod[];
   drafts: Array<{ id: string; title: string; period_id?: string }>;
+  /** Student only: published terms whose timetable does not include this student. */
+  unassigned?: UnassignedTerm[];
 };
+export type UnassignedTerm = { id: string; academic_year: string | null; semester: string | null };
 
 function readTimetable<T>(path: string, role: UserRole, signal?: AbortSignal) {
   return appMode === 'institutional'
@@ -45,12 +48,12 @@ const sourcePrefix = () => (schedulingSandboxEnabled ? 'sandbox/' : '');
 export const publishedListQuery = (authority: string, role: UserRole) => ({
   queryKey: ['timetable', authority, 'list', 'published', sourcePrefix(), role],
   queryFn: async ({ signal }: { signal: AbortSignal }): Promise<Listing> => {
-    const value = await readTimetable<{ periods: WorkspacePeriod[] }>(
+    const value = await readTimetable<{ periods: WorkspacePeriod[]; unassigned?: UnassignedTerm[] }>(
       sourcePrefix() + 'periods',
       role,
       signal,
     );
-    return { periods: value.periods, drafts: [] };
+    return { periods: value.periods, drafts: [], unassigned: value.unassigned ?? [] };
   },
 });
 
@@ -358,6 +361,7 @@ export function useScheduleWorkspace(role: UserRole, dashboard = false) {
     context,
     change,
     periods,
+    unassigned: listed?.unassigned ?? [],
     drafts,
     data,
     records,

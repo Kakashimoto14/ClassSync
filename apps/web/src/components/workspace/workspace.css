@@ -1133,3 +1133,78 @@ a.ws-metrics__cell:hover {
     grid-row: 3 / span 8;
   }
 }
+
+/* ---------- Schedule state card: empty and error states for a missing timetable ---------- */
+.schedule-state {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
+  margin: 8px auto;
+  padding: 28px clamp(16px, 5vw, 32px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+  text-align: center;
+}
+.schedule-state > svg {
+  color: var(--ink-muted);
+}
+.schedule-state h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  text-wrap: balance;
+}
+.schedule-state p {
+  max-width: 46ch;
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 0.9375rem;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+.schedule-state .schedule-state__hint,
+.schedule-state .schedule-state__status {
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+.schedule-state .schedule-state__status {
+  font-family: var(--font-mono);
+}
+.schedule-state--error {
+  border-color: var(--status-danger-border);
+  background: var(--status-danger-soft);
+}
+.schedule-state--error > svg,
+.schedule-state--error h2 {
+  color: var(--status-danger-ink);
+}
+.schedule-state__facts {
+  width: 100%;
+  max-width: 360px;
+  text-align: left;
+}
+.schedule-state .schedule-state__contact {
+  font-size: 0.875rem;
+}
+.schedule-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+@media (max-width: 599px) {
+  .schedule-state__actions .button {
+    flex: 1 1 140px;
+  }
+}
+
+.ws-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}

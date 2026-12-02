@@ -169,11 +169,6 @@ export function RoleScheduleWorkspace({
         <WorkspaceHeader
           title="Your teaching day"
           description={calendarDateLabel(manilaToday())}
-          actions={
-            <Link className="button button--secondary" to="/teacher/schedule">
-              Full schedule
-            </Link>
-          }
         />
       )}
       {dashboard && !teacherBoard && (

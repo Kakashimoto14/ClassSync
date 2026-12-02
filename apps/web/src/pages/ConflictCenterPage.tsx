@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Search } from 'lucide-react';
 import {
   loadSchedulingDraft,
@@ -25,6 +25,7 @@ import { draftsQuery } from '../lib/admin-queries';
 import { describeFailure, type Failure } from '../lib/failure';
 import { assignmentLabel, conflictType, readableText } from '../lib/scheduling-labels';
 import { appMode } from '../config/runtime-config';
+import { useActivePeriod } from '../lib/active-period';
 const connectedWorkspace = appMode === 'institutional' || schedulingSandboxEnabled;
 const DraftAiReview = lazy(() =>
   import('./DraftAiReview').then((module) => ({ default: module.DraftAiReview })),
@@ -52,7 +53,15 @@ export function ConflictCenterPage() {
   const [browse, setBrowse] = useState(false);
   const [toast, toaster] = useToast();
   const scroll = useRef(0);
-  const id = chosen ?? drafts[0]?.id ?? '';
+  const [params] = useSearchParams();
+  const activePeriod = useActivePeriod();
+  // Start on the latest draft of the Active Academic Period, else the latest draft.
+  const id =
+    chosen ??
+    (drafts.some((d) => d.id === params.get('draft')) ? params.get('draft') : null) ??
+    drafts.find((d) => d.period_id === activePeriod)?.id ??
+    drafts[0]?.id ??
+    '';
   const loading = listing.isPending && connectedWorkspace;
   const listError = !listing.data && listing.error ? listing.error.message : '';
 

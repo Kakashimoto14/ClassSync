@@ -68,7 +68,7 @@ it.each([401, 403, 503])(
     fixture.workspace.errorStatus = status;
     show();
     expect(screen.queryByText('Software Engineering')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(fixture.workspace.retry).toHaveBeenCalledOnce();
   },
 );
@@ -76,7 +76,7 @@ it('does not invent classes when no publication is available', () => {
   fixture.workspace.data = null;
   fixture.workspace.records = [];
   show();
-  expect(screen.getByRole('heading', { name: 'No schedule available yet' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'No timetable is published for this term yet' })).toBeInTheDocument();
   expect(screen.queryByText('CS101')).not.toBeInTheDocument();
 });
 it('keeps IDs and term controls out of the primary Home interface', () => {

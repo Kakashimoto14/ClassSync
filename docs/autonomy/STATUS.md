@@ -4380,3 +4380,52 @@ Postman/defense collection in `docs/manuscript/` untouched. Self-review only.
 
 **Rollback.** Revert the PR; no schema or data change. Old clients still sending `turnstile_token`
 and `password` remain accepted.
+
+## 2 December 2026 — PR #4 follow-up: main synced, student schedule root cause, shared term, drafts
+
+Branch `feature/workspace-redesign-v2`. `origin/main` (PR #5, student onboarding) merged in as
+`e34e133`; the only conflict was this file, resolved by keeping both entries. No deployment, live
+service call or package change.
+
+**Root cause of "No schedule available yet" for a newly added real student.** A student's
+timetable is the published, immutable snapshot of a draft. The student appears in it only through
+`input_snapshot.enrollments`, which the Administrator roster writes into the period's rules at the
+time of the edit and which the draft copies when it is generated. `PostgresPublicationRepository.periods`
+(and `project`, `room_directory`) list a term for a student only when that snapshot contains the
+student's number. A student added or moved after the last publication is not in it, so the term
+list is empty, the web client had no term to ask for, and Student Home showed an empty-schedule
+card with no error. Linking itself is sound: onboarding stores the same eight-character student
+number that the roster and enrollments use, so there was no case, format or section-code mismatch.
+RBAC was deliberately not loosened: the published version stays immutable and role-bound.
+
+**Fix.** `periods` now also returns, for a student only, `unassigned`: published terms whose
+snapshot lacks them, by term name only (id, academic year, semester). The web client shows one of
+three states: no timetable published for the term; published but "you're not on it" (student number
+and term shown, Registrar contact, Refresh); or a real failure (401/403/5xx/offline/timeout) with
+status and Retry. A failure is never worded as an empty schedule.
+
+**Admin action still needed for an affected student.** Add or confirm the student in the roster
+with their section for the period, then regenerate or revise the draft and publish again; no
+database edit is required. The Registrar email on that card comes from the optional
+`VITE_REGISTRAR_EMAIL`; none is invented, so without it the card says to ask the Registrar's office.
+The section is not shown: the client cannot read it for a student who is not in the snapshot.
+
+**Other changes.** Student Home: next-class card first and full width, the three-tile strip
+removed, hero outside the list grid. Teacher dashboard: duplicate Full schedule button and queue
+pill removed; Teacher requests CTA reads "New room change request". One shared Active Academic
+Period (`lib/active-period.ts`, `sessionStorage`) read by Dashboard, Generation, Saved Drafts,
+Published Timetables, Rooms, Reports, Academic Setup and Conflicts, for every role. Saved Drafts is
+now a table that follows it, with chips, an inspect drawer and one empty-state action; drafts have
+no delete or publish endpoint, so none was added. Breadcrumb CSS shrinks with an ellipsis and hides
+the time-zone chip first on 1024 to 1279 px (not rendered).
+
+**Gates.** `npm audit --audit-level=low`: 0. Typecheck, lint, build: passed. Main entry **96,453
+bytes** (budget 98,000). `pytest` publication suites (22) and `ruff`: passed. Web tests: the suite
+now takes about 9.5 minutes here and the `npm run test:web` wrapper's 10-minute limit was hit once;
+run directly, one pass gave 1,478 passed and 6 failed in `PresentationRoutes` and `RoomNavigation`;
+those two files pass alone (41 of 41), and the failures were findBy and 5 s timeouts under load, not
+assertions of this change. CI on Linux is the check that counts.
+
+**Open.** Student empty and error cards and the breadcrumb change were not rendered in a browser;
+the root cause is read from code and a unit test with mocks, not reproduced against a live account
+(no live Render or Neon call). Section for a student on that card is not available.

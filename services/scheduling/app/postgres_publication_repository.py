@@ -322,6 +322,9 @@ class PostgresPublicationRepository(PublicationRules):
                     WHERE tenant_id=:tenant AND title LIKE :archived
                 """), {**self.keys, "archived": ARCHIVED_PERIOD_TITLE_PATTERN}).all())
             result = []
+            # A student sees which published terms do not include them, by term name only, so
+            # an empty list can be told apart from "nothing published". No draft is exposed.
+            unassigned = []
             for item in ids:
                 if item["period_id"] in archived:
                     continue
@@ -344,7 +347,12 @@ class PostgresPublicationRepository(PublicationRules):
                     result.append({"id": item["period_id"], "revision": item["revision"],
                                    "title": payload["draft"].title,
                                    "calendar": payload["calendar"].model_dump(mode="json")})
-            return {"periods": result}
+                elif role == "student":
+                    term = payload["calendar"].model_dump(mode="json")
+                    unassigned.append({"id": item["period_id"],
+                                       "academic_year": term.get("academic_year"),
+                                       "semester": term.get("semester")})
+            return {"periods": result, **({"unassigned": unassigned} if role == "student" else {})}
 
     def room_directory(self, period, viewer):
         role, record = viewer_record(viewer)

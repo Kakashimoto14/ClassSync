@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as scheduling from '../lib/scheduling-api';
 import { ConflictCenterPage } from './ConflictCenterPage';
 import { AdminRoomsDirectory } from './AdminRoomsDirectory';
+import { setActivePeriod } from '../lib/active-period';
 
 vi.mock('../lib/scheduling-api', () => ({
   schedulingSandboxEnabled: true,
@@ -75,6 +76,22 @@ const page = () =>
   );
 
 describe('Conflict Center split workflow', () => {
+  it('opens on the latest draft of the Active Academic Period chosen elsewhere', async () => {
+    sessionStorage.clear();
+    setActivePeriod('p2');
+    vi.mocked(scheduling.listSchedulingDrafts).mockResolvedValue({
+      drafts: [
+        { id: 'd1', title: 'Term one', period_id: 'p1', created_at: '2026-11-20T00:00:00Z' },
+        { id: 'd9', title: 'Term two', period_id: 'p2', created_at: '2026-11-19T00:00:00Z' },
+      ],
+      has_more: false, limit: 25, offset: 0,
+    } as never);
+    page();
+    await waitFor(() => expect(scheduling.loadSchedulingDraft).toHaveBeenCalledWith('d9', 'academic'));
+    expect(scheduling.loadSchedulingDraft).not.toHaveBeenCalledWith('d1', 'academic');
+    sessionStorage.clear();
+  });
+
   it('checks as soon as a draft opens and lists each conflict in plain words', async () => {
     page();
     const table = await screen.findByRole('table', { name: 'Conflicts' });

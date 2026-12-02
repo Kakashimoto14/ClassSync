@@ -14,6 +14,7 @@ import './admin-operations.css';
 import { LiveRoomStatus } from './LiveRoomStatus';
 import { fetchPeriods } from '../lib/admin-queries';
 import { useAppQueryClient, useAuthorityKey } from '../lib/app-query';
+import { pickPeriod, setActivePeriod } from '../lib/active-period';
 
 const hours = (minutes: number) => Math.round((minutes / 60) * 10) / 10;
 const share = (value: number | null) => (value === null ? 'Not available' : `${value}%`);
@@ -108,7 +109,7 @@ export function ReportsPage({
       .then((result) => {
         if (ignore) return;
         setPeriods(result.periods);
-        setPeriodId((current) => current || result.periods[0]?.id || '');
+        setPeriodId((current) => current || pickPeriod(result.periods.map((item) => item.id), '', result.periods[0]?.id ?? ''));
         if (!result.periods.length) setLoading(false);
       })
       .catch((cause: unknown) => {
@@ -174,7 +175,10 @@ export function ReportsPage({
               }))}
               placeholder={periods.length ? 'Choose a period' : 'No periods saved'}
               disabled={!periods.length}
-              onChange={setPeriodId}
+              onChange={(value) => {
+                setPeriodId(value);
+                setActivePeriod(value);
+              }}
             />
             <Button variant="secondary" disabled={loading} onClick={() => setAttempt((value) => value + 1)}>
               Refresh report

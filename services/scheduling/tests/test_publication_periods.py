@@ -44,6 +44,7 @@ def listing(role, **viewer):
         decode=lambda *_: payload,
     )
     result = PostgresPublicationRepository.periods(repo, role, **viewer)
+    listing.last = result
     return [item["id"] for item in result["periods"]], db
 
 
@@ -60,3 +61,20 @@ def test_administrator_never_sees_an_archived_period_even_with_a_higher_revision
 def test_non_administrators_do_not_query_period_metadata(role, viewer):
     _, db = listing(role, **viewer)
     db.scalars.assert_not_called()
+
+
+def test_a_student_missing_from_a_published_term_is_told_which_terms_exist_without_a_timetable():
+    """A student added to the roster after publication is not in that snapshot: the empty
+    list must be explainable, and only term names (never a draft) are returned."""
+    ids, _ = listing("student", student_id="student-2")
+    assert ids == []
+    assert [item["id"] for item in listing.last["unassigned"]] == [LEGACY, "active"]
+    assert set(listing.last["unassigned"][0]) == {"id", "academic_year", "semester"}
+
+
+def test_an_assigned_student_has_no_unassigned_terms_and_others_get_no_hint():
+    ids, _ = listing("student", student_id="student-1")
+    assert ids == [LEGACY, "active"]
+    assert listing.last["unassigned"] == []
+    listing("teacher", faculty_id="faculty-2")
+    assert "unassigned" not in listing.last
