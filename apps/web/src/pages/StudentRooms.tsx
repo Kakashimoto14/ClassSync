@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowUpRight, Building2, MapPin, Search, X } from 'lucide-react';
 import { useScheduleWorkspace } from '../lib/use-schedule-workspace';
@@ -14,6 +14,7 @@ import {
 } from '../lib/student-rooms';
 import { calendarDateLabel } from '../lib/calendar-model';
 import { studentOccurrence, timeRange } from '../lib/student-presentation';
+import { FilterChips } from '../components/workspace/FilterChips';
 import { StudentPageHeader } from '../components/ui/StudentPageHeader';
 import { ClassSessionDetails } from '../components/scheduling/ClassSessionDetails';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
@@ -61,10 +62,14 @@ export function StudentRooms({ detail = false }: { detail?: boolean }) {
     (item) => item.id === params.get('id'),
   );
   const currentClass = ready ? w.records.find((item) => item.id === selected) : undefined;
+  // Several changes in one tick (Clear all) build on each other instead of the last one winning.
+  const latest = useRef(params);
+  latest.current = params;
   function change(key: string, value: string) {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(latest.current);
     if (value) next.set(key, value);
     else next.delete(key);
+    latest.current = next;
     setParams(next, { replace: key === 'q' });
   }
   function path(target: string, extra: Record<string, string> = {}) {
@@ -290,6 +295,18 @@ export function StudentRooms({ detail = false }: { detail?: boolean }) {
             buildings={[...rooms.map((item) => item.building), ...slotBuildings]}
             value={building}
             onChange={(value) => change('building', value)}
+          />
+          <FilterChips
+            filters={[
+              ...(category !== 'my' ? [{ key: 'category', label: 'Rooms', value: category === 'labs' ? 'Labs' : 'All rooms', onClear: () => change('category', 'my') }] : []),
+              ...(building ? [{ key: 'building', label: 'Building', value: building, onClear: () => change('building', '') }] : []),
+              ...(query.trim() ? [{ key: 'q', label: 'Search', value: query.trim(), onClear: () => change('q', '') }] : []),
+            ]}
+            onClearAll={() => {
+              change('q', '');
+              change('building', '');
+              change('category', 'my');
+            }}
           />
           {category === 'my' && state ? (
             state

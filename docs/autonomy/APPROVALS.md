@@ -566,3 +566,17 @@ Owner answers, quoted: "Yes, merge PR #2" (merged as `6a05fe0` after all checks 
 websocket-driver, websocket-extensions patch versions) was applied to keep the audit at zero.
 Guardrails, quoted: main entry under 98,000 bytes, no GitHub Actions cron, untracked manuscript
 files and `docs/reference/` left alone. No deployment or live service call was made.
+
+## 2 December 2026 — Workspace redesign v2, Pass 1 (Administrator workspace)
+
+Owner instruction in this session, quoted: "executing **Pass 1 of 2** of a REAL structural UI/UX
+overhaul of ClassSync's authenticated workspaces" and "Commit cleanly to
+`feature/workspace-redesign-v2` (do NOT merge or open a PR yet)". Scope: new shared workspace
+primitives and the Administrator screens (Dashboard, Conflict Center, Change Requests, Rooms,
+Academic Setup records, Reports, Saved drafts, timetable filters), the shell (rail, quick jump),
+tests, a rendered check with a temporary stub harness removed afterwards, and
+`docs/hci/workspace-ux-traceability.md`. Guardrails, quoted: main entry `<= 98,000` bytes, `npm
+audit --audit-level=low` at 0, no new packages, new primitives only in lazy chunks, focus rings
+never Soft Rouge, no API, Firebase Auth or RBAC change, and no touching `docs/manuscript/` or
+`scripts/build_manuscript_docx.py`. A local commit on the branch is authorized; no push, PR, merge
+or deployment.

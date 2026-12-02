@@ -3,8 +3,8 @@ import { facultyDisplayName } from '../../lib/presentation-sample';
 import { sessionRoomPath, teacherClassPath } from '../../lib/session-room';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CalendarDays, Clock3, MapPin } from 'lucide-react';
-import { DialogSurface } from '../ui/DialogSurface';
-import { Button } from '../ui/Button';
+import { SlideOverDrawer } from '../workspace/SlideOverDrawer';
+import { EmailLink } from '../ui/CopyValue';
 import { calendarDateLabel, manilaTime, type CalendarOccurrence } from '../../lib/calendar-model';
 import type { UserRole } from '../../types/ui';
 
@@ -34,16 +34,29 @@ export function ClassSessionDetails({
           date: session.date,
         });
   const duration = (Date.parse(session.ends_at) - Date.parse(session.starts_at)) / 60000;
+  const teacherEmail = (session.teacher as { email?: string }).email;
+  const periodId = period || params.get('period') || '';
+  const canRequest = role === 'teacher' && !sample && published && !!periodId;
   return (
-    <DialogSurface
+    <SlideOverDrawer
       title={session.subject.name}
-      variant="modal"
-      className="class-session-overlay"
+      eyebrow={session.subject.code}
+      cancelLabel="Close"
       onClose={onClose}
+      primary={
+        canRequest ? (
+          <Link className="button" to={teacherClassPath('room-change', periodId, session)}>
+            Request room change
+          </Link>
+        ) : roomPath ? (
+          <Link className="button" to={roomPath}>
+            Open Room Details
+          </Link>
+        ) : undefined
+      }
     >
       <div className="class-session-body">
         <div className="class-session-meta">
-          <span className="code">{session.subject.code}</span>
           <span className="session-source">
             {sample && !presentation ? 'Sample · ' : ''}
             {presentation
@@ -102,32 +115,30 @@ export function ClassSessionDetails({
           </p>
         )}
       </div>
-      <footer className="class-session-footer">
-        {role === 'teacher' && !sample && published && (period || params.get('period')) && (
-          <>
-            <Link
-              className="button"
-              to={teacherClassPath('room-change', period || params.get('period')!, session)}
-            >
-              Request room change
-            </Link>
-            <Link
-              className="button button--secondary"
-              to={teacherClassPath('issue', period || params.get('period')!, session)}
-            >
-              Report room issue
-            </Link>
-          </>
-        )}
-        {roomPath && (
-          <Link className="button button--secondary" to={roomPath}>
-            Open Room Details
-          </Link>
-        )}
-        <Button variant="secondary" onClick={onClose}>
-          Close
-        </Button>
-      </footer>
-    </DialogSurface>
+      {(canRequest || teacherEmail) && (
+        <div className="class-session-actions">
+          {canRequest && (
+            <>
+              <Link
+                className="button button--secondary"
+                to={teacherClassPath('issue', periodId, session)}
+              >
+                Report room issue
+              </Link>
+              {roomPath && (
+                <Link className="button button--secondary" to={roomPath}>
+                  Open Room Details
+                </Link>
+              )}
+            </>
+          )}
+          {teacherEmail && (
+            <p>
+              Instructor contact: <EmailLink address={teacherEmail} />
+            </p>
+          )}
+        </div>
+      )}
+    </SlideOverDrawer>
   );
 }

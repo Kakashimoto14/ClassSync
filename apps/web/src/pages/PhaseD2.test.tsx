@@ -265,6 +265,8 @@ it.each([
     </MemoryRouter>,
   );
   expect(await screen.findByText('NB-204 → NB-301')).toBeInTheDocument();
+  // The live check runs when the request is opened for review in the drawer.
+  fireEvent.click(await screen.findByRole('button', { name: /^Review request for/ }));
   await waitFor(() =>
     expect(fixture.request).toHaveBeenCalledWith(
       'timetables/requests/request-1/preflight',

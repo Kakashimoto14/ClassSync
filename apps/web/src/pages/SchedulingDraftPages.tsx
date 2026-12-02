@@ -3,12 +3,10 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import {
-  listSchedulingDrafts,
   loadSchedulingDraft,
   saveSchedulingDraft,
   schedulingSandboxEnabled,
   type DraftDetail,
-  type DraftList,
   type GenerationResult,
   type Assignment,
 } from '../lib/scheduling-api';
@@ -25,11 +23,13 @@ import {
   readableText,
 } from '../lib/scheduling-labels';
 import { InlineError } from '../components/ui/InlineError';
+import '../components/workspace/workspace.css';
 import { PageHeader } from '../components/layout/PageHeader';
 import { KpiStrip } from '../components/layout/KpiStrip';
 import { MetaDetails } from '../components/layout/MetaDetails';
 import './scheduling.css';
 import { PublicationPanel } from './PublicationPanel';
+import { DraftListContent } from './SavedDraftsList';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
@@ -158,143 +158,6 @@ export function SavedDraftsPage() {
         setSearch(next);
       }}
     />
-  );
-}
-
-function DraftListContent({
-  source,
-  onSource,
-}: {
-  source: 'synthetic' | 'academic';
-  onSource: (value: string) => void;
-}) {
-  const [data, setData] = useState<DraftList | null>(null);
-  const [error, setError] = useState('');
-  const [offset, setOffset] = useState(0);
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    if (!schedulingWorkspaceEnabled) return;
-    let ignore = false;
-    (source === 'academic' ? listSchedulingDrafts(offset, source) : listSchedulingDrafts(offset))
-      .then((value) => {
-        if (!ignore) setData(value);
-      })
-      .catch((e) => {
-        if (!ignore) setError(e instanceof Error ? e.message : 'Draft list unavailable.');
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [offset, retry, source]);
-  if (!schedulingWorkspaceEnabled) return <DraftUnavailable />;
-  const reload = () => {
-    setData(null);
-    setError('');
-    setRetry((n) => n + 1);
-  };
-  const move = (next: number) => {
-    setData(null);
-    setError('');
-    setOffset(next);
-  };
-  return (
-    <div className="weekly-scheduler scheduling-page">
-      <PageHeader
-        title="Saved drafts"
-        meta={<span>Unpublished timetables awaiting review.</span>}
-        actions={
-          <>
-            <Link className="button button--secondary" to="/admin/dashboard">
-              Guided stages
-            </Link>
-            <Link className="button" to="/admin/ai-scheduling">
-              Generate Weekly Schedule
-            </Link>
-          </>
-        }
-      />
-      <MetaDetails summary="About these drafts">
-        <p>
-          {appMode === 'institutional' ? 'University academic schedules' : 'Development sandbox'} ·{' '}
-          {source === 'academic'
-            ? 'Saved user-entered academic drafts'
-            : 'Saved synthetic test drafts'}{' '}
-          · Unpublished
-        </p>
-      </MetaDetails>
-      {schedulingSandboxEnabled && (
-        <details>
-          <summary>Browse another draft collection</summary>
-          <label>
-            Draft source
-            <select value={source} onChange={(e) => onSource(e.target.value)}>
-              <option value="academic">Academic schedules</option>
-              <option value="synthetic">Engine test samples</option>
-            </select>
-          </label>
-        </details>
-      )}
-      {!data && !error && <ClassSyncSkeleton layout="table" label="Loading saved drafts" />}
-      {error && <InlineError title="Couldn't load saved drafts" message={error} onRetry={reload} />}
-      {data && (
-        <>
-          <p role="status">
-            {data.drafts.length
-              ? `Showing ${offset + 1}–${offset + data.drafts.length} saved drafts.`
-              : 'No saved drafts yet. Generate and validate a timetable, then save it here.'}
-          </p>
-          <ul className="draft-list" aria-label="Saved scheduling drafts">
-            {data.drafts.map((draft) => (
-              <li key={draft.id}>
-                <div>
-                  <h2>{draft.title}</h2>
-                  <p>
-                    <time dateTime={draft.created_at}>{created(draft.created_at)}</time>
-                  </p>
-                  <p>
-                    {draft.offerings_scheduled}/{draft.offerings_requested} offerings ·{' '}
-                    {draft.session_count} sessions · {draft.allocated_minutes}/
-                    {draft.required_minutes} min ·{' '}
-                    {draft.source === 'development-entered'
-                      ? 'Local academic records'
-                      : draft.source === 'synthetic-preview'
-                        ? 'Synthetic engine sample'
-                        : 'Institutional'}
-                  </p>
-                </div>
-                <div className="draft-actions">
-                  <StatusBadge tone="neutral">Draft · Unpublished</StatusBadge>
-                  <StatusBadge tone={draft.validated ? 'success' : 'warning'}>
-                    {draft.validated
-                      ? `Validated · ${draft.hard_conflict_count} conflicts`
-                      : 'Validation unavailable'}
-                  </StatusBadge>
-                  <Link
-                    className="button button--secondary"
-                    to={draftPath(draft.id, source)}
-                    aria-label={`Open Draft: ${draft.title}`}
-                  >
-                    Open Draft
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <nav className="draft-actions" aria-label="Saved drafts pagination">
-            <Button
-              variant="secondary"
-              disabled={offset === 0}
-              onClick={() => move(Math.max(0, offset - 25))}
-            >
-              Previous
-            </Button>
-            <Button variant="secondary" disabled={!data.has_more} onClick={() => move(offset + 25)}>
-              Next
-            </Button>
-          </nav>
-        </>
-      )}
-    </div>
   );
 }
 

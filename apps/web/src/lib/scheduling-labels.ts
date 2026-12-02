@@ -69,3 +69,9 @@ export function sessionType(offering?: Offering): { type: SessionType; label: st
         : SESSION_LABELS[type];
   return { type, label };
 }
+
+/** `room_overlap` reads as "Room overlap": a conflict type in the administrator's words. */
+export const conflictType = (code: string) => {
+  const text = code.replaceAll('_', ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};

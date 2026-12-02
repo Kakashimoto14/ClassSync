@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import './academic-setup.css';
 import { Button } from '../components/ui/Button';
+import { SlideOverDrawer } from '../components/workspace/SlideOverDrawer';
 import type { ActivityType, Assignment, SessionPattern, Window } from '../../../../packages/shared-types/src/scheduling';
 import { saveAcademicRecord, type AcademicKind, type AcademicRecord, type AcademicSnapshot } from '../lib/academic-api';
 import type { AcademicResource } from '../../../../packages/shared-types/src/scheduling';
@@ -132,8 +133,8 @@ function initialRecord(kind: AcademicKind, period: string): AcademicRecord {
   return { id: 'rules', kind, operating_windows: [], options: { time_limit_seconds: 15, seed: 42 } };
 }
 
-export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCancel, onReload }: {
-  kind: AcademicKind; snapshot: AcademicSnapshot; existing?: AcademicSnapshot['records'][number]; onSaved: (snapshot: AcademicSnapshot) => void; onCancel: () => void; onReload?: () => void;
+export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCancel, onReload, drawer = false }: {
+  kind: AcademicKind; snapshot: AcademicSnapshot; existing?: AcademicSnapshot['records'][number]; onSaved: (snapshot: AcademicSnapshot) => void; onCancel: () => void; onReload?: () => void; drawer?: boolean;
 }) {
   const [record, setRecord] = useState<AcademicRecord>(() => existing ? structuredClone(existing.record) as AcademicRecord : initialRecord(kind, snapshot.period.id));
   const [error, setError] = useFailure();
@@ -227,8 +228,9 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
     const count = gaps.filter(gap => gap.section === title).length;
     return count > 0 && <span className="required-badge">{count} required</span>;
   };
-  return <form className="workspace-card academic-record-form" ref={fields.ref} noValidate onSubmit={fields.submit(submit)} aria-label={`${existing ? 'Edit' : 'New'} ${kind} record`} aria-busy={busy}>
-    <h2>{existing ? 'Edit' : 'New'} {kind === 'faculty' ? 'faculty member' : kind === 'constraints' ? 'scheduling constraints' : kind === 'offerings' ? 'subject offering' : kind.replace(/s$/, '')}</h2>
+  const noun = kind === 'faculty' ? 'faculty member' : kind === 'constraints' ? 'scheduling constraints' : kind === 'offerings' ? 'subject offering' : kind.replace(/s$/, '');
+  const form = <form id="academic-record-form" className={drawer ? 'academic-record-form academic-record-form--drawer' : 'workspace-card academic-record-form'} ref={fields.ref} noValidate onSubmit={fields.submit(submit)} aria-label={`${existing ? 'Edit' : 'New'} ${kind} record`} aria-busy={busy}>
+    {!drawer && <h2>{existing ? 'Edit' : 'New'} {noun}</h2>}
     {gaps.length > 0 && <div className="editor-required" role="group" aria-label="Required before scheduling">
       <span className="required-badge">{gaps.length} required</span>
       <span>{gaps.map(gap => gap.label).join(' · ')}</span>
@@ -351,7 +353,9 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
     </fieldset>
     <FailureBanner failure={error} />
     {error && stale && onReload && <><Button type="button" variant="secondary" onClick={onReload}>Reload saved records</Button><p className="muted">Reload discards this unsaved form and retrieves the server-confirmed records.</p></>}
-    <div className="draft-actions"><Button type="submit" disabled={busy} loading={busy}>{busy ? 'Saving academic record…' : 'Save Record'}</Button><Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button></div>
+    {!drawer && <div className="draft-actions"><Button type="submit" disabled={busy} loading={busy}>{busy ? 'Saving academic record…' : 'Save Record'}</Button><Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>Cancel</Button></div>}
     <p className="muted">Existing generated drafts keep their original snapshots. Current-record edits do not rewrite them.</p>
   </form>;
+  if (!drawer) return form;
+  return <SlideOverDrawer wide title={`${existing ? 'Edit' : 'New'} ${noun}`} eyebrow="Academic record" onClose={() => { if (!busy) onCancel(); }} busy={busy} primary={<Button type="submit" form="academic-record-form" disabled={busy} loading={busy}>{busy ? 'Saving academic record…' : 'Save record'}</Button>}>{form}</SlideOverDrawer>;
 }

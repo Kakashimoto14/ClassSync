@@ -77,7 +77,7 @@ function blockerFor(issue: ReadinessIssue, snapshot: AcademicSnapshot) {
     issue.record_id &&
     snapshot.records.some((e) => e.record.kind === kind && e.record.id === issue.record_id);
   const to = CALENDAR_CODES.has(issue.code)
-    ? `/admin/dashboard?period=${encodeURIComponent(snapshot.period.id)}#stage-0`
+    ? `/admin/academic?period=${encodeURIComponent(snapshot.period.id)}#stage-0`
     : named
       ? `${action.to}&record=${encodeURIComponent(issue.record_id!)}`
       : action.to;

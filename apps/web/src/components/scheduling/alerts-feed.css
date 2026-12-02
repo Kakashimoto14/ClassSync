@@ -56,3 +56,18 @@
   min-height: var(--control-h);
   justify-self: start;
 }
+
+/* Pass v2: unread markers and the All / Unread switch. */
+.alerts-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.alert-entry__new {
+  margin: 0 0 4px;
+}
+.alert-entry[data-read] {
+  opacity: 0.78;
+}

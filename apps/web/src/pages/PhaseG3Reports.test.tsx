@@ -1,7 +1,7 @@
 /** G3 follow-up: one AI primary, readable report tables and the live room status strip. */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import scenario from '../../../../services/scheduling/scenarios/synthetic-week.json';
@@ -179,7 +179,7 @@ describe('live room status on Room Utilization', () => {
 
   it('is not part of Reports', async () => {
     page(false);
-    await screen.findByRole('heading', { name: 'Section daily shape' });
+    await screen.findByRole('heading', { name: 'Room utilization' });
 
     expect(
       screen.queryByRole('region', { name: /Live Campus Room Monitoring/ }),
@@ -209,6 +209,7 @@ describe('report tables', () => {
 
   it('keeps the wide Section daily shape table inside its own scroll region', async () => {
     page(false);
+    fireEvent.click(await screen.findByRole('button', { name: 'Programs and sections' }));
     const table = await screen.findByRole('table', { name: 'Section daily shape' });
 
     expect(table).toHaveClass('table--dense');
@@ -218,7 +219,7 @@ describe('report tables', () => {
   });
 });
 
-it('leaves the AI action as the Conflict Center’s only solid button', async () => {
+it('leaves the check as the Conflict Center’s only solid button', async () => {
   const summary = { id: 'draft-1', title: 'Draft' };
   vi.mocked(scheduling.listSchedulingDrafts).mockResolvedValue({ drafts: [summary] } as never);
   vi.mocked(scheduling.loadSchedulingDraft).mockResolvedValue({
@@ -231,11 +232,9 @@ it('leaves the AI action as the Conflict Center’s only solid button', async ()
       <ConflictCenterPage />
     </MemoryRouter>,
   );
-  const ai = await screen.findByRole('button', { name: 'Get AI Conflict Fixes' });
+  const check = await screen.findByRole('button', { name: /Check (for conflicts|again)/ });
 
-  expect(screen.getByRole('button', { name: 'Validate timetable' })).toHaveClass(
-    'button--secondary',
-  );
-  expect(ai).toHaveClass('button--primary');
+  expect(screen.getByRole('button', { name: 'Reload draft' })).toHaveClass('button--secondary');
+  expect(check).toHaveClass('button--primary');
   expect(document.querySelectorAll('.button--primary')).toHaveLength(1);
 });

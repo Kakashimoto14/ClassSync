@@ -4,6 +4,8 @@ import { Button } from '../components/ui/Button';
 import { CommandBar, CommandField } from '../components/layout/CommandBar';
 import { InstituteChips } from '../components/scheduling/InstituteChips';
 import { WeekGrid } from '../components/scheduling/WeekGrid';
+import { WorkspaceSelect } from '../components/workspace/WorkspaceSelect';
+import { FilterChips } from '../components/workspace/FilterChips';
 import { ExportIcsButton } from '../components/scheduling/ExportIcsButton';
 import { addDays, manilaToday, type CalendarOccurrence } from '../lib/calendar-model';
 import type { CalendarRange } from '../lib/calendar-ics';
@@ -47,8 +49,20 @@ export function PublishedTimetable({
   onSelect: (record: CalendarOccurrence) => void;
 }) {
   const [range, setRange] = useState<CalendarRange>('week');
+  // Teachers narrow their own week by section or room.
+  const [sectionFilter, setSectionFilter] = useState('');
+  const [roomFilter, setRoomFilter] = useState('');
+  const sections = [...new Set(records.map((o) => o.section.name))].sort();
+  const rooms = [...new Set(records.map((o) => o.room.name))].sort();
   const monday = mondayOf(date);
-  const entries = weekRecords(records, date).map((o) =>
+  const entries = weekRecords(
+    role === 'teacher'
+      ? records.filter(
+          (o) => (!sectionFilter || o.section.name === sectionFilter) && (!roomFilter || o.room.name === roomFilter),
+        )
+      : records,
+    date,
+  ).map((o) =>
     occurrenceEntry(o, role === 'teacher' ? '' : facultyDisplayName(o.teacher.name), () =>
       onSelect(o),
     ),
@@ -99,6 +113,35 @@ export function PublishedTimetable({
           </>
         )}
       </CommandBar>
+      {role === 'teacher' && (sections.length > 1 || rooms.length > 1 || sectionFilter || roomFilter) && (
+        <div className="ws-stack">
+          <div className="ws-toolbar">
+            <WorkspaceSelect
+              label="Section"
+              value={sectionFilter}
+              options={[{ value: '', label: 'All sections' }, ...sections.map((name) => ({ value: name, label: name }))]}
+              onChange={setSectionFilter}
+            />
+            <WorkspaceSelect
+              label="Room"
+              value={roomFilter}
+              options={[{ value: '', label: 'All rooms' }, ...rooms.map((name) => ({ value: name, label: name }))]}
+              onChange={setRoomFilter}
+            />
+          </div>
+          <FilterChips
+            filters={[
+              ...(sectionFilter ? [{ key: 's', label: 'Section', value: sectionFilter, onClear: () => setSectionFilter('') }] : []),
+              ...(roomFilter ? [{ key: 'r', label: 'Room', value: roomFilter, onClear: () => setRoomFilter('') }] : []),
+            ]}
+            onClearAll={() => {
+              setSectionFilter('');
+              setRoomFilter('');
+            }}
+            count={sectionFilter || roomFilter ? `${entries.length} classes this week` : undefined}
+          />
+        </div>
+      )}
       <WeekGrid
         label={role === 'teacher' ? 'Teaching week timetable' : 'Published weekly timetable'}
         entries={entries}

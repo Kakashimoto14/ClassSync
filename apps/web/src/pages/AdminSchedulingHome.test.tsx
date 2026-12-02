@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -75,21 +75,23 @@ it('leads blocked periods to requirements rather than a generation promise', asy
       <AdminSchedulingHome />
     </MemoryRouter>,
   );
-  expect(await screen.findByRole('link', { name: 'Set up offerings' })).toHaveAttribute(
+  expect(await screen.findByRole('link', { name: 'Resolve next blocker' })).toHaveAttribute(
     'href',
     '/admin/offerings?period=p',
   );
-  expect(screen.getByRole('link', { name: 'Set operating hours' })).toHaveAttribute(
+  // One queue lists every blocker in plain words; the fix opens in a drawer, not another page.
+  expect(screen.getByRole('list', { name: 'Items that need attention' })).toBeInTheDocument();
+  expect(screen.getByText('Section needs offerings.')).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /^Inspect:/ })).toHaveLength(4);
+  expect(screen.queryByRole('link', { name: 'Set up offerings' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Inspect: Set permitted hours.' }));
+  const drawer = screen.getByRole('dialog', { name: 'Blocking requirement' });
+  expect(within(drawer).getByRole('link', { name: 'Set operating hours' })).toHaveAttribute(
     'href',
     '/admin/scheduling-constraints?period=p',
   );
-  expect(screen.getByText('Section needs offerings.')).toBeInTheDocument();
-  expect(screen.getByText('Show 1 more blockers')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Resolve next blocker' })).toHaveAttribute(
-    'href',
-    '/admin/offerings?period=p',
-  );
-  expect(screen.getAllByRole('link', { name: /offerings/i })).toHaveLength(3);
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Review requirement' })).not.toBeInTheDocument();
   expect(
     screen.queryByRole('link', { name: 'Generate weekly schedule' }),
@@ -150,9 +152,8 @@ it('refreshes connected dashboard records without exposing stale data as a new p
     </MemoryRouter>,
   );
   expect(await screen.findByRole('link', { name: /Active sections 1/ })).toBeInTheDocument();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Academic period' }), {
-    target: { value: 'p-2' },
-  });
+  fireEvent.click(screen.getByRole('combobox', { name: /Academic period/ }));
+  fireEvent.click(screen.getByRole('option', { name: /Next term/ }));
   expect(await screen.findByRole('status')).toHaveTextContent('Checking academic readiness');
   expect(screen.queryByRole('link', { name: /Active sections/ })).not.toBeInTheDocument();
   resolveNext?.({ ...readiness, period: nextPeriod, sections: 7 });

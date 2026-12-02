@@ -4280,6 +4280,73 @@ the ping. Self-review only.
 
 **Rollback.** Revert the PR. No data, schema, API or auth change; the lockfile change reverts with it.
 
+## 2 December 2026 — Workspace redesign v2, Pass 1: Administrator workspace
+
+Branch `feature/workspace-redesign-v2`, from `main` at `024f239` (PR #3 merged, `main` equal to
+`origin/main`). Approval: `APPROVALS.md`, 2 December 2026. No push, PR, deployment, live service
+call, new package or API, auth or RBAC change.
+
+**Done (IMPLEMENTED, tested locally; CI not yet run).**
+- Shared primitives in `components/workspace/` (select, slide-over drawer, filter chips, metric
+  strip, status pill, toast, quick-jump palette, header, empty and error panels), lazy with their
+  pages. Sidebar 256 px with a 64 px rail; one quick-jump search for every role (Ctrl+K or "/");
+  chunk fetch on link intent.
+- Rebuilt Administrator screens: Dashboard (Action queue and drawer), Conflict Center (resolve and
+  apply in a drawer, re-check in place), Change Requests (table, review drawer, confirmations),
+  Rooms, Academic Setup editor in a drawer with chips, Reports (grouped views), Saved drafts,
+  timetable filters. Before and after per screen: `docs/hci/workspace-ux-traceability.md`.
+- Behaviour change to confirm: `/admin/dashboard` shows the overview in institutional mode; the
+  guided stages are at `/admin/academic` (three links updated).
+
+**Gates.** `npm audit --audit-level=low`: 0 vulnerabilities. `npm run typecheck`, `lint`, `build`:
+passed. `check_bundle_budget.mjs apps/web/dist 98000`: main entry **96,247 bytes** (was 96,507).
+`npm run test:web`, run alone: 129 files, **1,440 passed** (was 1,402). One full run earlier showed
+21 failures, all in code this pass changed on purpose; their assertions were rewritten for the new
+markup (shell search, dashboard queue, request review drawer, report views, academic filters) and
+new tests cover the primitives, the conflict flow, the rooms directory and the stylesheets.
+
+**Rendered check** (temporary stub harness with synthetic data, removed afterwards; Pause motion
+on): six Administrator screens across 1440, 1280, 768 and 390 px; no page overflow, no control
+under its floor (44 px at 390, 36 px elsewhere). One real defect found and fixed: the requests
+table kept a legacy 620 px minimum at 390 px. The quick-jump input lost focus to the dialog shell;
+fixed and tested.
+
+**Open.** Academic Setup drawer and filter bar, published-timetable filters, rail tooltips and the
+sandbox and presentation overviews were not rendered; the presentation sample was not rendered.
+Reduced-motion behaviour, interaction timing and layout shift not measured; no screen reader.
+Self-review only. Teacher and Student workspaces are Pass 2.
+
+**Rollback.** Revert the branch. No data, schema, API or auth change.
+
+## 2 December 2026 — Workspace redesign v2, Pass 2: Teacher, Student and sidebar audit
+
+Same branch, on `f9b2850`. Owner instruction in this session: proceed with Pass 2, "push the branch,
+and open **PR #4** covering both Pass 1 and Pass 2"; the Pass 1 dashboard routing change was
+confirmed. No package, API, auth or RBAC change; no deployment.
+
+**Done (IMPLEMENTED, tested locally; CI pending on the PR).** Session details as a slide-over for
+every role; Teacher dashboard (strip, 8/4, requests queue and drawer), schedule filters, requests
+table and read-only drawer, rooms directory; Student home strip and rooms chips; All/Unread
+notifications with Mark read; sidebar audit and per-role regression test; fixes found in rendering
+(three under-sized targets; Clear all dropping filters on Rooms, which also affected Pass 1).
+
+**Gates.** `npm audit --audit-level=low`: 0. Typecheck, lint, build: passed. Main entry **96,313
+bytes** (budget 98,000). `npm run test:web`, run alone: 130 files, **1,452 passed**. One earlier full
+run had one timeout (5 s) in `RoomNavigation.test.tsx` while lint and typecheck ran at the same time;
+it passed alone and in the next full run.
+
+**Rendered check** (temporary stub harness, synthetic data, removed; Pause motion on): 11
+Teacher, Student and Administrator screens swept at 1280, 768 and 390 px (390 with a coarse
+pointer): no overflow, nothing clipped, no control under 44 px at 390 or 36 px elsewhere after the
+fixes. Pass 1 gaps now seen: Academic Setup filters and editor drawer, rail tooltip.
+
+**Open.** Create-request drawer and withdraw-with-confirmation not built (no withdraw API exists);
+Student rooms still opens room pages; instructor contact needs an email in the feed; notifications
+and curriculum calls were not stubbed in the harness; reduced motion, timing, dark mode, 200% zoom
+and assistive technology not checked. Self-review only.
+
+**Rollback.** Revert the PR. No data, schema, API or auth change.
+
 ## 2026-12-02 — fix/student-onboarding-flow (production blocker, branched from main 024f239)
 
 **Root causes.** (1) `POST /auth/complete-student-onboarding` accepted only `google.com` accounts and
@@ -4313,3 +4380,52 @@ Postman/defense collection in `docs/manuscript/` untouched. Self-review only.
 
 **Rollback.** Revert the PR; no schema or data change. Old clients still sending `turnstile_token`
 and `password` remain accepted.
+
+## 2 December 2026 — PR #4 follow-up: main synced, student schedule root cause, shared term, drafts
+
+Branch `feature/workspace-redesign-v2`. `origin/main` (PR #5, student onboarding) merged in as
+`e34e133`; the only conflict was this file, resolved by keeping both entries. No deployment, live
+service call or package change.
+
+**Root cause of "No schedule available yet" for a newly added real student.** A student's
+timetable is the published, immutable snapshot of a draft. The student appears in it only through
+`input_snapshot.enrollments`, which the Administrator roster writes into the period's rules at the
+time of the edit and which the draft copies when it is generated. `PostgresPublicationRepository.periods`
+(and `project`, `room_directory`) list a term for a student only when that snapshot contains the
+student's number. A student added or moved after the last publication is not in it, so the term
+list is empty, the web client had no term to ask for, and Student Home showed an empty-schedule
+card with no error. Linking itself is sound: onboarding stores the same eight-character student
+number that the roster and enrollments use, so there was no case, format or section-code mismatch.
+RBAC was deliberately not loosened: the published version stays immutable and role-bound.
+
+**Fix.** `periods` now also returns, for a student only, `unassigned`: published terms whose
+snapshot lacks them, by term name only (id, academic year, semester). The web client shows one of
+three states: no timetable published for the term; published but "you're not on it" (student number
+and term shown, Registrar contact, Refresh); or a real failure (401/403/5xx/offline/timeout) with
+status and Retry. A failure is never worded as an empty schedule.
+
+**Admin action still needed for an affected student.** Add or confirm the student in the roster
+with their section for the period, then regenerate or revise the draft and publish again; no
+database edit is required. The Registrar email on that card comes from the optional
+`VITE_REGISTRAR_EMAIL`; none is invented, so without it the card says to ask the Registrar's office.
+The section is not shown: the client cannot read it for a student who is not in the snapshot.
+
+**Other changes.** Student Home: next-class card first and full width, the three-tile strip
+removed, hero outside the list grid. Teacher dashboard: duplicate Full schedule button and queue
+pill removed; Teacher requests CTA reads "New room change request". One shared Active Academic
+Period (`lib/active-period.ts`, `sessionStorage`) read by Dashboard, Generation, Saved Drafts,
+Published Timetables, Rooms, Reports, Academic Setup and Conflicts, for every role. Saved Drafts is
+now a table that follows it, with chips, an inspect drawer and one empty-state action; drafts have
+no delete or publish endpoint, so none was added. Breadcrumb CSS shrinks with an ellipsis and hides
+the time-zone chip first on 1024 to 1279 px (not rendered).
+
+**Gates.** `npm audit --audit-level=low`: 0. Typecheck, lint, build: passed. Main entry **96,453
+bytes** (budget 98,000). `pytest` publication suites (22) and `ruff`: passed. Web tests: the suite
+now takes about 9.5 minutes here and the `npm run test:web` wrapper's 10-minute limit was hit once;
+run directly, one pass gave 1,478 passed and 6 failed in `PresentationRoutes` and `RoomNavigation`;
+those two files pass alone (41 of 41), and the failures were findBy and 5 s timeouts under load, not
+assertions of this change. CI on Linux is the check that counts.
+
+**Open.** Student empty and error cards and the breadcrumb change were not rendered in a browser;
+the root cause is read from code and a unit test with mocks, not reproduced against a live account
+(no live Render or Neon call). Section for a student on that card is not available.

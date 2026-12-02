@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const src = join(process.cwd(), 'src');
-const read = (path: string) => readFileSync(join(src, path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+// Windows checkouts use CRLF; the rules below are written against LF.
+const read = (path: string) =>
+  readFileSync(join(src, path), 'utf8').replaceAll(String.fromCharCode(13), '').replace(/\/\*[\s\S]*?\*\//g, '');
 const cssFiles = (dir = src): string[] =>
   readdirSync(dir).flatMap((name) => {
     const full = join(dir, name);

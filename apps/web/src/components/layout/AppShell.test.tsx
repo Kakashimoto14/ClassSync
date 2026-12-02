@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DevelopmentRoleContext } from '../../auth/development-role-context';
@@ -62,37 +62,56 @@ describe('workspace navigation', () => {
     expect(navigationOwner('/teacher/room-availability', true)).toBe('teacher.find-room');
     expect(navigationOwner('/teacher/rooms/detail', true)).toBe('teacher.find-room');
   });
-  it('offers a selection-only Administrator page menu without record details', () => {
+  it('offers a selection-only quick-jump palette without record details', async () => {
     renderShell('administrator', '/admin/dashboard');
     expect(screen.queryByRole('textbox', { name: 'Search ClassSync' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Open page menu' }));
-    const menu = within(screen.getByRole('menu', { name: 'Administrator destinations' }));
-    expect(menu.getByRole('menuitem', { name: 'Room Directory' })).toHaveAttribute(
-      'href',
-      '/admin/rooms',
-    );
-    expect(menu.queryByRole('menuitem', { name: 'Room Details' })).not.toBeInTheDocument();
-    expect(menu.queryByRole('menuitem', { name: 'Conflict Details' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Search pages' }));
+    const palette = within(await screen.findByRole('dialog', { name: 'Jump to a page' }));
+    expect(palette.getByRole('option', { name: /Room Directory/ })).toBeInTheDocument();
+    expect(palette.queryByRole('option', { name: /Room Details/ })).not.toBeInTheDocument();
+    expect(palette.queryByRole('option', { name: /Conflict Details/ })).not.toBeInTheDocument();
   });
 
-  it('supports arrow navigation and Escape focus restoration in the Administrator menu', () => {
+  it('opens the palette with Ctrl+K or "/", never from inside a field, and restores focus on Escape', async () => {
     renderShell('administrator', '/admin/dashboard');
-    const trigger = screen.getByRole('button', { name: 'Open page menu' });
-    fireEvent.click(trigger);
-    const menu = screen.getByRole('menu', { name: 'Administrator destinations' });
-    const first = within(menu).getAllByRole('menuitem')[0];
-    const second = within(menu).getAllByRole('menuitem')[1];
-    expect(first).toHaveFocus();
-    fireEvent.keyDown(menu, { key: 'ArrowDown' });
-    expect(second).toHaveFocus();
-    fireEvent.keyDown(menu, { key: 'End' });
-    expect(within(menu).getAllByRole('menuitem').at(-1)).toHaveFocus();
-    fireEvent.keyDown(menu, { key: 'Escape' });
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    const trigger = screen.getByRole('button', { name: 'Search pages' });
+    trigger.focus();
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+    const dialog = await screen.findByRole('dialog', { name: 'Jump to a page' });
+    const input = within(dialog).getByRole('combobox', { name: 'Search pages' });
+    await waitFor(() => expect(input).toHaveFocus());
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(within(dialog).getAllByRole('option')[1]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
-    fireEvent.click(trigger);
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Tab' });
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    // A slash typed into a field is just text.
+    const field = document.createElement('input');
+    document.body.append(field);
+    fireEvent.keyDown(field, { key: '/' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    field.remove();
+    fireEvent.keyDown(document.body, { key: '/' });
+    expect(await screen.findByRole('dialog', { name: 'Jump to a page' })).toBeInTheDocument();
+  });
+
+  it('collapses the sidebar to a 64px rail, remembers the choice and labels the toggle', () => {
+    localStorage.removeItem('classsync.sidebar');
+    const { container, unmount } = renderShell('administrator', '/admin/dashboard');
+    const shell = container.querySelector('.app-shell')!;
+    expect(shell).not.toHaveAttribute('data-rail');
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    expect(shell).toHaveAttribute('data-rail', 'true');
+    expect(localStorage.getItem('classsync.sidebar')).toBe('rail');
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-pressed', 'true');
+    // Labels stay in the accessibility tree while only the icon rail shows.
+    expect(
+      within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', { name: 'Dashboard' }),
+    ).toHaveAttribute('data-tip', 'Dashboard');
+    unmount();
+    const again = renderShell('administrator', '/admin/dashboard');
+    expect(again.container.querySelector('.app-shell')).toHaveAttribute('data-rail', 'true');
+    localStorage.removeItem('classsync.sidebar');
   });
   it('focuses the destination and returns to its heading after navigation', () => {
     renderShell('student', '/student/dashboard');
@@ -161,7 +180,7 @@ describe('workspace navigation', () => {
     ).toHaveAttribute('aria-current', 'location');
   });
 
-  it('condenses academic data entry in the sidebar while keeping category destinations searchable', () => {
+  it('condenses academic data entry in the sidebar while keeping category destinations searchable', async () => {
     renderShell('administrator', '/admin/dashboard');
     const navigation = screen.getByRole('navigation', { name: 'Primary navigation' });
     expect(within(navigation).getByRole('link', { name: 'Academic Setup' })).toHaveAttribute(
@@ -171,28 +190,22 @@ describe('workspace navigation', () => {
     for (const label of ['Faculty', 'Subjects', 'Sections', 'Programs', 'Subject Offerings']) {
       expect(within(navigation).queryByRole('link', { name: label })).not.toBeInTheDocument();
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Open page menu' }));
-    expect(
-      within(screen.getByRole('menu', { name: 'Administrator destinations' })).getByRole('menuitem', {
-        name: 'Faculty',
-      }),
-    ).toHaveAttribute('href', '/admin/teachers');
+    fireEvent.click(screen.getByRole('button', { name: 'Search pages' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Search pages' }), {
+      target: { value: 'Faculty' },
+    });
+    expect(screen.getAllByRole('option').some((option) => /^Faculty/.test(option.textContent ?? ''))).toBe(true);
   });
 
-  it('preserves ordinary accessible destination search for non-Administrator roles', () => {
+  it('gives non-Administrator roles the same accessible destination search', async () => {
     renderShell('student', '/student/dashboard');
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search ClassSync' }), {
+    fireEvent.click(screen.getByRole('button', { name: 'Search pages' }));
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Search pages' }), {
       target: { value: 'Profile' },
     });
-    expect(
-      within(screen.getByRole('navigation', { name: 'Search destinations' })).getByRole('link', {
-        name: 'Profile',
-      }),
-    ).toHaveAttribute('href', '/student/profile');
-    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Search ClassSync' }), { key: 'Escape' });
-    expect(
-      screen.queryByRole('navigation', { name: 'Search destinations' }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Profile/ })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('resolves every navigation owner within the route role', () => {

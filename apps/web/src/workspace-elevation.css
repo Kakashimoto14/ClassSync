@@ -111,3 +111,28 @@ html[data-motion='paused'] *::after {
   transition-duration: 0.001ms !important;
   scroll-behavior: auto !important;
 }
+
+/* Pass v2: every data table reads like the workspace tables: quiet uppercase column heads,
+   tabular figures, a hairline per row and a calm hover. Header stickiness stays on the
+   scroll variant, which owns its own scroll container. */
+.data-table .table thead th {
+  padding: 10px 16px;
+  color: var(--ink-secondary);
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.data-table .table td {
+  padding: 12px 16px;
+}
+.data-table .table tbody tr:hover td {
+  background: var(--surface-canvas);
+}
+
+/* Section-heading links ("Full schedule") meet the same pointer floor as buttons. */
+.ux-section-heading a,
+.section-bar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+}

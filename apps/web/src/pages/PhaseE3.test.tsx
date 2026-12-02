@@ -207,14 +207,15 @@ describe('room discovery', () => {
       ],
     });
     show(<ConnectedRoomsPage role="teacher" />);
-    expect(screen.getAllByRole('group', { name: 'Filter by building' })).toHaveLength(1);
+    expect(screen.getAllByRole('combobox', { name: 'Building' })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Check rooms' }));
     expect(await screen.findByText('Reserved', { selector: '.room-slot__state' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'South' }));
-    // The workspace owns the query string; the chip state lives there.
-    expect(screen.getByRole('button', { name: 'South' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('combobox', { name: 'Building' }));
+    fireEvent.click(screen.getByRole('option', { name: 'South' }));
+    // The workspace owns the query string; the filter state lives there and shows as a chip.
+    expect(screen.getByRole('button', { name: 'Remove filter Building: South' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Lab 3' })).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('0 of 2 rooms in South');
+    expect(screen.getAllByRole('status').some((node) => /0 of 2 rooms in South/.test(node.textContent ?? ''))).toBe(true);
     expect(screen.getByText('Occupied', { selector: '.room-slot__state' })).toBeInTheDocument();
     expect(screen.queryByText('No class', { selector: '.room-slot__state' })).not.toBeInTheDocument();
   });

@@ -29,6 +29,10 @@ import { suppliedAcademicProgramCatalog } from '../data/academic-program-catalog
 import { INSTITUTES, instituteCode } from '../lib/program-scope';
 import { PublishedTimetable } from './PublishedTimetable';
 import { PageHeader } from '../components/layout/PageHeader';
+import { WorkspaceHeader } from '../components/workspace/Panels';
+import { TeacherRequestsPanel } from './TeacherRequestsPanel';
+import { WorkspaceSelect } from '../components/workspace/WorkspaceSelect';
+import { FilterChips } from '../components/workspace/FilterChips';
 import { UpNextHero } from '../components/scheduling/UpNextHero';
 import '../components/scheduling/week-grid.css';
 
@@ -121,13 +125,14 @@ export function RoleScheduleWorkspace({
   }
   const unpublished = data?.status === 'not-published';
   // Prefilled follow-ups exist only for the published university timetable.
+  const teacherBoard = role === 'teacher' && dashboard && !isSample;
   const classActions =
     role === 'teacher' && !isSample && context.mode === 'published' && !!context.period;
   const nextRoomPath =
     next && sessionRoomPath(role, next.room.id, { period: context.period, date: next.date });
   return (
     <section
-      className={`structured-calendar ux-calendar ${dashboard ? 'is-dashboard' : ''}`}
+      className={`structured-calendar ux-calendar ${dashboard ? 'is-dashboard' : ''}${teacherBoard ? ' teacher-board' : ''}`}
       data-published-version={context.mode === 'published' ? (data?.version ?? '') : ''}
     >
       {campus && (
@@ -160,7 +165,13 @@ export function RoleScheduleWorkspace({
           }
         />
       )}
-      {dashboard && (
+      {dashboard && teacherBoard && (
+        <WorkspaceHeader
+          title="Your teaching day"
+          description={calendarDateLabel(manilaToday())}
+        />
+      )}
+      {dashboard && !teacherBoard && (
         <PageHeader
           title={
             role === 'teacher'
@@ -197,20 +208,27 @@ export function RoleScheduleWorkspace({
         <div className="ux-context-controls" ref={settings}>
             {role === 'administrator' && !campus && (data?.sections.length ?? 0) > 0 && (
               <>
-                <label>
-                  Institute
-                  <select value={institute} onChange={(e) => { setInstitute(e.target.value); setProgram('all'); }}>
-                    <option value="all">All institutes</option>
-                    {INSTITUTES.map((code) => <option key={code} value={code}>{code}</option>)}
-                  </select>
-                </label>
-                <label>
-                  Program
-                  <select value={program} onChange={(e) => setProgram(e.target.value)}>
-                    <option value="all">All programs</option>
-                    {programIds.map((id) => <option key={id} value={id}>{id.toUpperCase()}</option>)}
-                  </select>
-                </label>
+                <WorkspaceSelect
+                  label="Institute"
+                  showLabel
+                  value={institute}
+                  options={[{ value: 'all', label: 'All institutes' }, ...INSTITUTES.map((code) => ({ value: code, label: code }))]}
+                  onChange={(value) => { setInstitute(value); setProgram('all'); }}
+                />
+                <WorkspaceSelect
+                  label="Program"
+                  showLabel
+                  value={program}
+                  options={[{ value: 'all', label: 'All programs' }, ...programIds.map((id) => ({ value: id, label: id.toUpperCase() }))]}
+                  onChange={setProgram}
+                />
+                <FilterChips
+                  filters={[
+                    ...(institute !== 'all' ? [{ key: 'institute', label: 'Institute', value: institute, onClear: () => { setInstitute('all'); setProgram('all'); } }] : []),
+                    ...(program !== 'all' ? [{ key: 'program', label: 'Program', value: program.toUpperCase(), onClear: () => setProgram('all') }] : []),
+                  ]}
+                  onClearAll={() => { setInstitute('all'); setProgram('all'); }}
+                />
               </>
             )}
             {context.mode !== 'review' && (
@@ -711,16 +729,17 @@ export function RoleScheduleWorkspace({
           )}
         </section>
       )}
-      {role === 'teacher' &&
-        dashboard &&
-        (isSample ? (
-          <TeacherRequestOverview />
-        ) : (
-          <section className="workspace-card">
-            <h2>Classroom requests</h2>
-            <Link to="/teacher/change-requests">View requests and decisions</Link>
-          </section>
-        ))}
+      {role === 'teacher' && dashboard && isSample && <TeacherRequestOverview />}
+      {teacherBoard && (
+        <TeacherRequestsPanel
+          period={context.period}
+          today={records.filter((o) => o.date === date).length}
+          weekMinutes={weekRecords.reduce(
+            (sum, o) => sum + (Date.parse(o.ends_at) - Date.parse(o.starts_at)) / 60000,
+            0,
+          )}
+        />
+      )}
       {currentSelection && (
         <ClassSessionDetails
           session={currentSelection}

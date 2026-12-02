@@ -2,18 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
-  BookOpen,
-  CalendarClock,
+  ArrowRight,
   CheckCircle2,
   ClipboardList,
   DoorOpen,
+  FileBarChart,
+  Inbox,
   RefreshCw,
-  UsersRound,
+  ShieldAlert,
 } from 'lucide-react';
-import {
-  checkAcademicReadiness,
-  type AcademicReadiness,
-} from '../lib/academic-api';
+import { checkAcademicReadiness, type AcademicReadiness } from '../lib/academic-api';
 import type { DraftList } from '../lib/scheduling-api';
 import {
   draftsQuery as adminDrafts,
@@ -21,6 +19,7 @@ import {
   selectablePeriods,
 } from '../lib/admin-queries';
 import { timetableRequest } from '../lib/publication-api';
+import { institutionalRequest } from '../lib/institutional-api';
 import {
   defaultPeriod,
   periodLabel,
@@ -32,14 +31,21 @@ import { presentationData, presentationOnlyBuild } from '../lib/presentation-sam
 import { appMode } from '../config/runtime-config';
 import { readinessActionForIssue } from '../lib/readiness-navigation';
 import { Button } from '../components/ui/Button';
-import { StatusBadge } from '../components/ui/StatusBadge';
 import { ClassSyncInlineSpinner, ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { WakingNotice } from '../components/loading/WakingNotice';
 import { isDenied, useAppQuery, useAuthorityKey, useSlow } from '../lib/app-query';
+import { MetricStrip } from '../components/workspace/MetricStrip';
+import { StatusPill } from '../components/workspace/StatusPill';
+import { SlideOverDrawer } from '../components/workspace/SlideOverDrawer';
+import { WorkspaceSelect } from '../components/workspace/WorkspaceSelect';
+import { EmptyPanel, ErrorPanel, WorkspaceHeader } from '../components/workspace/Panels';
+import type { ClassroomRequest } from './ClassroomRequestsPage';
+import '../components/workspace/workspace.css';
 
 export function AdminSchedulingHome() {
   return presentationOnlyBuild ? <PresentationOverview /> : <ConnectedOverview />;
 }
+
 function PresentationOverview() {
   const [summary, setSummary] = useState<Awaited<ReturnType<typeof presentationData>>>();
   useEffect(() => {
@@ -52,54 +58,63 @@ function PresentationOverview() {
     };
   }, []);
   return (
-    <section className="admin-overview">
-      <h1>Scheduling overview</h1>
-      <p className="source-label">
-        Read-only presentation · {summary?.metadata.version ?? 'Loading sample…'}
-      </p>
-      <article className="workspace-card admin-next-step">
-        <span className="source-label">Sample academic scenario</span>
-        <h2>Review the sample campus week</h2>
-        <p>AY 2026–2027 · 1st Semester · BSIT 3A</p>
-        <Link className="button" to="/admin/calendar">
-          Review sample timetable
-        </Link>
-      </article>
-      {summary && (
-        <section className="workspace-card">
-          <h2>Frozen sample status</h2>
-          <dl className="admin-status-list">
-            <div>
-              <dt>Sections</dt>
-              <dd>{summary.calendar.sections.length}</dd>
-            </div>
-            <div>
-              <dt>Subject offerings</dt>
-              <dd>{summary.metadata.offerings}</dd>
-            </div>
-            <div>
-              <dt>Weekly sessions</dt>
-              <dd>{summary.metadata.sessions_per_week}</dd>
-            </div>
-            <div>
-              <dt>Hard conflicts at export</dt>
-              <dd>{summary.metadata.hard_conflicts_at_export}</dd>
-            </div>
-          </dl>
-        </section>
+    <section className="ws-page admin-overview" aria-labelledby="admin-dashboard-title">
+      <WorkspaceHeader
+        titleId="admin-dashboard-title"
+        title="Scheduling overview"
+        description={`Read-only presentation · ${summary?.metadata.version ?? 'Loading sample…'}`}
+        actions={
+          <Link className="button" to="/admin/calendar">
+            Review sample timetable
+          </Link>
+        }
+      />
+      {summary ? (
+        <MetricStrip
+          label="Sample campus week"
+          items={[
+            { label: 'Sections', value: summary.calendar.sections.length, hint: 'In the sample week' },
+            { label: 'Subject offerings', value: summary.metadata.offerings, hint: 'Frozen sample' },
+            { label: 'Weekly sessions', value: summary.metadata.sessions_per_week, hint: 'Scheduled classes' },
+            {
+              label: 'Hard conflicts',
+              value: summary.metadata.hard_conflicts_at_export,
+              hint: 'When the sample was exported',
+              attention: summary.metadata.hard_conflicts_at_export > 0,
+            },
+          ]}
+        />
+      ) : (
+        <ClassSyncSkeleton layout="kpis" label="Loading the sample week" />
       )}
-      <p className="muted">
-        No live synchronization or campus metrics. Generation, database writes and publication
-        require the connected authorized backend.
-      </p>
+      <section className="ws-card" aria-labelledby="sample-next">
+        <p className="ws-section-title">Sample academic scenario</p>
+        <h2 id="sample-next">Review the sample campus week</h2>
+        <p className="ws-card__hint">AY 2026–2027 · 1st Semester · BSIT 3A</p>
+        <p className="ws-card__hint">
+          No live synchronization or campus metrics. Generation, database writes and publication
+          require the connected authorized backend.
+        </p>
+      </section>
     </section>
   );
 }
+
+type QueueItem =
+  | { kind: 'blocker'; key: string; title: string; detail: string; to: string; fix: string }
+  | { kind: 'request'; key: string; title: string; detail: string; request: ClassroomRequest }
+  | { kind: 'draft'; key: string; title: string; detail: string; draftId: string; unvalidated: boolean };
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString('en', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' });
+
 function ConnectedOverview() {
   const authority = useAuthorityKey();
   // null means "not chosen yet": the remembered or current term applies once terms arrive.
   const [chosen, setPeriod] = useState<string | null>(null);
   const [saved] = useState(() => readWorkspace('administrator').period);
+  const [inspect, setInspect] = useState<QueueItem | null>(null);
+  const [showAll, setShowAll] = useState(false);
   // Administrators edit these records elsewhere: show the cache, then always revalidate.
   const periodsQuery = useAppQuery({
     ...adminPeriods(authority),
@@ -128,6 +143,16 @@ function ConnectedOverview() {
         appMode === 'sandbox' ? 'sandbox/periods' : 'periods',
       ),
   });
+  // Only the connected institutional service keeps classroom-change requests.
+  const requestsQuery = useAppQuery({
+    queryKey: ['admin', authority, 'requests'],
+    staleTime: 0,
+    enabled: appMode === 'institutional',
+    queryFn: () =>
+      institutionalRequest<{ requests: ClassroomRequest[] }>('timetables/requests', {
+        role: 'administrator',
+      }),
+  });
   useEffect(() => {
     if (period)
       rememberWorkspace('administrator', { ...readWorkspace('administrator'), period });
@@ -151,6 +176,7 @@ function ConnectedOverview() {
       void readinessQuery.refetch();
       void publishedQuery.refetch();
     }
+    if (appMode === 'institutional') void requestsQuery.refetch();
   }
   const selected = periods.find((p) => p.id === period);
   const currentReadiness = checked?.period.id === period ? checked : undefined;
@@ -167,19 +193,57 @@ function ConnectedOverview() {
     latest.validated === true;
   const blockers = currentReadiness?.issues.filter((issue) => issue.severity === 'blocking') ?? [];
   const warnings = currentReadiness?.issues.filter((issue) => issue.severity !== 'blocking') ?? [];
-  const shownBlockers = blockers.slice(0, 3);
   const publication = published?.find((item) => item.id === period && (item.revision ?? 0) > 0);
   const periodQuery = period ? `?period=${encodeURIComponent(period)}` : '';
+  const pending = (requestsQuery.data?.requests ?? []).filter(
+    (request) => request.status === 'pending' && (!period || request.period_id === period),
+  );
+
+  // One queue, most urgent first: blockers stop generation, then drafts, then requests.
+  const queue: QueueItem[] = [
+    ...blockers.map((issue, index): QueueItem => {
+      const destination = readinessActionForIssue(issue, period);
+      return {
+        kind: 'blocker',
+        key: `${issue.code}-${issue.record_id ?? index}`,
+        title: issue.message,
+        detail: 'Blocks schedule generation',
+        to: destination.to,
+        fix: destination.label,
+      };
+    }),
+    ...(latest && latest.validated !== true
+      ? [
+          {
+            kind: 'draft',
+            key: `unvalidated-${latest.id}`,
+            title: 'The latest draft has not been validated',
+            detail: latest.title,
+            draftId: latest.id,
+            unvalidated: true,
+          } as QueueItem,
+        ]
+      : []),
+    ...pending.map(
+      (request): QueueItem => ({
+        kind: 'request',
+        key: request.id,
+        title: `${request.context.class.subject.code} · room change requested`,
+        detail: `${request.context.class.section.name} · ${request.context.class.room.name} → ${request.context.proposed_room.name}`,
+        request,
+      }),
+    ),
+  ];
+  const LIMIT = 5;
+  const visible = showAll ? queue : queue.slice(0, LIMIT);
+
   const action = !period
     ? { label: 'Set up academic period', to: '/admin/academic' }
     : !currentReadiness
       ? null
       : !currentReadiness.ready
         ? blockers[0]
-          ? {
-              label: 'Resolve next blocker',
-              to: readinessActionForIssue(blockers[0], period).to,
-            }
+          ? { label: 'Resolve next blocker', to: readinessActionForIssue(blockers[0], period).to }
           : { label: 'Review scheduling readiness', to: `/admin/ai-scheduling${periodQuery}` }
         : currentDraft
           ? {
@@ -197,197 +261,191 @@ function ConnectedOverview() {
     {
       title: 'Academic setup',
       to: '/admin/academic',
-      done: !!currentReadiness && currentReadiness.programs > 0 && currentReadiness.subjects > 0
-        && currentReadiness.sections > 0 && currentReadiness.offerings > 0,
+      done:
+        !!currentReadiness &&
+        currentReadiness.programs > 0 &&
+        currentReadiness.subjects > 0 &&
+        currentReadiness.sections > 0 &&
+        currentReadiness.offerings > 0,
     },
     {
       title: 'Rooms & faculty',
       to: '/admin/academic/resources',
-      done: !!currentReadiness && currentReadiness.faculty > 0
-        && (currentReadiness.assigned_faculty ?? 0) > 0 && currentReadiness.eligible_resources > 0,
+      done:
+        !!currentReadiness &&
+        currentReadiness.faculty > 0 &&
+        (currentReadiness.assigned_faculty ?? 0) > 0 &&
+        currentReadiness.eligible_resources > 0,
     },
-    {
-      title: 'Generate schedule',
-      to: '/admin/ai-scheduling',
-      done: !!currentDraft,
-    },
-    {
-      title: 'Publish & access',
-      to: '/admin/calendar',
-      done: !!publication,
-    },
+    { title: 'Generate schedule', to: '/admin/ai-scheduling', done: !!currentDraft },
+    { title: 'Publish & access', to: '/admin/calendar', done: !!publication },
   ];
   const nextSetupStep = setupSteps.findIndex((step) => !step.done);
+  const periodOptions = periods.map((item) => ({ value: item.id, label: periodLabel(item) }));
 
   return (
-    <section className="admin-overview admin-command-center" aria-labelledby="admin-dashboard-title">
-      <header className="admin-command-header">
-        <div className="admin-command-title">
-          <h1 id="admin-dashboard-title">Scheduling overview</h1>
-          <StatusBadge tone={appMode === 'institutional' ? 'success' : 'neutral'}>
-            {workspaceLabel}
-          </StatusBadge>
-        </div>
-        <div className="admin-command-controls">
-          <label className="admin-period-selector">
-            <span className="visually-hidden">Academic period</span>
-            <select
-              aria-label="Academic period"
+    <section className="ws-page admin-overview" aria-labelledby="admin-dashboard-title">
+      <WorkspaceHeader
+        titleId="admin-dashboard-title"
+        title="Scheduling overview"
+        description={
+          <>
+            {selected ? periodLabel(selected) : 'Choose an academic period'} ·{' '}
+            <StatusPill tone={appMode === 'institutional' ? 'success' : 'neutral'}>
+              {workspaceLabel}
+            </StatusPill>
+          </>
+        }
+        actions={
+          <>
+            <WorkspaceSelect
+              label="Academic period"
               value={period}
+              options={periodOptions}
+              placeholder="Choose an academic period"
               disabled={loading || periods.length === 0}
-              onChange={(event) => setPeriod(event.target.value)}
+              onChange={setPeriod}
+            />
+            <Button
+              variant="secondary"
+              aria-label="Refresh scheduling readiness"
+              title="Refresh scheduling data"
+              disabled={loading || checking}
+              onClick={reload}
             >
-              <option value="">Choose an academic period</option>
-              {periods.map((item) => (
-                <option value={item.id} key={item.id}>
-                  {periodLabel(item)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button
-            variant="secondary"
-            className="admin-refresh-button"
-            aria-label="Refresh scheduling readiness"
-            title="Refresh scheduling data"
-            disabled={loading || checking}
-            onClick={reload}
-          >
-            <RefreshCw size={16} aria-hidden="true" />
-            <span>Refresh</span>
-          </Button>
-        </div>
-      </header>
-
-      <nav className="admin-setup-journey" aria-label="Administrator setup journey">
-        {setupSteps.map((step, index) => {
-          const state = step.done ? 'Done' : index === nextSetupStep ? 'Next step' : 'Pending';
-          return (
-            <Link
-              className="admin-setup-step"
-              data-state={state.toLowerCase().replace(' ', '-')}
-              aria-current={index === nextSetupStep ? 'step' : undefined}
-              key={step.title}
-              to={step.to}
-            >
-              <span className="admin-setup-step__number">{step.done ? <CheckCircle2 size={15} aria-hidden="true" /> : index + 1}</span>
-              <span className="admin-setup-step__copy"><strong>{step.title}</strong><small>{state}</small></span>
-            </Link>
-          );
-        })}
-      </nav>
+              <RefreshCw size={16} aria-hidden="true" />
+              <span>Refresh</span>
+            </Button>
+            {action && (
+              <Link className="button" to={action.to}>
+                {action.label}
+              </Link>
+            )}
+          </>
+        }
+      />
 
       <WakingNotice show={waking} />
       {loading && <ClassSyncSkeleton layout="kpis" label="Loading scheduling data" />}
 
       {error && (
-        <div role="alert" className="workspace-card admin-command-error">
-          <div>
-            <h2>Scheduling data is unavailable</h2>
-            <p>{error}</p>
-          </div>
-          <Button variant="secondary" onClick={reload}>
-            Retry
-          </Button>
-        </div>
+        <ErrorPanel
+          title="Scheduling data is unavailable"
+          message={error}
+          fix="Check your connection, then retry. Nothing was changed."
+          onRetry={reload}
+        />
       )}
 
       {!loading && !error && period && currentReadiness && (
         <>
-          <nav className="admin-kpi-ribbon" aria-label="Academic period summary">
-            <Link className="admin-kpi-card" to={`/admin/sections${periodQuery}`}>
-              <span className="admin-kpi-icon"><UsersRound size={18} aria-hidden="true" /></span>
-              <span className="admin-kpi-copy"><span>Active sections</span><strong>{currentReadiness.sections}</strong><small>Configured this period</small></span>
-            </Link>
-            <Link className="admin-kpi-card" to={`/admin/offerings${periodQuery}`}>
-              <span className="admin-kpi-icon"><BookOpen size={18} aria-hidden="true" /></span>
-              <span className="admin-kpi-copy"><span>Subject offerings</span><strong>{currentReadiness.offerings}</strong><small>{currentReadiness.offerings ? 'Saved for this period' : 'Setup needed'}</small></span>
-            </Link>
-            <Link className="admin-kpi-card" to={`/admin/academic/resources${periodQuery}`}>
-              <span className="admin-kpi-icon"><DoorOpen size={18} aria-hidden="true" /></span>
-              <span className="admin-kpi-copy"><span>Schedulable spaces</span><strong>{currentReadiness.eligible_resources}</strong><small>Candidate count · suitability checked per offering</small></span>
-            </Link>
-            <Link className="admin-kpi-card" to="/admin/schedule-manager/drafts?source=academic">
-              <span className="admin-kpi-icon"><ClipboardList size={18} aria-hidden="true" /></span>
-              <span className="admin-kpi-copy"><span>Saved drafts</span><strong>{periodDrafts.length}</strong><small>Recent results · open draft list</small></span>
-            </Link>
-          </nav>
+          <MetricStrip
+            label="Academic period summary"
+            items={[
+              {
+                label: 'Active sections',
+                value: currentReadiness.sections,
+                hint: 'Configured this period',
+                to: `/admin/sections${periodQuery}`,
+              },
+              {
+                label: 'Subject offerings',
+                value: currentReadiness.offerings,
+                hint: currentReadiness.offerings ? 'Saved for this period' : 'Setup needed',
+                to: `/admin/offerings${periodQuery}`,
+                attention: !currentReadiness.offerings,
+              },
+              {
+                label: 'Schedulable spaces',
+                value: currentReadiness.eligible_resources,
+                hint: 'Candidate rooms',
+                to: `/admin/academic/resources${periodQuery}`,
+              },
+              {
+                label: 'Saved drafts',
+                value: periodDrafts.length,
+                hint: 'Recent results',
+                to: '/admin/schedule-manager/drafts?source=academic',
+              },
+            ]}
+          />
 
-          <div className="admin-command-body">
-            <section className="workspace-card admin-readiness-card" aria-labelledby="admin-readiness-title">
-              <div className="admin-card-heading">
-                <div>
-                  <p className="admin-card-eyebrow">{selected ? periodLabel(selected) : 'Selected academic period'}</p>
-                  <h2 id="admin-readiness-title">Academic readiness</h2>
-                </div>
-                <StatusBadge tone={currentReadiness.ready ? 'success' : 'warning'}>
-                  {currentReadiness.ready ? 'Ready to generate' : `${blockers.length} ${blockers.length === 1 ? 'blocker' : 'blockers'}`}
-                </StatusBadge>
+          <div className="ws-split">
+            <section className="ws-card ws-card--flush" aria-labelledby="admin-queue-title">
+              <div className="ws-card__head">
+                <h2 id="admin-queue-title">Action queue</h2>
+                <StatusPill tone={queue.length ? 'warning' : 'success'}>
+                  {queue.length
+                    ? `${queue.length} ${queue.length === 1 ? 'item needs' : 'items need'} you`
+                    : 'All clear'}
+                </StatusPill>
               </div>
-              <div className="admin-readiness-summary">
-                <p>
-                  {currentReadiness.ready
-                    ? 'The saved inputs pass current readiness checks. Generation creates a draft for review.'
-                    : 'Resolve the blocking items below before generating a schedule.'}
-                </p>
-                {action && <Link className="button" to={action.to}>{action.label}</Link>}
-                {currentDraft && (
-                  <Link className="admin-secondary-action" to={`/admin/ai-scheduling${periodQuery}`}>
-                    Generate another candidate
-                  </Link>
-                )}
-              </div>
-
-              {blockers.length > 0 ? (
-                <div className="admin-readiness-list" aria-label="Blocking readiness issues">
-                  {shownBlockers.map((issue, index) => {
-                    const destination = readinessActionForIssue(issue, period);
-                    return (
-                      <div className="admin-readiness-row" key={`${issue.code}-${issue.record_id ?? index}`}>
-                        <AlertCircle size={18} aria-hidden="true" />
-                        <p>{issue.message}</p>
-                        <Link to={destination.to}>{destination.label}<span aria-hidden="true"> →</span></Link>
-                      </div>
-                    );
-                  })}
-                  {blockers.length > shownBlockers.length && (
-                    <details className="admin-more-issues">
-                      <summary>Show {blockers.length - shownBlockers.length} more blockers</summary>
-                      {blockers.slice(shownBlockers.length).map((issue, index) => {
-                        const destination = readinessActionForIssue(issue, period);
-                        return (
-                          <div className="admin-readiness-row" key={`${issue.code}-${issue.record_id ?? index}`}>
-                            <AlertCircle size={18} aria-hidden="true" />
-                            <p>{issue.message}</p>
-                            <Link to={destination.to}>{destination.label}<span aria-hidden="true"> →</span></Link>
-                          </div>
-                        );
-                      })}
-                    </details>
-                  )}
+              {queue.length === 0 ? (
+                <div role="status" className="ws-empty">
+                  <CheckCircle2 size={28} aria-hidden="true" color="var(--status-success)" />
+                  <h3>Nothing is blocking this period</h3>
+                  <p>
+                    {currentReadiness.ready
+                      ? 'No blocking requirements, hard conflicts or pending requests. You can generate or review a schedule.'
+                      : 'No blocking requirements. Review any data notes before generation.'}
+                  </p>
                 </div>
               ) : (
-                <div className="admin-readiness-complete" role="status">
-                  <CheckCircle2 size={19} aria-hidden="true" />
-                  <span>No blocking requirements. Review any data notes before generation.</span>
+                <ul className="ws-queue" aria-label="Items that need attention">
+                  {visible.map((item) => (
+                    <li key={item.key}>
+                      <span className="ws-queue__icon" aria-hidden="true">
+                        {item.kind === 'blocker' ? (
+                          <AlertCircle size={18} />
+                        ) : item.kind === 'draft' ? (
+                          <ShieldAlert size={18} />
+                        ) : (
+                          <Inbox size={18} />
+                        )}
+                      </span>
+                      <span className="ws-queue__copy">
+                        <strong>{item.title}</strong>
+                        <span>{item.detail}</span>
+                      </span>
+                      <Button
+                        variant="secondary"
+                        aria-label={`Inspect: ${item.title}`}
+                        onClick={() => setInspect(item)}
+                      >
+                        Inspect
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {queue.length > LIMIT && (
+                <div className="ws-card__foot">
+                  <Button variant="ghost" onClick={() => setShowAll((value) => !value)}>
+                    {showAll ? 'Show fewer' : `Show ${queue.length - LIMIT} more`}
+                  </Button>
                 </div>
               )}
               {warnings.length > 0 && (
-                <details className="admin-readiness-warnings">
-                  <summary>{warnings.length} {warnings.length === 1 ? 'data note' : 'data notes'}</summary>
-                  <ul>{warnings.map((issue, index) => <li key={`${issue.code}-${issue.record_id ?? index}`}>{issue.message}</li>)}</ul>
+                <details className="ws-card__foot admin-readiness-warnings">
+                  <summary>
+                    {warnings.length} {warnings.length === 1 ? 'data note' : 'data notes'}
+                  </summary>
+                  <ul>
+                    {warnings.map((issue, index) => (
+                      <li key={`${issue.code}-${issue.record_id ?? index}`}>{issue.message}</li>
+                    ))}
+                  </ul>
                 </details>
               )}
             </section>
 
-            <aside className="admin-command-aside" aria-label="Publication and draft activity">
-              <section className="workspace-card admin-publication-card" aria-labelledby="admin-publication-title">
-                <div className="admin-card-heading">
-                  <div>
-                    <p className="admin-card-eyebrow">Publication</p>
-                    <h2 id="admin-publication-title">Published timetable</h2>
-                  </div>
-                  <StatusBadge tone={publicationError ? 'warning' : publication ? 'success' : 'neutral'}>
+            <aside className="ws-stack" aria-label="Schedule health">
+              <section className="ws-card" aria-labelledby="admin-publication-title">
+                <div className="ws-card__head" style={{ padding: 0, border: 0 }}>
+                  <h2 id="admin-publication-title">Published timetable</h2>
+                  <StatusPill
+                    tone={publicationError ? 'warning' : publication ? 'success' : 'neutral'}
+                  >
                     {publicationError
                       ? 'Unavailable'
                       : !published
@@ -395,73 +453,222 @@ function ConnectedOverview() {
                         : publication
                           ? `Published · Rev ${publication.revision}`
                           : 'Unpublished'}
-                  </StatusBadge>
+                  </StatusPill>
                 </div>
-                <p>{selected ? periodLabel(selected) : periodLabel(currentReadiness.period)}</p>
                 {publicationError ? (
-                  <p className="admin-state-note" role="status">Publication status is unavailable.</p>
+                  <p className="ws-card__hint" role="status">
+                    Publication status is unavailable.
+                  </p>
                 ) : !published ? (
-                  <p className="admin-state-note" role="status">Checking publication status…</p>
+                  <p className="ws-card__hint" role="status">
+                    Checking publication status…
+                  </p>
                 ) : !publication ? (
-                  <p className="admin-state-note">No published timetable is recorded for this period.</p>
+                  <p className="ws-card__hint">No published timetable is recorded for this period.</p>
                 ) : null}
-                <Link className="admin-inline-action" to={`/admin/calendar${periodQuery}`}>View timetable <span aria-hidden="true">→</span></Link>
+                {latest ? (
+                  <p className="ws-card__hint">
+                    Latest draft: {latest.title} · {when(latest.created_at)} · {latest.session_count}{' '}
+                    sessions ·{' '}
+                    {latest.validated === true
+                      ? `${latest.hard_conflict_count ?? 0} hard conflicts`
+                      : 'Validation not confirmed'}
+                  </p>
+                ) : (
+                  <p className="ws-card__hint">
+                    No saved draft is recorded in the loaded results for this period.
+                  </p>
+                )}
+                <p>
+                  <Link className="admin-inline-action" to={`/admin/calendar${periodQuery}`}>
+                    View timetable <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
+                </p>
               </section>
 
-              <section className="workspace-card admin-activity-card" aria-labelledby="admin-activity-title">
-                <div className="admin-card-heading">
-                  <div>
-                    <p className="admin-card-eyebrow">Recent activity</p>
-                    <h2 id="admin-activity-title">Latest saved draft</h2>
-                  </div>
-                  <CalendarClock size={19} aria-hidden="true" />
-                </div>
-                {checking && !currentReadiness ? (
-                  <p className="admin-state-note" role="status">Checking this period…</p>
-                ) : latest ? (
-                  <>
-                    <p className="admin-draft-title">{latest.title}</p>
-                    <p className="admin-state-note">
-                      {new Date(latest.created_at).toLocaleString('en', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })}
-                      {' · '}{latest.session_count} sessions
-                    </p>
-                    <StatusBadge tone={latest.validated === true ? 'success' : 'warning'}>
-                      {latest.validated === true
-                        ? `${latest.hard_conflict_count ?? 0} hard conflicts`
-                        : 'Validation not confirmed'}
-                    </StatusBadge>
-                    <Link className="admin-inline-action" to={`/admin/schedule-manager/drafts/${encodeURIComponent(latest.id)}?source=academic`}>Open draft <span aria-hidden="true">→</span></Link>
-                  </>
-                ) : (
-                  <p className="admin-state-note">No saved draft is recorded in the loaded results for this period.</p>
-                )}
+              <section className="ws-card" aria-labelledby="admin-journey-title">
+                <h2 id="admin-journey-title">Setup journey</h2>
+                <ol className="ws-journey" aria-label="Administrator setup journey">
+                  {setupSteps.map((step, index) => {
+                    const state = step.done ? 'Done' : index === nextSetupStep ? 'Next' : 'Later';
+                    return (
+                      <li key={step.title}>
+                        <Link
+                          to={step.to}
+                          aria-current={index === nextSetupStep ? 'step' : undefined}
+                          data-state={state.toLowerCase()}
+                        >
+                          <span>{step.title}</span>
+                          <StatusPill
+                            tone={step.done ? 'success' : index === nextSetupStep ? 'info' : 'neutral'}
+                          >
+                            {state}
+                          </StatusPill>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ol>
               </section>
+
+              <nav className="ws-card ws-quicklinks" aria-label="Quick links">
+                <Link to="/admin/rooms">
+                  <DoorOpen size={16} aria-hidden="true" /> Rooms
+                </Link>
+                <Link to="/admin/reports">
+                  <FileBarChart size={16} aria-hidden="true" /> Reports
+                </Link>
+                <Link to="/admin/schedule-manager/drafts?source=academic">
+                  <ClipboardList size={16} aria-hidden="true" /> Saved drafts
+                </Link>
+              </nav>
             </aside>
           </div>
           {drafts?.has_more && (
-            <p className="admin-data-note">Draft count reflects the recent results loaded here. <Link to="/admin/schedule-manager/drafts?source=academic">Open all drafts</Link>.</p>
+            <p className="ws-card__hint">
+              Draft count reflects the recent results loaded here.{' '}
+              <Link to="/admin/schedule-manager/drafts?source=academic">Open all drafts</Link>.
+            </p>
           )}
         </>
       )}
 
       {!loading && !error && !period && (
-        <section className="workspace-card admin-period-empty">
-          <div>
-            <p className="admin-card-eyebrow">Academic setup</p>
-            <h2>Choose or create an academic period</h2>
-            <p>Once selected, this dashboard will show saved records, readiness, and schedule activity for that period.</p>
-          </div>
-          <Link className="button" to="/admin/academic">Open Academic Setup</Link>
-          {periods.length === 0 && <p className="admin-state-note">No periods are available yet.</p>}
+        <section className="ws-card">
+          <EmptyPanel
+            icon={ClipboardList}
+            title="Choose or create an academic period"
+            actions={
+              <Link className="button button--secondary" to="/admin/academic">
+                Open Academic Setup
+              </Link>
+            }
+          >
+            Once selected, this overview shows saved records, readiness and what needs your
+            attention for that period.
+            {periods.length === 0 ? ' No periods are available yet.' : ''}
+          </EmptyPanel>
         </section>
       )}
 
       {!loading && !error && period && !currentReadiness && (
         <div className="admin-checking-state" role="status" aria-live="polite">
-          <span className="admin-inline-skeleton" aria-hidden="true" />
-          <span><ClassSyncInlineSpinner />Checking academic readiness…</span>
+          <ClassSyncInlineSpinner />
+          Checking academic readiness…
         </div>
       )}
+
+      {inspect && (
+        <QueueDrawer item={inspect} period={period} onClose={() => setInspect(null)} />
+      )}
     </section>
+  );
+}
+
+function QueueDrawer({ item, period, onClose }: { item: QueueItem; period: string; onClose: () => void }) {
+  if (item.kind === 'blocker')
+    return (
+      <SlideOverDrawer
+        title="Blocking requirement"
+        eyebrow="Needs to be fixed before generation"
+        onClose={onClose}
+        primary={
+          <Link className="button" to={item.to} onClick={onClose}>
+            {item.fix}
+          </Link>
+        }
+      >
+        <div className="ws-callout ws-callout--danger">
+          <p>
+            <strong>{item.title}</strong>
+          </p>
+        </div>
+        <p>
+          The scheduler will not generate a timetable for this period until this requirement is
+          met. Nothing is changed by opening this panel.
+        </p>
+        <p className="ws-card__hint">
+          {item.fix} opens the page where this is set. Your period stays selected
+          {period ? '' : ' once you choose one'}.
+        </p>
+      </SlideOverDrawer>
+    );
+  if (item.kind === 'draft')
+    return (
+      <SlideOverDrawer
+        title="Draft needs validation"
+        eyebrow="Latest saved draft"
+        onClose={onClose}
+        primary={
+          <Link className="button" to="/admin/conflicts" onClick={onClose}>
+            Open Conflict Center
+          </Link>
+        }
+      >
+        <dl className="ws-facts">
+          <div>
+            <dt>Draft</dt>
+            <dd>{item.detail}</dd>
+          </div>
+          <div>
+            <dt>Result</dt>
+            <dd>{item.title}</dd>
+          </div>
+        </dl>
+        <p>
+          Validation was not confirmed for this draft, so it cannot be treated as conflict-free.
+          The Conflict Center checks it against its saved academic snapshot, lists any overlap
+          with the classes involved and suggests moves that are verified before you can apply one.
+        </p>
+      </SlideOverDrawer>
+    );
+  const { request } = item;
+  return (
+    <SlideOverDrawer
+      title="Classroom change request"
+      eyebrow="Awaiting your decision"
+      onClose={onClose}
+      primary={
+        <Link
+          className="button"
+          to={`/admin/requests?review=${encodeURIComponent(request.id)}`}
+          onClick={onClose}
+        >
+          Review and decide
+        </Link>
+      }
+    >
+      <dl className="ws-facts">
+        <div>
+          <dt>Class</dt>
+          <dd>
+            <span className="ws-code">{request.context.class.subject.code}</span> ·{' '}
+            {request.context.class.subject.name}
+          </dd>
+        </div>
+        <div>
+          <dt>Section</dt>
+          <dd>{request.context.class.section.name}</dd>
+        </div>
+        <div>
+          <dt>Date</dt>
+          <dd>{request.context.class.date}</dd>
+        </div>
+        <div>
+          <dt>Room change</dt>
+          <dd>
+            {request.context.class.room.name} → {request.context.proposed_room.name}
+          </dd>
+        </div>
+        <div>
+          <dt>Reason</dt>
+          <dd>{request.reason}</dd>
+        </div>
+      </dl>
+      <p className="ws-card__hint">
+        Approving re-checks conflicts first and publishes the new room to the teacher and
+        students.
+      </p>
+    </SlideOverDrawer>
   );
 }

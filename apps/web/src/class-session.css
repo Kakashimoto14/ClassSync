@@ -174,3 +174,16 @@
     animation: none;
   }
 }
+
+/* Pass v2: the session surface is a slide-over drawer; its extra actions sit under the facts. */
+.class-session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.class-session-actions p {
+  margin: 0;
+  flex-basis: 100%;
+}

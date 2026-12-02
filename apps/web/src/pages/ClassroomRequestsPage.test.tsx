@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 const fixture = vi.hoisted(() => ({ request: vi.fn() }));
@@ -49,6 +49,13 @@ const respond = (overrides: Record<string, unknown> = {}) =>
     }
     return { requests: [request] };
   });
+const review = async () => fireEvent.click(await screen.findByRole('button', { name: 'Review request for TEST101' }));
+const confirmApproval = () =>
+  fireEvent.click(
+    within(screen.getByRole('dialog', { name: 'Publish this classroom change?' })).getByRole('button', {
+      name: 'Approve and publish change',
+    }),
+  );
 it('approves only after a clear live check and reports the published change', async () => {
   respond();
   render(
@@ -56,6 +63,7 @@ it('approves only after a clear live check and reports the published change', as
       <ClassroomRequestsPage role="administrator" />
     </MemoryRouter>,
   );
+  await review();
   expect(await screen.findByText('No conflicts')).toBeInTheDocument();
   expect(fixture.request).toHaveBeenCalledWith(
     'timetables/requests/owned-request/preflight',
@@ -65,7 +73,13 @@ it('approves only after a clear live check and reports the published change', as
     target: { value: 'Approved synthetic control for publication review' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Approve and publish change' }));
-  expect(await screen.findByRole('status')).toHaveTextContent('Classroom change published');
+  // The impact is stated first; nothing is published until it is confirmed.
+  expect(fixture.request).not.toHaveBeenCalledWith(
+    'timetables/requests/owned-request/decision',
+    expect.anything(),
+  );
+  confirmApproval();
+  expect((await screen.findAllByText(/Classroom change published/)).length).toBeGreaterThan(0);
   expect(fixture.request).toHaveBeenCalledWith(
     'timetables/requests/owned-request/decision',
     expect.objectContaining({
@@ -87,6 +101,7 @@ it('blocks approval while the live check reports a conflict but still allows dec
       <ClassroomRequestsPage role="administrator" />
     </MemoryRouter>,
   );
+  await review();
   expect(await screen.findByText('Conflict found')).toBeInTheDocument();
   expect(screen.getByText(/Room conflict between a and b\./)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Decision note for TEST101'), {
@@ -106,13 +121,15 @@ it('re-checks conflicts after an approval is rejected by the server', async () =
       <ClassroomRequestsPage role="administrator" />
     </MemoryRouter>,
   );
+  await review();
   await screen.findByText('No conflicts');
   fireEvent.change(screen.getByLabelText('Decision note for TEST101'), {
     target: { value: 'Approve this change' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Approve and publish change' }));
+  confirmApproval();
   await waitFor(() =>
-    expect(screen.getByRole('alert')).toHaveTextContent('now occupied at this class time'),
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent('now occupied at this class time'),
   );
   await waitFor(() =>
     expect(
@@ -138,11 +155,13 @@ it('keeps a failed decision unconfirmed and permits a deliberate reload', async 
       <ClassroomRequestsPage role="administrator" />
     </MemoryRouter>,
   );
+  await review();
   fireEvent.change(await screen.findByLabelText('Decision note for TEST101'), {
     target: { value: 'Invented local decision' },
   });
   fixture.request.mockRejectedValue(new Error('This request changed. Reload before deciding.'));
   fireEvent.click(screen.getByRole('button', { name: 'Approve and publish change' }));
+  confirmApproval();
   await waitFor(() =>
     expect(screen.getAllByRole('alert')[0]).toHaveTextContent('request changed'),
   );
@@ -150,13 +169,37 @@ it('keeps a failed decision unconfirmed and permits a deliberate reload', async 
   expect(screen.getByRole('button', { name: 'Reload requests' })).toBeEnabled();
 });
 
-it('filters Administrator requests with counted status pills', async () => {
+it('filters Administrator requests with a counted status select, a chip and Clear all', async () => {
   render(<MemoryRouter><ClassroomRequestsPage role="administrator" /></MemoryRouter>);
-  await screen.findByText('Invented classroom request');
-  expect(screen.getByRole('button', { name: /All 1/ })).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(screen.getByRole('button', { name: /Not approved 0/ }));
-  expect(await screen.findByText('No requests match this status.')).toBeInTheDocument();
-  expect(screen.queryByText('Invented classroom request')).not.toBeInTheDocument();
+  await screen.findByText('TEST101');
+  expect(screen.getByRole('combobox', { name: /Request status/ })).toHaveTextContent('All requests (1)');
+  fireEvent.click(screen.getByRole('combobox', { name: /Request status/ }));
+  fireEvent.click(screen.getByRole('option', { name: 'Not approved (0)' }));
+  expect(await screen.findByText('No requests match this status')).toBeInTheDocument();
+  expect(screen.queryByText('TEST101')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Remove filter Status: Not approved' })).toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole('button', { name: /Clear all/ })[0]);
+  expect(await screen.findByText('TEST101')).toBeInTheDocument();
+});
+
+it('keeps the list in place behind the review drawer and closes it with Escape', async () => {
+  respond();
+  render(<MemoryRouter><ClassroomRequestsPage role="administrator" /></MemoryRouter>);
+  await review();
+  expect(screen.getByRole('dialog', { name: 'TEST101 · classroom change' })).toBeInTheDocument();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('table', { name: 'Classroom requests' })).toBeInTheDocument();
+});
+
+it('opens the requested review straight from a dashboard link', async () => {
+  respond();
+  render(
+    <MemoryRouter initialEntries={['/admin/requests?review=owned-request']}>
+      <ClassroomRequestsPage role="administrator" />
+    </MemoryRouter>,
+  );
+  expect(await screen.findByRole('dialog', { name: 'TEST101 · classroom change' })).toBeInTheDocument();
 });
 
 it('labels the classroom selector exactly and waits for confirmed submission before navigating', async () => {
