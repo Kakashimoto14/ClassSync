@@ -128,11 +128,10 @@ it('checks student ID against the verified account email and refreshes current m
     fireEvent.change(screen.getByLabelText(`Verification digit ${index + 1}`), {
       target: { value: String(index + 1) },
     });
-  fireEvent.click(screen.getByRole('button', { name: 'Verify and sign in' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Verify code' }));
   await waitFor(() => expect(source.request).toHaveBeenCalledWith(
     'verify-student', 'POST', {
       student_id: '24-98096', challenge_id: '00000000-0000-0000-0000-000000000001', code: '123456',
-      turnstile_token: 'test-token',
     }, undefined, 'student-a',
   ));
   expect(await screen.findByRole('heading', { name: 'Create your portal password' })).toBeInTheDocument();
@@ -143,7 +142,7 @@ it('checks student ID against the verified account email and refreshes current m
   await waitFor(() => expect(source.request).toHaveBeenCalledWith(
     'complete-student-onboarding', 'POST', {
       student_id: '24-98096', challenge_id: '00000000-0000-0000-0000-000000000001',
-      turnstile_token: 'test-token', password: 'Campus-pass-2026!',
+      password: 'Campus-pass-2026!',
     }, undefined, 'student-a',
   ));
   expect(refresh).toHaveBeenCalledOnce();
@@ -178,7 +177,7 @@ it('shows the completed email step and uses an email-neutral placeholder', async
   expect(screen.getByLabelText('Email address')).toHaveAttribute('placeholder', 'student@example.com');
 });
 
-it('keeps validation and missing human verification errors reachable from submit', async () => {
+it('disables sending until the student number is valid and the human check is done', async () => {
   source.turnstileReady = false;
   source.observe.mockImplementation(async (listener) => {
     listener(profile('student-a'));
@@ -186,17 +185,15 @@ it('keeps validation and missing human verification errors reachable from submit
   });
   render(panel());
   await screen.findByLabelText('Student number');
-  fireEvent.change(screen.getByLabelText('Student number'), { target: { value: 'student-a' } });
   const send = screen.getByRole('button', { name: 'Send verification code' });
-  expect(send).toBeEnabled();
-  fireEvent.click(send);
-  expect(screen.getByLabelText('Student number')).toHaveAccessibleDescription('Use the format 12-12345 for your student number.');
+  expect(send).toBeDisabled();
+  expect(screen.getByText(/format 12-12345/)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Student number'), { target: { value: '24-98096' } });
-  fireEvent.click(send);
-  expect(await screen.findByText('Complete the human verification check before continuing.')).toBeInTheDocument();
-  expect(source.request).not.toHaveBeenCalledWith(
-    'student-verification-challenges', expect.anything(), expect.anything(), expect.anything(), expect.anything(),
-  );
+  expect(send).toBeDisabled();
+  expect(send).toHaveAccessibleDescription('Waiting for the human verification check to finish.');
+  fireEvent.click(screen.getByRole('button', { name: 'Complete human verification' }));
+  expect(send).toBeEnabled();
+  expect(send).not.toHaveAttribute('aria-describedby');
 });
 
 it('does not write a verification-email cooldown for a generic status action rate limit', async () => {
@@ -259,6 +256,7 @@ it('recomputes both persisted onboarding cooldowns while same-second ticks conti
   await act(async () => { vi.advanceTimersByTime(500); });
   expect(screen.getByRole('button', { name: 'Send verification code in 2s' })).toBeDisabled();
   await act(async () => { vi.advanceTimersByTime(1500); });
+  fireEvent.change(screen.getByLabelText('Student number'), { target: { value: '24-98096' } });
   expect(screen.getByRole('button', { name: 'Send verification code' })).toBeEnabled();
 });
 
@@ -296,58 +294,4 @@ it('re-syncs the student-code cooldown when the Firebase profile email changes',
   await screen.findByLabelText('Student number');
   act(() => updateProfile({ ...profile('student-a'), email: 'new.address@example.com' }));
   expect(await screen.findByRole('button', { name: 'Send verification code in 23s' })).toBeDisabled();
-});
-
-it('surfaces missing Turnstile feedback for OTP and password setup instead of disabling submit', async () => {
-  let verified = false;
-  source.turnstileReady = true;
-  source.observe.mockImplementation(async (listener) => {
-    listener(profile('student-a'));
-    return vi.fn();
-  });
-  source.request.mockImplementation(async (path: string) => {
-    if (path === 'onboarding') return {
-      email_verified: true, membership_state: null, claim_state: null,
-      status: 'unlinked', verification_mode: 'cor_or_roster',
-    };
-    if (path === 'student-verification-challenges') {
-      source.turnstileReady = false;
-      return {
-        challenge_id: 'challenge-1', masked_email: 's***@example.com',
-        expires_in_seconds: 300, resend_after_seconds: 30,
-      };
-    }
-    if (path === 'verify-student') {
-      verified = true;
-      source.turnstileReady = false;
-      return { status: 'verified' };
-    }
-    return undefined;
-  });
-  render(panel());
-  await screen.findByLabelText('Student number');
-  fireEvent.change(screen.getByLabelText('Student number'), { target: { value: '23-01425' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }));
-  await screen.findByText(/A code was sent/);
-  for (let index = 0; index < 6; index += 1)
-    fireEvent.change(screen.getByLabelText(`Verification digit ${index + 1}`), {
-      target: { value: String(index + 1) },
-    });
-  const verify = screen.getByRole('button', { name: 'Verify and sign in' });
-  expect(verify).toBeEnabled();
-  fireEvent.click(verify);
-  expect(await screen.findByRole('alert')).toHaveTextContent('Complete the human verification check');
-  expect(source.request).not.toHaveBeenCalledWith('verify-student', expect.anything(), expect.anything(), expect.anything(), expect.anything());
-
-  fireEvent.click(screen.getByRole('button', { name: 'Complete human verification' }));
-  fireEvent.click(verify);
-  await screen.findByRole('heading', { name: 'Create your portal password' });
-  fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'Campus-pass-2026!' } });
-  fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'Campus-pass-2026!' } });
-  const complete = screen.getByRole('button', { name: 'Create portal password' });
-  expect(complete).toBeEnabled();
-  fireEvent.click(complete);
-  expect(await screen.findByRole('alert')).toHaveTextContent('Complete the human verification check');
-  expect(verified).toBe(true);
-  expect(source.request).not.toHaveBeenCalledWith('complete-student-onboarding', expect.anything(), expect.anything(), expect.anything(), expect.anything());
 });

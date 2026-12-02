@@ -283,12 +283,15 @@ export interface AccountProfile {
   name: string;
   email: string;
   emailVerified: boolean;
+  /** True when a password was already chosen (email sign-up), so no second one is requested. */
+  hasPassword?: boolean;
 }
 const profileOf = (user: import('firebase/auth').User): AccountProfile => ({
   uid: user.uid,
   name: user.displayName ?? '',
   email: user.email ?? '',
   emailVerified: user.emailVerified,
+  hasPassword: (user.providerData ?? []).some((item) => item.providerId === 'password'),
 });
 export async function observeAccountProfile(next: (profile: AccountProfile | null) => void) {
   const { auth, sdk } = await provider();

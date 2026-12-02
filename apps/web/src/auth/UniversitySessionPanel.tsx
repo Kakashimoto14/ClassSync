@@ -44,7 +44,14 @@ function WorkspaceLink({ role }: { role: UserRole }) {
 }
 
 /** `quiet`: a setup form on the same screen owns the primary action. */
-export function UniversitySessionPanel({ quiet = false }: { quiet?: boolean } = {}) {
+export function UniversitySessionPanel({
+  quiet = false,
+  hideRetry = false,
+}: {
+  quiet?: boolean;
+  /** A setup wizard is on screen; "Retry access check" would only distract from it. */
+  hideRetry?: boolean;
+} = {}) {
   const inRouter = useInRouterContext();
   const { state, refresh, signOut } = useUniversitySession();
   const section = useRef<HTMLElement>(null);
@@ -115,7 +122,8 @@ export function UniversitySessionPanel({ quiet = false }: { quiet?: boolean } = 
       )}
       {state.status !== 'signed-out' && (
         <div className="university-session__actions">
-          {['denied', 'unavailable', 'offline'].includes(state.status) && (
+          {!(hideRetry && state.status === 'denied') &&
+            ['denied', 'unavailable', 'offline'].includes(state.status) && (
             <Button variant={quiet ? 'secondary' : 'primary'} onClick={() => refresh()}>
               Retry access check
             </Button>
