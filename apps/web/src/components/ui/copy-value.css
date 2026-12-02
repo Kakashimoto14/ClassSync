@@ -1,0 +1,59 @@
+/* Contact links and the quiet copy control beside them. */
+.contact-value {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+.contact-link {
+  color: var(--ink-primary);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.contact-link:hover {
+  text-decoration-color: currentColor;
+}
+.copy-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.copy-value svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+.copy-value:hover {
+  background: var(--surface-subtle);
+  border-color: var(--border-subtle);
+}
+.copy-value[data-state='copied'] {
+  color: var(--status-success-ink);
+  background: var(--status-success-soft);
+}
+.copy-value[data-state='failed'] {
+  color: var(--status-warning-ink);
+  background: var(--status-warning-soft);
+}
+@media (pointer: coarse) {
+  .copy-value {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+}

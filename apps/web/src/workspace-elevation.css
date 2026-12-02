@@ -1,0 +1,113 @@
+/* Pass H1: one system for the public overview, sign-in and every workspace.
+   Loaded last, so it refines the shared primitives without touching page structure.
+   Motion is opacity and transform only, inside prefers-reduced-motion: no-preference,
+   and it stops when the app's "Pause motion" choice (html[data-motion='paused']) is on. */
+
+/* Typography: display face for titles, Inter for dense text, mono with tabular figures
+   for codes, times and counts so columns line up. */
+.main-content h1,
+.main-content .page-header :is(h1, h2),
+.topbar-title {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.code,
+code,
+kbd,
+samp,
+time,
+[data-numeric],
+.up-next__code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.92em;
+  letter-spacing: -0.01em;
+}
+.code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+/* Sidebar group labels meet the same pointer-target floor as every other control. */
+.nav-group > summary {
+  min-height: var(--control-h);
+}
+
+/* The top-bar search meets the same 36px pointer floor (44px on touch) as other fields. */
+.global-search input {
+  min-height: var(--control-h);
+}
+
+/* Sticky headers stay readable under the fixed top bar on page-level tables. */
+.data-table--scroll thead th {
+  box-shadow: 0 1px 0 var(--border-subtle);
+}
+
+/* Layout-matched shimmer. The sweep is a transformed overlay, so it composites on the GPU
+   and the skeleton keeps its exact box: no layout shift when content arrives. */
+.classsync-skeleton__item {
+  position: relative;
+  overflow: hidden;
+  animation: none;
+}
+.classsync-skeleton__item::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 70%), transparent);
+}
+
+/* Links that are not buttons keep a clear, accessible underline on hover. */
+.main-content :where(p, dd, li, small) > a:not(.button, .nav-item):hover {
+  text-decoration-thickness: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .classsync-skeleton__item::after {
+    animation: ws-shimmer 1.2s ease-in-out infinite;
+  }
+  /* A tab or route change settles in rather than snapping. Never fully transparent, so a
+     paused or frozen frame still shows readable content. */
+  .main-content > * {
+    animation: ws-enter var(--dur-med) var(--ease-out);
+  }
+  .preview-menu,
+  .command-menu {
+    animation: ws-pop var(--dur-fast) var(--ease-out);
+  }
+  .toast,
+  [role='status'].notice,
+  .notice {
+    animation: ws-pop var(--dur-med) var(--ease-out);
+  }
+}
+@keyframes ws-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes ws-enter {
+  from {
+    opacity: 0.86;
+    transform: translateY(4px);
+  }
+}
+@keyframes ws-pop {
+  from {
+    opacity: 0.6;
+    transform: translateY(-3px) scale(0.99);
+  }
+}
+
+/* "Pause motion": everything settles at its final state at once. */
+html[data-motion='paused'] *,
+html[data-motion='paused'] *::before,
+html[data-motion='paused'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}

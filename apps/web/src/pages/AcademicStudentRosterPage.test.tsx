@@ -93,13 +93,26 @@ describe('connected academic student roster', () => {
   });
 
   it('confirms deletion and removes the row using the current period revision', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<MemoryRouter><AcademicStudentRosterPage /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: 'Delete 26-00101' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/This cannot be undone\./)).toBeInTheDocument();
+    expect(deleteAcademicRosterStudent).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete student' }));
     await waitFor(() => expect(deleteAcademicRosterStudent).toHaveBeenCalledWith('period', '26-00101', 7));
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('This cannot be undone.'));
     expect(await screen.findByText('Student 26-00101 deleted from the roster.')).toBeInTheDocument();
-    confirm.mockRestore();
+  });
+
+  it('leaves the student in place when the delete dialog is cancelled or dismissed with Escape', async () => {
+    render(<MemoryRouter><AcademicStudentRosterPage /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete 26-00101' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Delete 26-00101' }));
+    await screen.findByRole('dialog');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(deleteAcademicRosterStudent).not.toHaveBeenCalled();
   });
 
   it('marks a seeded student active with the current profile and period revision', async () => {
@@ -146,7 +159,6 @@ describe('connected academic student roster', () => {
   });
 
   it('applies a status to the selected students with the current revision', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     bulkRosterStatus.mockResolvedValue({ updated: 1, skipped: 0, period_revision: 8 });
     render(<MemoryRouter><AcademicStudentRosterPage /></MemoryRouter>);
     expect(await screen.findByText('Aira Santos')).toBeInTheDocument();
@@ -156,14 +168,14 @@ describe('connected academic student roster', () => {
     expect(within(bar).getByText('1 selected')).toBeInTheDocument();
     fireEvent.change(within(bar).getByLabelText('New status'), { target: { value: 'inactive' } });
     fireEvent.click(within(bar).getByRole('button', { name: 'Apply to selected' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Set to inactive' }));
     await waitFor(() => expect(bulkRosterStatus).toHaveBeenCalledWith('period', {
       expected_period_revision: 7, student_ids: ['26-00101'], enrollment_status: 'inactive',
     }));
     expect(await screen.findByText('1 students updated · 0 already inactive.')).toBeInTheDocument();
   });
 
-  it('selects activatable unverified students and activates them in two clicks', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('selects activatable unverified students and activates them with one confirmation', async () => {
     bulkRosterStatus.mockResolvedValue({ updated: 1, skipped: 0, period_revision: 8 });
     const student = (id: string, email: string | null, status: 'unverified' | 'active') => ({
       student_id: id, display_name: 'Student ' + id, registered_email: email,
@@ -179,6 +191,7 @@ describe('connected academic student roster', () => {
     render(<MemoryRouter><AcademicStudentRosterPage /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: 'Select unverified on this page' }));
     fireEvent.click(screen.getByRole('button', { name: 'Activate selected' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Set to active' }));
     await waitFor(() => expect(bulkRosterStatus).toHaveBeenCalledWith('period', {
       expected_period_revision: 7, student_ids: ['26-00101'], enrollment_status: 'active',
     }));

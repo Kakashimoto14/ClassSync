@@ -86,7 +86,8 @@ it('shows the CdM campus access login without a human check until one is needed'
   expect(google.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
 });
 
-it('prewarms the Gateway health endpoint without blocking the login form', async () => {
+it('prewarms the zero-database ping once per session without blocking the login form', async () => {
+  sessionStorage.removeItem('classsync.prewarm');
   const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
     status: 200,
@@ -94,7 +95,7 @@ it('prewarms the Gateway health endpoint without blocking the login form', async
   entrance();
 
   await waitFor(() => expect(fetch).toHaveBeenCalledWith(
-    expect.stringMatching(/\/api\/v1\/health$/),
+    expect.stringMatching(/\/api\/v1\/health\/ping$/),
     expect.objectContaining({ method: 'GET', credentials: 'omit', cache: 'no-store' }),
   ));
   fetch.mockRestore();

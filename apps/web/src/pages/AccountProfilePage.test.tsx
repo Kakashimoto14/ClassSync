@@ -53,6 +53,29 @@ const show = () =>
       <AccountProfilePage role="teacher" />
     </MemoryRouter>,
   );
+it('shows the email as a mail link with copy, and one shared Pause motion choice in settings', async () => {
+  localStorage.removeItem('classsync.landing-motion');
+  render(
+    <MemoryRouter>
+      <AccountProfilePage role="teacher" settings />
+    </MemoryRouter>,
+  );
+  expect(await screen.findByRole('link', { name: fixture.profile.email })).toHaveAttribute(
+    'href',
+    `mailto:${fixture.profile.email}`,
+  );
+  expect(screen.getByRole('button', { name: 'Copy email address' })).toBeInTheDocument();
+  const pause = screen.getByRole('checkbox', { name: 'Pause motion' });
+  expect(pause).not.toBeChecked();
+  fireEvent.click(pause);
+  expect(pause).toBeChecked();
+  expect(document.documentElement.dataset.motion).toBe('paused');
+  expect(localStorage.getItem('classsync.landing-motion')).toBe('paused');
+  fireEvent.click(pause);
+  expect(document.documentElement.dataset.motion).toBe('running');
+  localStorage.removeItem('classsync.landing-motion');
+});
+
 it('hides account details when the SDK identity does not match current verified membership', async () => {
   fixture.profile.uid = 'other-user';
   show();

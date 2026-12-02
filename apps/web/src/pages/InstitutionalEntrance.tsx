@@ -17,7 +17,6 @@ import {
   completeGoogleRedirectSignIn,
   verifyGoogleSignIn,
 } from '../auth/account-actions';
-import { identityEndpoint } from '../auth/university-session-driver';
 import { TurnstileWidget } from '../auth/TurnstileWidget';
 import type { TurnstileWidgetHandle } from '../auth/TurnstileWidget';
 import { passwordResetProblem } from '../auth/password-reset';
@@ -111,11 +110,8 @@ export function InstitutionalEntrance() {
   }, [path, statusPage]);
   useEffect(() => {
     if (mode !== 'login' && mode !== 'recovery') return;
-    const controller = new AbortController();
-    void fetch(identityEndpoint('/health'), {
-      method: 'GET', cache: 'no-store', credentials: 'omit', signal: controller.signal,
-    }).catch(() => undefined);
-    return () => controller.abort();
+    // Once per session, silent, and answered without a database connection.
+    void import('../lib/prewarm').then((module) => module.prewarmApi());
   }, [mode]);
   useEffect(() => {
     if (mode !== 'login') return;

@@ -80,7 +80,7 @@ function Body({
       </time>
       {full ? <h4>{entry.title}</h4> : <span className="session-title">{entry.title}</span>}
       <strong>{entry.section}</strong>
-      <span>{entry.room}</span>
+      <span className="code">{entry.room}</span>
       {entry.teacher && <span className="session-teacher">{entry.teacher}</span>}
       {full && entry.note && <small>{entry.note}</small>}
       {entry.changed && <small className="session-changed">Schedule changed</small>}

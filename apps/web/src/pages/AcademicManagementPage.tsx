@@ -36,6 +36,7 @@ import { provisionalCdmRooms } from '../data/cdm-room-inventory';
 import { INSTITUTES, programScope, type ScopedRecord } from '../lib/program-scope';
 import { fetchPeriods, periodsKey as periodsKeyFor } from '../lib/admin-queries';
 import { markAcademicWrite } from '../lib/app-query';
+import { useConfirm } from '../components/ui/ConfirmDialog';
 import { useFieldErrors } from '../lib/field-errors';
 const schedulingSandboxEnabled = appMode !== 'presentation';
 
@@ -108,6 +109,7 @@ function ManagementContent({
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(() => !isCached());
   const [busy, setBusy] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const [createOpen, setCreateOpen] = useState(false);
   const [createError, setCreateError] = useState('');
   const [title, setTitle] = useState('AY 2026-2027 · 1st Semester');
@@ -260,7 +262,12 @@ function ManagementContent({
   async function removeRecord(entry: AcademicSnapshot['records'][number]) {
     if (!snapshot || active.current) return;
     const label = academicLabel(entry.record as AcademicRecord, snapshot);
-    if (!window.confirm(`Delete ${label}? Records that still reference it must be updated first.`)) return;
+    const confirmed = await confirm({
+      title: `Delete ${label}?`,
+      message: 'Records that still reference it must be updated first. This removes it from the period’s academic data.',
+      confirmLabel: 'Delete record',
+    });
+    if (!confirmed || active.current) return;
     active.current = true;
     setBusy(true);
     setError('');
@@ -367,7 +374,13 @@ function ManagementContent({
   async function verifySchedulableRooms() {
     if (!snapshot || active.current || !roomsNeedingVerification.length) return;
     const summary = `${roomsNeedingVerification.length} schedulable rooms will receive editable capacity and availability defaults. ${excludedRooms.length} excluded spaces will be preserved.`;
-    if (!window.confirm(summary)) return;
+    const confirmed = await confirm({
+      title: 'Verify schedulable rooms?',
+      message: summary,
+      confirmLabel: 'Apply defaults',
+      tone: 'primary',
+    });
+    if (!confirmed || active.current) return;
     active.current = true;
     setBusy(true);
     setError('');
@@ -413,6 +426,7 @@ function ManagementContent({
       : `Add ${kind === 'faculty' ? 'Faculty' : kind === 'offerings' ? 'Subject Offering' : kind === 'resources' ? 'Resource' : current.label.replace(/s$/, '')}`;
   return (
     <div className="weekly-scheduler academic-management">
+      {confirmDialog}
       {snapshot && !setupLanding && (
         <>
           <nav className="academic-tabs" aria-label="Academic data categories">

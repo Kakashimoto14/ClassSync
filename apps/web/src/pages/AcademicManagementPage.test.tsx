@@ -288,13 +288,14 @@ describe('persisted academic data management', () => {
       savedRoom.record.availability_verified = true;
     }
     vi.mocked(api.saveAcademicRecord).mockResolvedValue(savedRoomSnapshot);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(
       <MemoryRouter initialEntries={['/admin/academic/resources?period=period-a']}>
         <AcademicManagementPage initialKind="resources" />
       </MemoryRouter>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Verify Schedulable Rooms' }));
+    expect(api.saveAcademicRecord).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply defaults' }));
     await waitFor(() => expect(api.saveAcademicRecord).toHaveBeenCalledTimes(1));
     expect(vi.mocked(api.saveAcademicRecord).mock.calls[0][1].record.id).toBe('cdm-prrc-302');
     expect(vi.mocked(api.saveAcademicRecord).mock.calls[0][1].record.kind).toBe('resources');
@@ -302,7 +303,6 @@ describe('persisted academic data management', () => {
       (item) => item.getAttribute('tabindex') === '-1' &&
         item.textContent === '1/1 schedulable rooms ready · 1 excluded spaces preserved',
     )).toBe(true));
-    confirm.mockRestore();
   });
 
   it('offers a prefilled first-period action without pre-filling unverified calendar dates', async () => {

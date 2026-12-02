@@ -68,7 +68,7 @@ export function UpNextHero({
             </h3>
             <p className="up-next__room">
               <MapPin size={16} aria-hidden="true" />
-              <strong>{next.room}</strong>
+              <strong className="code">{next.room}</strong>
               {next.place && <span>{next.place}</span>}
             </p>
             <p className="up-next__context">{next.context}</p>

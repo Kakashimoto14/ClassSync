@@ -31,6 +31,8 @@ export function useMotionPreference() {
   function toggle() {
     const next = !paused;
     setPaused(next);
+    // The whole app reads this one switch: the workspace stylesheet keys off it too.
+    document.documentElement.dataset.motion = next ? 'paused' : 'running';
     try {
       localStorage.setItem(MOTION_KEY, next ? 'paused' : 'running');
     } catch {

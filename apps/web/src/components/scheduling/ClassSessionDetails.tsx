@@ -43,7 +43,7 @@ export function ClassSessionDetails({
     >
       <div className="class-session-body">
         <div className="class-session-meta">
-          <span>{session.subject.code}</span>
+          <span className="code">{session.subject.code}</span>
           <span className="session-source">
             {sample && !presentation ? 'Sample · ' : ''}
             {presentation

@@ -9,6 +9,7 @@ import {
 } from '../lib/admin-operations-api';
 import { provisionalCdmRooms } from '../data/cdm-room-inventory';
 import { Button } from '../components/ui/Button';
+import { useConfirm } from '../components/ui/ConfirmDialog';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { InlineError } from '../components/ui/InlineError';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
@@ -65,6 +66,7 @@ export function BuildingsPage({ detail = false }: { detail?: boolean }) {
   );
   const [impact, setImpact] = useState<RestrictionImpact | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const [directory, setDirectory] = useState<'schedulable' | 'excluded'>('schedulable');
 
   useEffect(() => {
@@ -148,9 +150,14 @@ export function BuildingsPage({ detail = false }: { detail?: boolean }) {
       setNotice('Restriction saved.');
       setAttempt((value) => value + 1);
     });
-  const cancel = (item: SavedRestriction) => {
-    if (!window.confirm(`Cancel the restriction on ${roomName(item.room_id)}? The room becomes bookable again.`))
-      return;
+  const cancel = async (item: SavedRestriction) => {
+    const confirmed = await confirm({
+      title: 'Cancel this restriction?',
+      message: `${roomName(item.room_id)} becomes bookable again for the dated window. You can add a new restriction at any time.`,
+      confirmLabel: 'Cancel restriction',
+      cancelLabel: 'Keep restriction',
+    });
+    if (!confirmed) return;
     void run(async () => {
       await saveRestriction({
         id: item.id, room_id: item.room_id, dataset: item.dataset, starts_at: item.starts_at,
@@ -218,6 +225,7 @@ export function BuildingsPage({ detail = false }: { detail?: boolean }) {
     const active = (restrictions ?? []).filter((item) => item.status === 'active');
     return (
       <div className="admin-ops">
+        {confirmDialog}
         <PageHeader
           title="Buildings"
           meta={<span>Supplied campus inventory. Physical condition is not verified.</span>}
@@ -299,6 +307,7 @@ export function BuildingsPage({ detail = false }: { detail?: boolean }) {
 
   return (
     <div className="admin-ops">
+      {confirmDialog}
       <PageHeader
         title={building && rooms.length ? building : 'Building'}
         back={
