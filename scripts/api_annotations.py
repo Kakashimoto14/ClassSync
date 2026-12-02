@@ -145,6 +145,7 @@ SCHEDULING = {
     "GET /health": (HEALTH, "Liveness", "", ""),
     "POST /api/v1/timetables/review": (_A, "Dry-run every publication check", "", "review report"),
     "POST /api/v1/timetables/publish": (_A, "Publish a validated draft atomically", "", "publication receipt; 409"),
+    "POST /api/v1/timetables/late-students/{period}": (_A, "Show a late-enrolled student their section's published classes (audited; no regeneration)", "", "late-student receipt; 409, 422"),
     "GET /api/v1/timetables/history/{period}": (_A, "Publication history", "", "versions"),
     "GET /api/v1/timetables/audit/{period}": (_A, "Administrator activity", "", "events"),
     "GET /api/v1/timetables/periods": (MEMBER, "Periods visible to your role", "", "periods"),

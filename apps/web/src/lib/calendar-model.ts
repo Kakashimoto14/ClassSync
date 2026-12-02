@@ -1,3 +1,4 @@
+import { formatTime12h } from './time-format';
 export interface CalendarOccurrence {
   id: string;
   assignment_id: string;
@@ -52,10 +53,14 @@ export const calendarDateLabel = (value: string) =>
     day: 'numeric',
     month: 'short',
   });
-export const manilaTime = (value: string) =>
-  new Date(value).toLocaleTimeString('en', {
-    timeZone: 'Asia/Manila',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+export const manilaTime = (value: string) => {
+  const [hour, minute] = new Date(value)
+    .toLocaleTimeString('en', {
+      timeZone: 'Asia/Manila',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    })
+    .split(':');
+  return formatTime12h((Number(hour) % 24) * 60 + Number(minute));
+};

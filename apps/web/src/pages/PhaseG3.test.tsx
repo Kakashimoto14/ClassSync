@@ -260,7 +260,7 @@ describe('Gemini AI spotlight', () => {
     expect(
       screen.getByRole('heading', { name: 'Gemini AI Schedule Intelligence' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Deterministic Constraint Solver + Gemini')).toBeInTheDocument();
+    expect(screen.getByText('Every move is checked by the deterministic validator')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Run Gemini AI Campus Analysis' }));
     expect(screen.getByRole('status')).toHaveTextContent(

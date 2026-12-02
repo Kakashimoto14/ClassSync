@@ -204,6 +204,12 @@ export function ConflictCenterPage() {
         />
       )}
       {loading && <ClassSyncSkeleton layout="table" label="Loading saved timetables" />}
+      {!loading && id && !draft && !error && !listError && (
+        <section className="ws-card" aria-busy="true">
+          <p role="status">Loading the saved timetable and its academic snapshot…</p>
+          <ClassSyncSkeleton layout="table" rows={3} label="Loading the saved timetable" />
+        </section>
+      )}
       {!loading && !drafts.length && !error && !listError && (
         <section className="ws-card conflict-empty-state">
           <EmptyPanel
@@ -255,7 +261,7 @@ export function ConflictCenterPage() {
               {
                 label: 'Last check',
                 value: checkedAt
-                  ? checkedAt.toLocaleTimeString('en', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit' })
+                  ? checkedAt.toLocaleTimeString('en', { timeZone: 'Asia/Manila', hour: 'numeric', minute: '2-digit', hour12: true })
                   : '—',
                 hint: 'Manila time · independent validator',
               },
@@ -263,6 +269,18 @@ export function ConflictCenterPage() {
           />
 
           {checking && !result && <ClassSyncSkeleton layout="table" rows={3} label="Checking the timetable" />}
+          {!checking && !result && !checkError && (
+            <section className="ws-card conflict-ready">
+              <EmptyPanel
+                icon={CheckCircle2}
+                title="Ready to check this draft"
+                actions={<Button onClick={() => void check()}>Check for conflicts</Button>}
+              >
+                {assignmentCount} classes in “{draft.title}” will be validated against rooms,
+                instructors, sections, hours and workload. Nothing is changed or published.
+              </EmptyPanel>
+            </section>
+          )}
           {checkError && (
             <ErrorPanel
               title={checkError.title}

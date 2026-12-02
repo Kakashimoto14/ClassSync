@@ -27,6 +27,17 @@ SCHEMA = [
     """CREATE TRIGGER IF NOT EXISTS immutable_publication_delete
  BEFORE DELETE ON published_versions
  BEGIN SELECT RAISE(ABORT,'Publication history is retained'); END""",
+    """CREATE TABLE IF NOT EXISTS publication_late_enrollments (
+ tenant TEXT NOT NULL,dataset TEXT NOT NULL,period_id TEXT NOT NULL,revision INTEGER NOT NULL,
+ student_id TEXT NOT NULL,section_id TEXT NOT NULL,offering_ids TEXT NOT NULL,
+ actor TEXT NOT NULL,created_at TEXT NOT NULL,
+ PRIMARY KEY(tenant,dataset,period_id,revision,student_id))""",
+    """CREATE TRIGGER IF NOT EXISTS immutable_late_enrollment_update
+ BEFORE UPDATE ON publication_late_enrollments
+ BEGIN SELECT RAISE(ABORT,'Late enrollments are append-only'); END""",
+    """CREATE TRIGGER IF NOT EXISTS immutable_late_enrollment_delete
+ BEFORE DELETE ON publication_late_enrollments
+ BEGIN SELECT RAISE(ABORT,'Late enrollments are append-only'); END""",
     """CREATE TABLE IF NOT EXISTS publication_room_restrictions (
  tenant TEXT NOT NULL,dataset TEXT NOT NULL,id TEXT NOT NULL,payload TEXT NOT NULL,
  PRIMARY KEY(tenant,dataset,id))""",
@@ -54,6 +65,57 @@ class PublicationRepository(PublicationRules):
             (tenant, dataset, period),
         ).fetchone()
         return row[0] if row else 0
+
+    def late_students(self, db, tenant, dataset, period, revision):
+        rows = db.execute(
+            "SELECT student_id,offering_ids FROM publication_late_enrollments "
+            "WHERE tenant=? AND dataset=? AND period_id=? AND revision=?",
+            (tenant, dataset, period, revision),
+        ).fetchall()
+        return {row["student_id"]: set(json.loads(row["offering_ids"])) for row in rows}
+
+    def add_late_student(self, tenant, dataset, period, student_id, section_id, actor):
+        """Show one student their section's classes on the current published timetable.
+
+        Nothing in the published version changes: no session, room or instructor moves. The
+        addition applies only to the revision that is current now, so a later publication
+        (which reads the academic roster again) supersedes it.
+        """
+        with self.drafts.connection(write=True) as db:
+            revision = self.head(db, tenant, dataset, period)
+            rows = self.rows(db, tenant, dataset, period)
+            if not rows or rows[-1]["revision"] != revision:
+                raise DraftError(
+                    404, "not_published", "No timetable has been published for this period."
+                )
+            snapshot = self.decode(rows[-1])["draft"].input_snapshot
+            if all(section.id != section_id for section in snapshot.sections):
+                raise DraftError(
+                    422, "late_student_section", "That section is not on the published timetable."
+                )
+            offerings = sorted(o.id for o in snapshot.offerings if o.section_id == section_id)
+            if not offerings:
+                raise DraftError(
+                    422, "late_student_section", "That section has no published classes."
+                )
+            result = {
+                "student_id": student_id,
+                "revision": revision,
+                "offerings": len(offerings),
+            }
+            existing = set()
+            for enrollment in snapshot.enrollments:
+                if enrollment.student_id == student_id:
+                    existing |= set(enrollment.offering_ids)
+            late = self.late_students(db, tenant, dataset, period, revision)
+            if existing >= set(offerings) or student_id in late:
+                return {**result, "status": "already_visible"}
+            db.execute(
+                "INSERT INTO publication_late_enrollments VALUES (?,?,?,?,?,?,?,?,?)",
+                (tenant, dataset, period, revision, student_id, section_id,
+                 json.dumps(offerings), actor, now()),
+            )
+            return {**result, "status": "added"}
 
     def restrictions(self, db, tenant, dataset, events):
         rows = db.execute(

@@ -43,7 +43,9 @@ class HealthAdvice(BaseModel):
 
 
 def clock(minutes):
-    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+    """12-hour wall clock, e.g. 7:30 AM; ClassSync shows no 24-hour times."""
+    hour = minutes // 60 % 24
+    return f"{hour % 12 or 12}:{minutes % 60:02d} {'AM' if hour < 12 else 'PM'}"
 
 
 def section_label(section, programs):
@@ -59,8 +61,7 @@ def section_label(section, programs):
 def gap_minutes(sessions):
     ordered = sorted(sessions, key=lambda a: a.start)
     return sum(
-        max(0, right.start - left.end)
-        for left, right in zip(ordered, ordered[1:], strict=False)
+        max(0, right.start - left.end) for left, right in zip(ordered, ordered[1:], strict=False)
     )
 
 
@@ -305,9 +306,7 @@ def _option_facts(inputs, assignments, target, move, option_id):
         "instructor_minutes_that_day": move.end
         - move.start
         + sum(
-            a.end - a.start
-            for a in others
-            if a.teacher_id == move.teacher_id and a.day == move.day
+            a.end - a.start for a in others if a.teacher_id == move.teacher_id and a.day == move.day
         ),
     }
 

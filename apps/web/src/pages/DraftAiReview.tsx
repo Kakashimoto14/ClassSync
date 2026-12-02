@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ShieldCheck } from 'lucide-react';
+import { ArrowRight, ShieldCheck } from 'lucide-react';
+import { MetricStrip } from '../components/workspace/MetricStrip';
+import { SlideOverDrawer } from '../components/workspace/SlideOverDrawer';
 import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { FailureBanner } from '../components/ui/AlertBanner';
@@ -18,6 +20,7 @@ import {
 import {
   assignmentLabel,
   draftPath,
+  nextRevisionTitle,
   readableText,
   roomLabel,
   slotLabel,
@@ -58,16 +61,27 @@ const INSIGHTS = [
   },
 ];
 
+const REASONS: Record<string, string> = {
+  not_configured: 'Gemini is not configured on the server.',
+  invalid_model: 'The configured Gemini model name is not valid.',
+  provider_timeout: 'Gemini did not answer in time.',
+  provider_http_429: 'Gemini is rate limited right now.',
+  provider_quota_exhausted: 'The Gemini quota is exhausted for now.',
+  provider_key_invalid: 'Gemini rejected the server API key.',
+  provider_key_restricted: 'The Gemini API key is restricted from this server.',
+  provider_permission_denied: 'The Gemini API key lacks permission for this model.',
+  provider_model_not_found: 'The configured Gemini model was not found.',
+  provider_precondition_failed: 'Gemini is not available for this project or region.',
+  provider_invalid_argument: 'Gemini rejected the request format.',
+  provider_unavailable: 'Gemini could not be reached.',
+  invalid_response: 'Gemini’s answer did not match the validated options.',
+  failed_validation: 'Gemini’s move failed validation and was discarded.',
+  no_single_move: 'No single move exists, so a two-step search was used.',
+};
 function fallbackReason(code: string | null | undefined) {
-  if (code === 'not_configured' || code === 'invalid_model') return 'Gemini is not configured.';
-  if (code === 'provider_timeout') return 'Gemini did not answer in time.';
-  if (code === 'provider_http_429') return 'Gemini is rate limited right now.';
+  if (code && REASONS[code]) return REASONS[code];
   if (code?.startsWith('provider_http_'))
     return `Gemini refused the request (HTTP ${code.slice('provider_http_'.length)}).`;
-  if (code === 'provider_unavailable') return 'Gemini could not be reached.';
-  if (code === 'invalid_response') return 'Gemini’s answer did not match the validated options.';
-  if (code === 'failed_validation') return 'Gemini’s move failed validation and was discarded.';
-  if (code === 'no_single_move') return 'No single move exists, so a two-step search was used.';
   return 'Gemini was not used.';
 }
 
@@ -88,6 +102,17 @@ function RunBadge({ run }: { run: AiRun }) {
   );
 }
 
+function StatusPill({ run }: { run: AiRun | null }) {
+  if (!run) return <span className="ai-pill">Gemini + Validator</span>;
+  const live = run.source === 'gemini';
+  return (
+    <span className={`ai-pill ${live ? 'ai-pill--live' : 'ai-pill--fallback'}`}>
+      <span className="ai-pill__dot" aria-hidden="true" />
+      {live ? 'Live Gemini + Validator' : 'Deterministic Fallback'}
+    </span>
+  );
+}
+
 export function DraftAiReview({
   draft,
   focus = 'campus',
@@ -105,6 +130,8 @@ export function DraftAiReview({
   const [busy, setBusy] = useState<'health' | 'conflict' | 'apply' | null>(null);
   const [analysis, setAnalysis] = useState<ScheduleAnalysis | null>(null);
   const [moves, setMoves] = useState<{ target: Assignment; advice: MoveAdvice } | null>(null);
+  const [drawer, setDrawer] = useState(false);
+  const [expanded, setExpanded] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const [targetId, setTargetId] = useState('');
   const [error, setError] = useFailure();
@@ -154,6 +181,7 @@ export function DraftAiReview({
     if (!found) return;
     setTargetId(id);
     setAddressed(issue);
+    setDrawer(true);
     setMoves(null);
     setMoves({
       target: found,
@@ -191,7 +219,7 @@ export function DraftAiReview({
       );
       const saved = await saveDraftRevision(draft.id, {
         assignments: assignments.map((item) => changed.get(item.id) ?? item),
-        title: `${draft.title} · revised`,
+        title: nextRevisionTitle(draft.title),
         idempotency_key: crypto.randomUUID(),
       });
       navigate(draftPath(saved.id, 'academic'));
@@ -210,16 +238,20 @@ export function DraftAiReview({
   }
   const metrics = analysis
     ? [
-        ['Sessions', analysis.metrics.sessions],
-        ['Hard conflicts', analysis.metrics.hard_conflicts],
-        ['Room use', `${analysis.metrics.room_utilization_percent}%`],
-        [
-          'Faculty load',
-          `${analysis.metrics.faculty_load_min_hours}–${analysis.metrics.faculty_load_max_hours} h`,
-        ],
-        ['Section idle time', `${analysis.metrics.section_gap_minutes} min`],
+        { label: 'Sessions', value: analysis.metrics.sessions },
+        {
+          label: 'Hard conflicts',
+          value: analysis.metrics.hard_conflicts,
+          attention: analysis.metrics.hard_conflicts > 0,
+        },
+        { label: 'Room use', value: `${analysis.metrics.room_utilization_percent}%` },
+        {
+          label: 'Faculty load',
+          value: `${analysis.metrics.faculty_load_min_hours}–${analysis.metrics.faculty_load_max_hours} h`,
+        },
       ]
     : [];
+  const FINDINGS_SHOWN = 2;
   const insight = (finding: Finding) => (
     <li key={finding.id}>
       <strong>{finding.title}</strong>
@@ -232,7 +264,7 @@ export function DraftAiReview({
           aria-label={`Find a better slot: ${finding.title}`}
           onClick={() => void suggest(finding.assignment_id!, finding.title)}
         >
-          Find a better slot
+          Find a better slot <ArrowRight size={14} aria-hidden="true" />
         </Button>
       )}
     </li>
@@ -250,6 +282,7 @@ export function DraftAiReview({
       <AiSpotlight
         headingId="ai-review-heading"
         summary="Gemini reviews a campus summary and ranks fixes. The deterministic engine checks every move before you can apply it."
+        status={<StatusPill run={analysis?.ai ?? null} />}
         action={
           <Button loading={busy === 'health'} disabled={busy !== null} onClick={() => void analyze()}>
             {focus === 'conflicts' ? 'Get AI Conflict Fixes' : 'Run Gemini AI Campus Analysis'}
@@ -275,29 +308,42 @@ export function DraftAiReview({
       {analysis && (
         <section className="ai-block" aria-label="Whole-draft analysis">
           <RunBadge run={analysis.ai} />
-          <dl className="ai-metrics">
-            {metrics.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
+          <MetricStrip label="Campus summary" items={metrics} />
           <div className="ai-insights">
             {INSIGHTS.map((group) => {
               const found = analysis.findings.filter((item) => item.kind === group.kind);
+              const open = expanded.includes(group.kind);
+              const shown = open ? found : found.slice(0, FINDINGS_SHOWN);
               return (
                 <article
                   key={group.kind}
                   className={`ai-insight ai-insight--${group.kind}`}
                   aria-label={group.title}
                 >
-                  <h3>{group.title}</h3>
-                  <p className="ai-insight__figure">{group.figure(analysis.metrics)}</p>
+                  <h3>
+                    <span className="ai-insight__dot" aria-hidden="true" />
+                    {group.title}
+                  </h3>
+                  <p className="ai-insight__figure" data-numeric>
+                    {group.figure(analysis.metrics)}
+                  </p>
                   {found.length ? (
-                    <ul>{found.map(insight)}</ul>
+                    <ul>{shown.map(insight)}</ul>
                   ) : (
                     <p className="muted">{group.empty}</p>
+                  )}
+                  {found.length > FINDINGS_SHOWN && (
+                    <Button
+                      variant="ghost"
+                      aria-expanded={open}
+                      onClick={() =>
+                        setExpanded((list) =>
+                          open ? list.filter((k) => k !== group.kind) : [...list, group.kind],
+                        )
+                      }
+                    >
+                      {open ? 'Show fewer' : `Show ${found.length - FINDINGS_SHOWN} more`}
+                    </Button>
                   )}
                 </article>
               );
@@ -351,6 +397,20 @@ export function DraftAiReview({
 
       <FailureBanner failure={error} message={error ? readable(error.message) : undefined} />
 
+      {drawer && (busy === 'conflict' || moves) && (
+        <SlideOverDrawer
+          title="Better slot options"
+          eyebrow={moves ? readable(addressed) : 'Checking candidate moves'}
+          cancelLabel="Close"
+          busy={busy !== null}
+          wide
+          onClose={() => {
+            if (busy === 'apply') return;
+            setDrawer(false);
+            setMoves(null);
+          }}
+        >
+          {!moves && <p role="status">Checking candidate moves against every scheduling rule…</p>}
       {moves && (
         <section className="ai-block" aria-label="Suggested moves">
           <h3>{assignmentLabel(moves.target, input)}</h3>
@@ -405,6 +465,8 @@ export function DraftAiReview({
             ))}
           </div>
         </section>
+      )}
+        </SlideOverDrawer>
       )}
     </section>
   );

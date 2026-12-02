@@ -1,3 +1,4 @@
+import { isoTime12h } from '../../lib/time-format';
 import {
   previewContext,
   previewViewer,
@@ -35,7 +36,7 @@ export function StudentDashboard({
       <header className="student-dashboard__heading">
         <h1>Your day</h1>
         <p>
-          Sample day · {formatPreviewDate(reference)} · {reference.slice(11, 16)}
+          Sample day · {formatPreviewDate(reference)} · {isoTime12h(reference)}
         </p>
       </header>
       <div className="dashboard-columns">

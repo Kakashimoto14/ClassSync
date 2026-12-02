@@ -1,3 +1,4 @@
+import { formatTime12h } from '../lib/time-format';
 import { useRef, useState, type FormEvent } from 'react';
 import './academic-setup.css';
 import { Button } from '../components/ui/Button';
@@ -34,7 +35,7 @@ const roomTypeOptions = [
   ['special_activity', 'Special activity space'],
   ['athletic_space', 'Athletic space'],
 ] as const;
-const clock = (minute: number) => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+const clock = (minute: number) => formatTime12h(minute);
 const comma = (text: string) => text.split(',').map(v => v.trim()).filter(Boolean);
 const timeSlots = Array.from({ length: 48 }, (_, index) => index * 30);
 const endTimeSlots = [...timeSlots.slice(1), 1440];
@@ -79,7 +80,7 @@ export function WeeklyWindows({ label, value, onChange }: { label: string; value
     {rows.map((w, i) => <div className="academic-window" key={w.saved ? `${w.start}:${w.end}` : `new:${i}`}>
       <fieldset className="academic-day-options"><legend>Days · window {i + 1}</legend>{dayNames.map((day, dayIndex) => <label className={`academic-checkbox${w.days.includes(dayIndex) ? ' is-selected' : ''}`} key={day}><input type="checkbox" aria-label={`${label} ${day} ${i + 1}`} checked={w.days.includes(dayIndex)} onChange={e => updateGroup(i, current => ({ ...current, days: e.target.checked ? [...current.days, dayIndex] : current.days.filter(selected => selected !== dayIndex) }))}/>{day.slice(0, 3)}</label>)}</fieldset>
       <label>Start <span className="academic-field-indicator" aria-hidden="true">{w.days.length ? 'Required' : 'Optional'}</span><select aria-label={`${label} start ${i + 1}`} required={w.days.length > 0} value={w.start ?? ''} onChange={e => updateGroup(i, current => ({ ...current, start: e.target.value ? Number(e.target.value) : null }))}><option value="">Choose start time</option>{timeSlots.map(slot => <option key={slot} value={slot}>{clock(slot)}</option>)}</select></label>
-      <label>End <span className="academic-field-indicator" aria-hidden="true">{w.days.length ? 'Required' : 'Optional'}</span><select aria-label={`${label} end ${i + 1}`} required={w.days.length > 0} disabled={w.end === 1440} value={w.end ?? ''} onChange={e => updateGroup(i, current => ({ ...current, end: e.target.value ? Number(e.target.value) : null }))}><option value="">Choose end time</option>{endTimeSlots.map(slot => <option key={slot} value={slot}>{slot === 1440 ? '24:00 · midnight' : clock(slot)}</option>)}</select></label>
+      <label>End <span className="academic-field-indicator" aria-hidden="true">{w.days.length ? 'Required' : 'Optional'}</span><select aria-label={`${label} end ${i + 1}`} required={w.days.length > 0} disabled={w.end === 1440} value={w.end ?? ''} onChange={e => updateGroup(i, current => ({ ...current, end: e.target.value ? Number(e.target.value) : null }))}><option value="">Choose end time</option>{endTimeSlots.map(slot => <option key={slot} value={slot}>{slot === 1440 ? '12:00 AM · midnight' : clock(slot)}</option>)}</select></label>
       <Button type="button" variant="ghost" aria-label={`Remove ${label.toLowerCase()} window ${i + 1}`} onClick={() => w.saved ? onChange(value.filter(window => window.start !== w.start || window.end !== w.end)) : setDrafts(drafts.filter((_, draftIndex) => draftIndex !== i - grouped.length))}>Remove</Button>
       <label className="academic-checkbox"><input type="checkbox" aria-label={`${label} ends at midnight ${i + 1}`} checked={w.end === 1440} onChange={e => updateGroup(i, current => ({ ...current, end: e.target.checked ? 1440 : 720 }))}/>Ends at midnight</label>
       {w.start !== null && w.end !== null && w.end <= w.start && <p className="academic-field-error">End must be later than start.</p>}
@@ -119,6 +120,21 @@ function Patterns({ weekly, value, onChange }: { weekly: number | null; value: S
     <ul>{value.map((p, i) => <li key={`${p.id}:${i}`}>{p.durations.join(' + ')} min {p.distinct_days !== false && p.durations.length > 1 ? '· distinct days' : ''}<Button type="button" variant="ghost" onClick={() => onChange(value.filter((_, n) => n !== i))} aria-label={`Remove pattern ${p.durations.join(' plus ')}`}>Remove</Button></li>)}</ul>
     {(!value.length || (weekly !== null && value.some(p => p.durations.reduce((a, b) => a + b, 0) !== weekly))) && <p className="academic-field-error">Choose at least one pattern; each must total the required weekly minutes.</p>}
   </fieldset>;
+}
+
+const same = (a: string | null | undefined, b: string | null | undefined) =>
+  !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** A saved program, subject or offering with the same code or pairing, shown on its field. */
+function duplicateOf(record: AcademicRecord, snapshot: AcademicSnapshot, selfId?: string) {
+  const others = snapshot.records.map(entry => entry.record).filter(item => item.id !== selfId && item.kind === record.kind);
+  if (record.kind === 'programs' && others.some(item => item.kind === 'programs' && same(item.acronym, record.acronym)))
+    return { name: 'acronym', message: `A program with the acronym ${record.acronym.trim()} already exists. Edit it instead or use a different acronym.` };
+  if (record.kind === 'subjects' && others.some(item => item.kind === 'subjects' && same(item.code, record.code)))
+    return { name: 'code', message: `A subject with the code ${record.code.trim()} already exists. Edit it instead or use a different code.` };
+  if (record.kind === 'offerings' && others.some(item => item.kind === 'offerings' && item.subject_id === record.subject_id && item.section_id === record.section_id))
+    return { name: 'subject_id', message: 'This section already has an offering for this subject. Edit that offering instead.' };
+  return null;
 }
 
 function initialRecord(kind: AcademicKind, period: string): AcademicRecord {
@@ -209,6 +225,8 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
       const next = record.kind === 'constraints' ? { ...record, locked_assignments: locks, enrollments: appMode === 'institutional' ? record.enrollments ?? [] : JSON.parse(enrollments) } : record;
       if (next.kind === 'subjects' && next.required_weekly_minutes == null && !next.curriculum_version_id) { fields.reject([{ name: 'required_weekly_minutes', message: 'Enter required weekly contact minutes.' }]); return; }
       if (next.kind === 'subjects' && next.required_weekly_minutes != null && (!next.patterns?.length || next.patterns.some(p => p.durations.reduce((a, b) => a + b, 0) !== next.required_weekly_minutes))) { fields.reject([{ name: 'required_weekly_minutes', message: 'Allowed meeting patterns must total the required weekly contact minutes.' }]); return; }
+      const taken = duplicateOf(next, snapshot, existing?.record.id);
+      if (taken) { fields.reject([taken]); return; }
       onSaved(await saveAcademicRecord(snapshot.period.id, { expected_revision: existing?.revision ?? 0, record: next }));
     } catch (e) {
       // Rejections about a field belong on that field, not in a banner with a reload.

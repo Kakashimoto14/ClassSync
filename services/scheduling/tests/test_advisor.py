@@ -41,8 +41,7 @@ def test_advisor_validates_json_and_uses_ten_second_timeout(monkeypatch):
             captured["request"] = kwargs
 
             class Response:
-                def raise_for_status(self):
-                    return None
+                status_code = 200
 
                 async def aiter_bytes(self):
                     body = {
@@ -123,3 +122,88 @@ def test_advisor_provider_failures_are_clean(monkeypatch, failure):
     assert not result.available
     assert "timeout" not in result.message.lower()
     assert "test-secret" not in result.message
+
+
+ALLOWED_SCHEMA_KEYS = {"type", "properties", "items", "required", "minItems", "maxItems"}
+ALLOWED_TOP_LEVEL = {"systemInstruction", "contents", "generationConfig"}
+ALLOWED_GENERATION = {
+    "responseMimeType",
+    "responseSchema",
+    "temperature",
+    "maxOutputTokens",
+}
+
+
+def _schema_keys(node):
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key != "properties":
+                yield key
+            yield from _schema_keys(value if key != "properties" else list(value.values()))
+    elif isinstance(node, list):
+        for item in node:
+            yield from _schema_keys(item)
+
+
+@pytest.mark.parametrize("shape", ["conflict", "health"])
+def test_generate_content_payload_matches_google_contract(monkeypatch, shape):
+    sent = {}
+
+    class Client:
+        def __init__(self, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        def stream(self, method, url, **kwargs):
+            sent.update(kwargs)
+
+            class Response:
+                status_code = 200
+
+                async def aiter_bytes(self):
+                    yield b"{}"
+
+            @asynccontextmanager
+            async def context():
+                yield Response()
+
+            return context()
+
+    monkeypatch.setattr(advisor.httpx, "AsyncClient", Client)
+    asyncio.run(advisor._advise(Settings(), {"count": 1}, shape=shape))
+    payload = sent["json"]
+    assert set(payload) <= ALLOWED_TOP_LEVEL
+    assert payload["contents"][0]["role"] == "user"
+    assert set(payload["systemInstruction"]) == {"parts"}
+    config = payload["generationConfig"]
+    assert set(config) <= ALLOWED_GENERATION
+    assert config["responseMimeType"] == "application/json"
+    schema = config["responseSchema"]
+    assert schema["type"] == "OBJECT"
+    assert set(_schema_keys(schema)) <= ALLOWED_SCHEMA_KEYS
+    assert "additionalProperties" not in json.dumps(schema)
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "reason"),
+    [
+        (
+            400,
+            {"error": {"status": "INVALID_ARGUMENT", "details": [{"reason": "API_KEY_INVALID"}]}},
+            "provider_key_invalid",
+        ),
+        (400, {"error": {"status": "FAILED_PRECONDITION"}}, "provider_precondition_failed"),
+        (400, {"error": {"status": "INVALID_ARGUMENT"}}, "provider_invalid_argument"),
+        (404, {"error": {"status": "NOT_FOUND"}}, "provider_model_not_found"),
+        (429, {"error": {"status": "RESOURCE_EXHAUSTED"}}, "provider_quota_exhausted"),
+        (400, "not json", "provider_http_400"),
+    ],
+)
+def test_provider_rejections_get_a_specific_secret_free_reason(status, body, reason):
+    raw = body.encode() if isinstance(body, str) else json.dumps(body).encode()
+    assert advisor.provider_reason(status, raw) == reason

@@ -50,8 +50,68 @@ class ConflictAdvice(BaseModel):
     ai: AIRun | None = None
 
 
+# Google reports the real cause of a 400 in the response body (`error.status` and
+# `error.details[].reason`); the status code alone cannot tell a bad key from a bad model.
+PROVIDER_REASONS = {
+    "API_KEY_INVALID": "provider_key_invalid",
+    "API_KEY_HTTP_REFERRER_BLOCKED": "provider_key_restricted",
+    "API_KEY_IP_ADDRESS_BLOCKED": "provider_key_restricted",
+    "API_KEY_SERVICE_BLOCKED": "provider_key_restricted",
+    "RESOURCE_EXHAUSTED": "provider_quota_exhausted",
+    "FAILED_PRECONDITION": "provider_precondition_failed",
+    "NOT_FOUND": "provider_model_not_found",
+    "PERMISSION_DENIED": "provider_permission_denied",
+    "UNAUTHENTICATED": "provider_key_invalid",
+    "INVALID_ARGUMENT": "provider_invalid_argument",
+}
+
+
+def provider_reason(status_code: int, body: bytes) -> str:
+    """Map a Gemini error response to a stable, secret-free reason code."""
+    try:
+        error = json.loads(body).get("error", {})
+        candidates = [d.get("reason") for d in error.get("details", []) if isinstance(d, dict)]
+        candidates.append(error.get("status"))
+        message = str(error.get("message", "")).lower()
+    except (ValueError, AttributeError, TypeError):
+        candidates, message = [], ""
+    for candidate in candidates:
+        if candidate in PROVIDER_REASONS:
+            return PROVIDER_REASONS[candidate]
+    if "location is not supported" in message:
+        return "provider_precondition_failed"
+    return f"provider_http_{status_code}"
+
+
+class ProviderRejected(Exception):
+    def __init__(self, reason_code: str):
+        super().__init__(reason_code)
+        self.reason_code = reason_code
+
+
 def fallback(reason_code: str) -> AIRun:
     return AIRun(source="deterministic", reason_code=reason_code)
+
+
+def response_schema(shape: str) -> dict:
+    """Gemini `responseSchema` (OpenAPI subset) for the two advice shapes."""
+    text = {"type": "STRING"}
+    if shape == "conflict":
+        key, fields, size = "suggestions", {"option_id": text, "reason": text}, 3
+    else:
+        key, fields, size = "observations", {"finding_id": text, "rationale": text}, 5
+    return {
+        "type": "OBJECT",
+        "properties": {
+            key: {
+                "type": "ARRAY",
+                "minItems": 1,
+                "maxItems": size,
+                "items": {"type": "OBJECT", "properties": fields, "required": list(fields)},
+            }
+        },
+        "required": [key],
+    }
 
 
 async def _advise(
@@ -93,12 +153,17 @@ async def _advise(
         "minutes after midnight. Return JSON matching " + schema
     )
     payload = {
-        "system_instruction": {"parts": [{"text": system}]},
-        "contents": [{"parts": [{"text": json.dumps(prompt, separators=(",", ":"))}]}],
+        "systemInstruction": {"parts": [{"text": system}]},
+        "contents": [
+            {"role": "user", "parts": [{"text": json.dumps(prompt, separators=(",", ":"))}]}
+        ],
         "generationConfig": {
             "responseMimeType": "application/json",
+            # Only schema keys Google's `Schema` object defines (no additionalProperties).
+            "responseSchema": response_schema(shape),
             "temperature": 0.2,
-            "maxOutputTokens": 1024,
+            # Headroom for models that spend part of the budget on internal reasoning.
+            "maxOutputTokens": 4096,
         },
     }
     started = time.perf_counter()
@@ -111,12 +176,15 @@ async def _advise(
                 headers={"x-goog-api-key": key.get_secret_value()},
                 json=payload,
             ) as response:
-                response.raise_for_status()
                 chunks = bytearray()
                 async for chunk in response.aiter_bytes():
                     if len(chunks) + len(chunk) > 16 * 1024:
+                        if response.status_code >= 400:
+                            break
                         raise ValueError("provider response exceeds size limit")
                     chunks.extend(chunk)
+                if response.status_code >= 400:
+                    raise ProviderRejected(provider_reason(response.status_code, bytes(chunks)))
         text = json.loads(chunks)["candidates"][0]["content"]["parts"][0]["text"]
         value = json.loads(text)
         items = value.get("suggestions" if shape == "conflict" else "observations")
@@ -159,6 +227,8 @@ async def _advise(
             observations=observations,
             ai=ran,
         )
+    except ProviderRejected as error:
+        reason_code, failure_type = error.reason_code, type(error).__name__
     except httpx.HTTPStatusError as error:
         reason_code = f"provider_http_{error.response.status_code}"
         failure_type = type(error).__name__

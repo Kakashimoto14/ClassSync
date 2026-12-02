@@ -12,6 +12,7 @@ import { appMode } from '../config/runtime-config';
 import { PageHeader } from '../components/layout/PageHeader';
 import { CommandBar } from '../components/layout/CommandBar';
 import { MetaDetails } from '../components/layout/MetaDetails';
+import { useToast } from '../components/workspace/Toast';
 
 const PeriodLifecycleControls = lazy(() =>
   import('./PeriodLifecycleControls').then((module) => ({ default: module.PeriodLifecycleControls })),
@@ -26,6 +27,12 @@ const addLabels: Record<AcademicKind, string> = {
   resources: 'Add resource',
   constraints: 'Configure scheduling rules',
 };
+
+const quickLabels = {
+  programs: 'New program',
+  subjects: 'New subject',
+  offerings: 'New subject offering',
+} as const;
 
 function recordSummary(record: AcademicSnapshot['records'][number]['record']): string {
   if (record.kind === 'subjects') {
@@ -82,6 +89,10 @@ export function AcademicPeriodSetup({
   notices?: ReactNode;
 }) {
   const [activeKind, setActiveKind] = useState<AcademicKind>('programs');
+  const [toast, toaster] = useToast();
+  const editingExisting = snapshot.records.find(
+    (entry) => entry.record.kind === editingKind && entry.record.id === editing,
+  );
   const [progress, setProgress] = useState({ done: 0, total: 8 });
   const onProgress = useCallback((done: number, total: number) => setProgress({ done, total }), []);
 
@@ -120,7 +131,25 @@ export function AcademicPeriodSetup({
         </Suspense>
       )}
 
-      <h2 className="academic-setup__quick">Quick record editing</h2>
+      <section className="academic-setup__add" aria-label="Add to this academic year">
+        <div>
+          <h2 className="academic-setup__quick">Build this academic year</h2>
+          <p className="muted">
+            Add programs, subjects and subject offerings here. New records appear in the lists
+            and menus below as soon as they are saved.
+          </p>
+        </div>
+        <div className="academic-setup__add-actions">
+          {(['programs', 'subjects', 'offerings'] as const).map((kind) => (
+            <Button key={kind} variant="secondary" onClick={() => {
+              setActiveKind(kind);
+              onEdit(kind, 'new');
+            }}>
+              {quickLabels[kind]}
+            </Button>
+          ))}
+        </div>
+      </section>
       <nav className="academic-setup__jump" aria-label="Academic setup areas">
         {academicTabs.map((tab) => (
           <button
@@ -138,13 +167,12 @@ export function AcademicPeriodSetup({
       <div className="academic-setup__grid">
         {academicTabs.filter((tab) => tab.kind === activeKind).map((tab) => {
           const entries = snapshot.records.filter((entry) => entry.record.kind === tab.kind);
-          const currentEditor = editing !== null && editingKind === tab.kind;
+          const currentEditor = false;
           const allCatalogProgramsSaved =
             tab.kind === 'programs' &&
             suppliedAcademicProgramCatalog.every((program) =>
               entries.some((entry) => entry.record.id === program.id),
             );
-          const existing = entries.find((entry) => entry.record.id === editing);
           return (
             <section
               className={`academic-setup-card${currentEditor ? ' academic-setup-card--editing' : ''}`}
@@ -161,17 +189,7 @@ export function AcademicPeriodSetup({
                 </StatusBadge>
               </header>
 
-              {currentEditor ? (
-                <AcademicRecordEditor
-                  key={`${snapshot.period.id}:${tab.kind}:${editing}`}
-                  kind={tab.kind}
-                  snapshot={snapshot}
-                  existing={existing}
-                  onCancel={onCancel}
-                  onReload={onReload}
-                  onSaved={onSaved}
-                />
-              ) : (
+              {(
                 <>
                   {entries.length ? (
                     <ul className="academic-setup-card__records">
@@ -202,7 +220,6 @@ export function AcademicPeriodSetup({
                   <div className="academic-setup-card__actions">
                     <Button
                       variant="secondary"
-                      disabled={allCatalogProgramsSaved}
                       onClick={() =>
                         onEdit(
                           tab.kind,
@@ -211,7 +228,7 @@ export function AcademicPeriodSetup({
                       }
                     >
                       {allCatalogProgramsSaved
-                        ? 'All supplied programs added'
+                        ? 'Add a custom program'
                         : tab.kind === 'constraints' && entries.length
                           ? 'Edit scheduling rules'
                           : addLabels[tab.kind]}
@@ -229,6 +246,25 @@ export function AcademicPeriodSetup({
           );
         })}
       </div>
+      {editing !== null && (
+        <AcademicRecordEditor
+          key={`${snapshot.period.id}:${editingKind}:${editing}`}
+          drawer
+          kind={editingKind}
+          snapshot={snapshot}
+          existing={editingExisting}
+          onCancel={onCancel}
+          onReload={onReload}
+          onSaved={(next) => {
+            onSaved(next);
+            toast({
+              title: editingExisting ? 'Record updated' : `${addLabels[editingKind].replace(/^Add /, '')} added`,
+              detail: 'It is available in the lists and menus on this page.',
+            });
+          }}
+        />
+      )}
+      {toaster}
       <MetaDetails summary="Revision and data notes">
         <p>Revision {snapshot.period.revision}</p>
         {note && <p>{note}</p>}

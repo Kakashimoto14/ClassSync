@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { getActivePeriod, setActivePeriod } from '../lib/active-period';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -231,13 +232,17 @@ function AcademicGenerationPage() {
     selectablePeriods(client.getQueryData(periodsKey(authority)) as never),
   );
   const [periods, setPeriods] = useState<AcademicPeriod[]>(cached?.periods ?? []),
-    [period, setPeriod] = useState(search.get('period') ?? readWorkspace('administrator').period);
+    [period, setPeriod] = useState(
+      search.get('period') || getActivePeriod() || readWorkspace('administrator').period,
+    );
   const [checked, setChecked] = useState<AcademicReadiness | null>(null),
     [result, setResult] = useState<GenerationResult | null>(null);
   const [error, setError] = useState(''),
     [loading, setLoading] = useState(!cached),
     [busy, setBusy] = useState(false),
     [retry, setRetry] = useState(0),
+    [readinessError, setReadinessError] = useState(''),
+    [readinessTry, setReadinessTry] = useState(0),
     [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'idle'>('idle');
   const drafts = useAppQuery({
     ...draftsQuery(authority),
@@ -271,18 +276,20 @@ function AcademicGenerationPage() {
     if (!period || !schedulingSandboxEnabled) return;
     let ignore = false;
     setChecked(null);
+    setReadinessError('');
     checkAcademicReadiness(period)
       .then((v) => {
         if (!ignore) setChecked(v);
       })
       .catch((e) => {
-        if (!ignore) setError(e.message);
+        if (!ignore) setReadinessError(e instanceof Error ? e.message : 'Readiness could not be checked.');
       });
+    setActivePeriod(period);
     rememberWorkspace('administrator', { ...readWorkspace('administrator'), period });
     return () => {
       ignore = true;
     };
-  }, [period, retry]);
+  }, [period, retry, readinessTry]);
   useEffect(() => {
     if (result) heading.current?.focus();
   }, [result]);
@@ -332,7 +339,13 @@ function AcademicGenerationPage() {
       <PageHeader
         title="Generate a weekly timetable"
         meta={
-          <span>{checked?.inputs?.synthetic ? 'Sample data' : 'Local academic records'}</span>
+          <span>
+            {checked?.inputs?.synthetic
+              ? 'Sample data'
+              : appMode === 'institutional'
+                ? 'Institutional academic records'
+                : 'Local academic records'}
+          </span>
         }
         actions={
           <Link className="button button--secondary" to="/admin/schedule-manager/drafts?source=academic">
@@ -409,6 +422,29 @@ function AcademicGenerationPage() {
             </Link>
           </section>
         )}
+        {period && !checked && !readinessError && (
+          <section
+            className="ux-readiness readiness-loading"
+            aria-label="Academic readiness"
+            aria-busy="true"
+          >
+            <div className="ux-section-heading">
+              <h2>Readiness</h2>
+              <StatusBadge tone="neutral">Checking…</StatusBadge>
+            </div>
+            <p role="status">Checking sections, offerings, faculty and classrooms for this period…</p>
+            <ClassSyncSkeleton layout="kpis" label="Checking readiness" />
+          </section>
+        )}
+        {period && !checked && readinessError && (
+          <div className="readiness-error">
+            <InlineError
+              title="Couldn't check readiness"
+              message={readinessError}
+              onRetry={() => setReadinessTry((n) => n + 1)}
+            />
+          </div>
+        )}
         {checked && <ReadinessSummary checked={checked} />}
         <Button
           variant={result ? 'secondary' : 'primary'}
@@ -474,9 +510,11 @@ function AcademicGenerationPage() {
           // A failed generation is not a failed read, so it says so.
           title={checked ? "Couldn't generate the timetable" : "Couldn't load scheduling data"}
           message={error}
+          retryLabel={checked?.ready ? 'Retry generation' : 'Retry'}
           onRetry={() => {
             setError('');
-            setRetry((n) => n + 1);
+            if (checked?.ready) void generate();
+            else setRetry((n) => n + 1);
           }}
         />
       )}

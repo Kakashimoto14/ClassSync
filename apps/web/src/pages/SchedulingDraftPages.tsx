@@ -17,7 +17,8 @@ const schedulingWorkspaceEnabled = appMode === 'institutional' || schedulingSand
 import { SchedulingTimetable } from './SchedulingTimetable';
 import {
   assignmentLabel,
-  clockLabel,
+  nextRevisionTitle,
+  clockValue24,
   DAY_NAMES,
   draftPath,
   readableText,
@@ -181,7 +182,6 @@ function DraftDetailContent({
   const [retry, setRetry] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
-  const [editTarget, setEditTarget] = useState<{ id: string; request: number } | null>(null);
   const editable = source === 'academic' && appMode === 'institutional';
   useEffect(() => {
     if (!schedulingWorkspaceEnabled) return;
@@ -261,13 +261,18 @@ function DraftDetailContent({
             key={draft.id}
             input={draft.input_snapshot}
             result={draft.generation_result}
-            onEdit={
+            detail={
               editable
-                ? (id) => setEditTarget((current) => ({ id, request: (current?.request ?? 0) + 1 }))
+                ? (id) => (
+                    <DraftAssignmentEditor
+                      draft={draft}
+                      target={{ id, request: 1 }}
+                      onSaved={(value) => navigate(draftPath(value.id, 'academic'))}
+                    />
+                  )
                 : undefined
             }
           />
-          {editable && <DraftAssignmentEditor draft={draft} target={editTarget} onSaved={(value) => navigate(draftPath(value.id, 'academic'))} />}
           <PublicationPanel draft={draft} source={source} />
           {source === 'academic' && draft.input_snapshot.synthetic && (
             <Link
@@ -330,7 +335,7 @@ function DraftAssignmentEditor({
   const [selectedId, setSelectedId] = useState(assignments[0]?.id ?? '');
   const [room, setRoom] = useState(assignments[0]?.room_id ?? '');
   const [day, setDay] = useState(assignments[0]?.day ?? 0);
-  const [start, setStart] = useState(assignments[0] ? clockLabel(assignments[0].start) : '08:00');
+  const [start, setStart] = useState(assignments[0] ? clockValue24(assignments[0].start) : '08:00');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useFailure();
   const selected = assignments.find((item) => item.id === selectedId);
@@ -340,13 +345,15 @@ function DraftAssignmentEditor({
     setSelectedId(id);
     setRoom(assignment.room_id);
     setDay(assignment.day);
-    setStart(clockLabel(assignment.start));
+    setStart(clockValue24(assignment.start));
   }
   useEffect(() => {
     if (!target) return;
     select(target.id);
     section.current?.scrollIntoView?.({ block: 'start' });
-    picker.current?.focus({ preventScroll: true });
+    // After the drawer has placed its own focus, so the class picker is where focus lands.
+    const focus = window.setTimeout(() => picker.current?.focus({ preventScroll: true }), 0);
+    return () => window.clearTimeout(focus);
     // Each card click is a new request, even for the same session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target]);
@@ -361,7 +368,7 @@ function DraftAssignmentEditor({
     try {
       const value = await saveDraftRevision(draft.id, {
         assignments: changed,
-        title: `${draft.title} · revised`,
+        title: nextRevisionTitle(draft.title),
         idempotency_key: crypto.randomUUID(),
       });
       onSaved(value);

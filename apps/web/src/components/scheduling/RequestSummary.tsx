@@ -1,3 +1,4 @@
+import { isoTime12h } from '../../lib/time-format';
 import { Link } from 'react-router-dom';
 import type { PreviewRequest, ScheduleOccurrence } from '../../data/schedule-preview';
 import { formatPreviewDate, formatTimeRange } from '../../lib/schedule-preview';
@@ -51,7 +52,7 @@ export function RequestSummary({
       {compact && assignment && <p className="request-summary__reason">{request.reason}</p>}
       {!compact && (
         <small>
-          Updated {formatPreviewDate(request.updatedAt)} · {request.updatedAt.slice(11, 16)}
+          Updated {formatPreviewDate(request.updatedAt)} · {isoTime12h(request.updatedAt)}
         </small>
       )}
       {link && (

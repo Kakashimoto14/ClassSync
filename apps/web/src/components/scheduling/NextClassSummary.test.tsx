@@ -12,7 +12,7 @@ describe('next class presentation', () => {
       />,
     );
     expect(screen.getByText('Database Management Systems')).toBeInTheDocument();
-    expect(screen.getByText('10:00–11:30')).toBeInTheDocument();
+    expect(screen.getByText('10:00 AM–11:30 AM')).toBeInTheDocument();
     expect(screen.getByText('SCI-218')).toBeInTheDocument();
     expect(screen.getByText(/Science Building/)).toBeInTheDocument();
     expect(

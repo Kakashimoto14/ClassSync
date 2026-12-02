@@ -44,6 +44,7 @@ from .advisor import ConflictAdvice, ConflictPrompt
 from .authorization import configured_scheduling
 from .catalog import catalogs, synthetic_scenario
 from .classroom_requests import router as classroom_requests_router
+from .conflict_text import explain
 from .draft_repository import DraftError, DraftRepository, calendar_review_allowed
 from .engine import generate_week
 from .facility_issues import router as facility_issues_router
@@ -343,15 +344,13 @@ def revise_draft(draft_id: str, body: ReviseDraftRequest, request: Request):
     inputs = current.input_snapshot
     validation = validate_timetable(inputs, assignments)
     if not validation.valid or len(validation.coverage) != len(inputs.offerings):
+        # A plain string survives the gateway's public-error filter; a dict became a generic
+        # "could not be completed" message and hid what the Administrator had to change.
         raise HTTPException(
             422,
-            {
-                "code": "schedule_conflict",
-                "message": (
-                    "The proposed revision has conflicts or incomplete instructional coverage."
-                ),
-                "validation": validation.model_dump(mode="json"),
-            },
+            explain(inputs, assignments, validation.conflicts)
+            if validation.conflicts
+            else "Not saved. The revision leaves some classes without their required meeting time.",
         )
     result = current.generation_result.model_copy(
         update={

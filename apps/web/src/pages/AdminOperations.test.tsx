@@ -92,7 +92,7 @@ describe('buildings and restrictions', () => {
     open();
     vi.mocked(operations.saveRestriction).mockResolvedValue({ ...restriction, status: 'cancelled' });
     expect(await screen.findByText('Repairs')).toBeInTheDocument();
-    expect(screen.getByText('2026-09-07 08:00 to 2026-09-07 10:00')).toBeInTheDocument();
+    expect(screen.getByText('2026-09-07 8:00 AM to 2026-09-07 10:00 AM')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: `Restrict ${excluded.name}` })).not.toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Excluded spaces' })).getByText(excluded.name))
       .toBeInTheDocument();

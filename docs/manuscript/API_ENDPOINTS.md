@@ -74,7 +74,7 @@ Content-Type: application/json
 | --- | --- | --- |
 | gateway | 8000 | 84 |
 | academic | 8001 | 25 |
-| scheduling | 8002 | 55 |
+| scheduling | 8002 | 56 |
 | notification | 8003 | 5 |
 
 ## Gateway (public)
@@ -234,6 +234,7 @@ Content-Type: application/json
 | GET | `/api/v1/timetables/issues` | List facility issue reports | Teacher (own records) or Administrator | - | issues |
 | POST | `/api/v1/timetables/issues` | Report a room or equipment issue | Teacher | IssueInput | issue |
 | POST | `/api/v1/timetables/issues/{issue_id}/transition` | Triage an issue | Administrator | Transition | issue; 409, 422 |
+| POST | `/api/v1/timetables/late-students/{period}` | Show a late-enrolled student their section's published classes (audited; no regeneration) | Administrator (verified again by this service) | LateStudent, `dataset` | late-student receipt; 409, 422 |
 | GET | `/api/v1/timetables/periods` | Periods visible to your role | Active member (any role) | - | periods |
 | POST | `/api/v1/timetables/publish` | Publish a validated draft atomically | Administrator (verified again by this service) | PublicationCommand | publication receipt; 409 |
 | GET | `/api/v1/timetables/reports/{period}` | Utilisation and load report | Administrator | - | report |
@@ -284,9 +285,9 @@ Content-Type: application/json
 | Preferences | - | `calendar_view`, `compact` |
 | RevokeMembership | `expected_revision` | - |
 | StudentClaim | `student_id` | - |
-| StudentPasswordCompletion | `student_id`, `challenge_id`, `password`, `turnstile_token` | - |
+| StudentPasswordCompletion | `student_id`, `challenge_id` | `password`, `turnstile_token` |
 | StudentPasswordLogin | `student_id`, `password`, `turnstile_token` | - |
-| StudentVerification | `student_id`, `challenge_id`, `code`, `turnstile_token` | - |
+| StudentVerification | `student_id`, `challenge_id`, `code` | `turnstile_token` |
 | StudentVerificationChallenge | `student_id`, `turnstile_token` | - |
 | TurnstileInput | `token` | - |
 
@@ -331,6 +332,7 @@ Content-Type: application/json
 | HealthAdvice | `available`, `message`, `ai`, `metrics` | `findings` |
 | HealthResponse | `service` | `status`, `version` |
 | IssueInput | `id`, `room_id`, `category`, `description` | `period_id`, `occurrence_id`, `occurrence_date` |
+| LateStudent | `student_id`, `section_id` | - |
 | ObjectiveWeights | - | `idle_gaps`, `daily_balance`, `preferences`, `building_changes`, `disruption`, `room_balance`, `specialized_rooms`, `shift_compactness`, `faculty_rest` |
 | Offering | `id`, `subject_id`, `subject_name`, `section_id` | `subject_code`, `activity_type`, `eligible_teacher_ids`, `eligible_room_ids`, `required_weekly_minutes`, `patterns`, `required_room_type`, `required_equipment`, `minimum_capacity`, `allowed_buildings` |
 | PasswordResetEmail | `email`, `reset_url` | - |

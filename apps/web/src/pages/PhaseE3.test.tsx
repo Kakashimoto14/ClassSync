@@ -97,7 +97,7 @@ describe('Up Next hero', () => {
   it('gives a Teacher one solid action and prefilled follow-ups', () => {
     show(<RoleScheduleWorkspace role="teacher" dashboard />);
     const card = screen.getByRole('article', { name: 'Next teaching assignment' });
-    expect(card).toHaveTextContent('13:00–14:30');
+    expect(card).toHaveTextContent('1:00 PM–2:30 PM');
     expect(card).toHaveTextContent('Room A');
     expect(card).toHaveTextContent('Section A');
     expect(solid(card).map((item) => item.textContent)).toEqual(['Request room change']);

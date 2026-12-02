@@ -1,3 +1,4 @@
+import { isoTime12h } from './time-format';
 import type {
   PreviewRequest,
   ScheduleOccurrence,
@@ -157,7 +158,7 @@ export function formatPreviewDate(date: string): string {
 }
 
 export function formatTimeRange(item: ScheduleOccurrence): string {
-  const start = item.startsAt.slice(11, 16),
-    end = item.endsAt.slice(11, 16);
+  const start = isoTime12h(item.startsAt),
+    end = isoTime12h(item.endsAt);
   return `${start}–${end}${item.startsAt.slice(0, 10) === item.endsAt.slice(0, 10) ? '' : ` (${formatPreviewDate(item.endsAt)})`}`;
 }

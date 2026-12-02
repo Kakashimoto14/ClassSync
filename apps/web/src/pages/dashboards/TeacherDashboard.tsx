@@ -1,3 +1,4 @@
+import { isoTime12h } from '../../lib/time-format';
 import { Link } from 'react-router-dom';
 import {
   previewContext,
@@ -44,7 +45,7 @@ export function TeacherDashboard({
         title="Your teaching day"
         meta={
           <span>
-            Sample day · {formatPreviewDate(reference)} · {reference.slice(11, 16)}
+            Sample day · {formatPreviewDate(reference)} · {isoTime12h(reference)}
           </span>
         }
       />
