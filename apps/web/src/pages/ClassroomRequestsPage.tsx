@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Inbox, Search } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
@@ -14,6 +15,13 @@ import { useScheduleWorkspace } from '../lib/use-schedule-workspace';
 import { periodLabel } from '../lib/workspace-context';
 import type { CalendarOccurrence } from '../lib/calendar-model';
 import { AlertBanner, FailureBanner } from '../components/ui/AlertBanner';
+import { useConfirm } from '../components/ui/ConfirmDialog';
+import { SlideOverDrawer } from '../components/workspace/SlideOverDrawer';
+import { WorkspaceSelect } from '../components/workspace/WorkspaceSelect';
+import { FilterChips } from '../components/workspace/FilterChips';
+import { StatusPill } from '../components/workspace/StatusPill';
+import { EmptyPanel, ErrorPanel, WorkspaceHeader } from '../components/workspace/Panels';
+import { useToast } from '../components/workspace/Toast';
 import { useFailure } from '../lib/failure';
 import { useFieldErrors } from '../lib/field-errors';
 
@@ -222,10 +230,12 @@ export function ClassroomRequestsPage({
       });
     return () => controller.abort();
   }, [role, reload, create, detail, detailId, setError]);
+  /** Returns the confirmation text on success and null when the decision was not confirmed. */
   const decide = async (
     request: ClassroomRequest,
     decision: 'approved' | 'rejected' | 'fulfilled',
-  ) => {
+    note = notes[request.id] ?? '',
+  ): Promise<string | null> => {
     setBusy(true);
     setError('');
     setNotice('');
@@ -237,7 +247,7 @@ export function ClassroomRequestsPage({
           method: 'POST',
           body: {
             expected_revision: request.revision,
-            ...(decision === 'fulfilled' ? {} : { decision, note: notes[request.id] ?? '' }),
+            ...(decision === 'fulfilled' ? {} : { decision, note }),
           },
         },
       );
@@ -245,11 +255,12 @@ export function ClassroomRequestsPage({
         (current) =>
           current?.map((row) => (row.id === request.id ? { ...row, ...updated } : row)) ?? null,
       );
-      setNotice(
+      const message =
         updated.status === 'fulfilled'
           ? 'Classroom change published. The Teacher and affected students see the updated room.'
-          : stateLabel[updated.status],
-      );
+          : stateLabel[updated.status];
+      setNotice(message);
+      return message;
     } catch (failure) {
       setError(
         failure instanceof Error
@@ -258,6 +269,7 @@ export function ClassroomRequestsPage({
       );
       // A conflict may have appeared since the last check; refresh the live status.
       setRecheck((value) => value + 1);
+      return null;
     } finally {
       setBusy(false);
     }
@@ -269,7 +281,12 @@ export function ClassroomRequestsPage({
   );
   const unavailable = detail && (missing || (requests !== null && !shown?.length));
   const campus = role === 'administrator';
-  const header = (
+  const header = campus && !detail ? (
+    <WorkspaceHeader
+      title="Requests and issue reports"
+      description="Teacher classroom changes and facility reports awaiting a decision."
+    />
+  ) : (
     <PageHeader
       title={detail ? 'Classroom request' : campus ? 'Requests and issue reports' : 'Classroom requests'}
       meta={
@@ -295,6 +312,24 @@ export function ClassroomRequestsPage({
       ))}
     </div>
   );
+  if (campus && !detail && !issuesTab)
+    return (
+      <section className="ws-page admin-requests triage" aria-busy={busy}>
+        {header}
+        {tabs}
+        <AdminRequestsBoard
+          requests={requests}
+          loadError={loadError}
+          error={error}
+          notice={notice}
+          busy={busy}
+          recheck={recheck}
+          review={params.get('review') ?? ''}
+          onReload={() => setReload((value) => value + 1)}
+          decide={decide}
+        />
+      </section>
+    );
   if (issuesTab)
     return (
       <section className="admin-requests triage">
@@ -442,6 +477,378 @@ export function ClassroomRequestsPage({
         );
       })}
     </section>
+  );
+}
+
+const ALL_STATUSES = 'all';
+const statusOrder = ['pending', 'approved', 'rejected', 'fulfilled'] as const;
+
+/** Administrator list: scan, filter, then review one request in a drawer without losing the list. */
+function AdminRequestsBoard({
+  requests,
+  loadError,
+  error,
+  notice,
+  busy,
+  recheck,
+  review,
+  onReload,
+  decide,
+}: {
+  requests: ClassroomRequest[] | null;
+  loadError: string;
+  error: ReturnType<typeof useFailure>[0];
+  notice: string;
+  busy: boolean;
+  recheck: number;
+  review: string;
+  onReload: () => void;
+  decide: (
+    request: ClassroomRequest,
+    decision: 'approved' | 'rejected' | 'fulfilled',
+    note?: string,
+  ) => Promise<string | null>;
+}) {
+  const [status, setStatus] = useState<string>(ALL_STATUSES);
+  const [query, setQuery] = useState('');
+  const [openId, setOpenId] = useState(review);
+  const [note, setNote] = useState('');
+  const [check, setCheck] = useState<Preflight | null>(null);
+  const [confirm, confirmDialog] = useConfirm();
+  const [toast, toaster] = useToast();
+  const counts = useMemo(
+    () =>
+      Object.fromEntries(
+        statusOrder.map((key) => [key, requests?.filter((item) => item.status === key).length ?? 0]),
+      ) as Record<(typeof statusOrder)[number], number>,
+    [requests],
+  );
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = (requests ?? []).filter((item) => {
+    if (status !== ALL_STATUSES && item.status !== status) return false;
+    if (!words.length) return true;
+    const text =
+      `${item.context.class.subject.code} ${item.context.class.subject.name} ${item.context.class.section.name} ${item.context.class.room.name} ${item.context.proposed_room.name}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+  const opened = requests?.find((item) => item.id === openId);
+  const filters = [
+    ...(status !== ALL_STATUSES
+      ? [
+          {
+            key: 'status',
+            label: 'Status',
+            value: stateLabel[status as keyof typeof stateLabel],
+            onClear: () => setStatus(ALL_STATUSES),
+          },
+        ]
+      : []),
+    ...(query.trim()
+      ? [{ key: 'q', label: 'Search', value: query.trim(), onClear: () => setQuery('') }]
+      : []),
+  ];
+  const clearAll = () => {
+    setStatus(ALL_STATUSES);
+    setQuery('');
+  };
+  const close = () => {
+    setOpenId('');
+    setNote('');
+    setCheck(null);
+  };
+  const moveText = (item: ClassroomRequest) =>
+    `${item.context.class.room.name} → ${item.context.proposed_room.name}`;
+  const noteReady = note.trim().length >= 3;
+  const blocked = ['conflict', 'stale'].includes(check?.state ?? '');
+
+  async function approve(item: ClassroomRequest) {
+    const ok = await confirm({
+      title: 'Publish this classroom change?',
+      message: (
+        <>
+          {item.context.class.subject.code} · {item.context.class.section.name} moves from{' '}
+          {item.context.class.room.name} to {item.context.proposed_room.name} on{' '}
+          {item.context.class.date}. The teacher and affected students see the new room as soon as
+          this is published.
+        </>
+      ),
+      confirmLabel: 'Approve and publish change',
+      tone: 'primary',
+    });
+    if (!ok) return;
+    const message = await decide(item, 'approved', note);
+    if (message) {
+      toast({ title: 'Decision recorded', detail: message });
+      close();
+    }
+  }
+  async function decline(item: ClassroomRequest) {
+    const ok = await confirm({
+      title: 'Decline this request?',
+      message: (
+        <>
+          The teacher sees “Not approved” with your note. The published room stays{' '}
+          {item.context.class.room.name}. The teacher can submit a new request.
+        </>
+      ),
+      confirmLabel: 'Decline request',
+      cancelLabel: 'Keep reviewing',
+    });
+    if (!ok) return;
+    const message = await decide(item, 'rejected', note);
+    if (message) {
+      toast({ title: 'Request declined', detail: message });
+      close();
+    }
+  }
+  async function fulfil(item: ClassroomRequest) {
+    const message = await decide(item, 'fulfilled');
+    if (message) {
+      toast({ title: 'Change confirmed', detail: message });
+      close();
+    }
+  }
+
+  return (
+    <>
+      <div className="ws-card ws-card--flush">
+        <div className="ws-toolbar" style={{ padding: '16px 20px 8px' }}>
+          <WorkspaceSelect
+            label="Request status"
+            value={status}
+            onChange={setStatus}
+            options={[
+              { value: ALL_STATUSES, label: `All requests (${requests?.length ?? 0})` },
+              ...statusOrder.map((key) => ({
+                value: key,
+                label: `${stateLabel[key]} (${counts[key]})`,
+              })),
+            ]}
+          />
+          <label className="ws-search">
+            <Search size={16} aria-hidden="true" />
+            <span className="visually-hidden">Search requests</span>
+            <input
+              type="search"
+              placeholder="Search by subject, section or room"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <div className="ws-toolbar__end">
+            <Button variant="secondary" onClick={onReload} disabled={busy}>
+              Reload requests
+            </Button>
+          </div>
+        </div>
+        <div style={{ padding: '0 20px 12px' }}>
+          <FilterChips
+            filters={filters}
+            onClearAll={clearAll}
+            count={requests ? `${shown.length} of ${requests.length} requests` : undefined}
+          />
+        </div>
+
+        {loadError && (
+          <div style={{ padding: '0 20px 16px' }}>
+            <ErrorPanel
+              title="Couldn't load classroom requests"
+              message={loadError}
+              fix="No request was changed. Retry to load the current list."
+              onRetry={onReload}
+            />
+          </div>
+        )}
+        {!requests && !loadError && (
+          <ClassSyncSkeleton layout="rows" label="Loading classroom requests" />
+        )}
+        {requests?.length === 0 && (
+          <EmptyPanel icon={Inbox} title="No classroom requests yet">
+            When a teacher asks for a different room for a published class, it appears here for you
+            to review.
+          </EmptyPanel>
+        )}
+        {requests && requests.length > 0 && !shown.length && (
+          <EmptyPanel
+            icon={Search}
+            title="No requests match this status"
+            actions={
+              <Button variant="secondary" onClick={clearAll}>
+                Clear all filters
+              </Button>
+            }
+          >
+            Your filters hide all {requests.length} requests.
+          </EmptyPanel>
+        )}
+        {shown.length > 0 && (
+          <div className="ws-table-wrap">
+            <table className="ws-table" aria-label="Classroom requests">
+              <thead>
+                <tr>
+                  <th scope="col">Class</th>
+                  <th scope="col">Section</th>
+                  <th scope="col">Room change</th>
+                  <th scope="col">Class date</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">
+                    <span className="visually-hidden">Action</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((item) => (
+                  <tr key={item.id}>
+                    <td data-label="Class">
+                      <div className="ws-cell-title">
+                        <strong className="ws-code">{item.context.class.subject.code}</strong>
+                        <small>{item.context.class.subject.name}</small>
+                      </div>
+                    </td>
+                    <td data-label="Section">{item.context.class.section.name}</td>
+                    <td data-label="Room change">{moveText(item)}</td>
+                    <td data-label="Class date" className="ws-code">
+                      {item.context.class.date}
+                    </td>
+                    <td data-label="Status">
+                      <StatusPill tone={stateTone[item.status]}>{stateLabel[item.status]}</StatusPill>
+                    </td>
+                    <td data-label="">
+                      <Button
+                        variant="secondary"
+                        className="ws-row-action"
+                        aria-label={`${item.status === 'pending' ? 'Review' : 'View'} request for ${item.context.class.subject.code}`}
+                        onClick={() => setOpenId(item.id)}
+                      >
+                        {item.status === 'pending' ? 'Review' : 'View'}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+      <FailureBanner failure={error} />
+      {notice && (
+        <p className="visually-hidden" role="status">
+          {notice}
+        </p>
+      )}
+      {toaster}
+      {confirmDialog}
+      {opened && (
+        <SlideOverDrawer
+          title={`${opened.context.class.subject.code} · classroom change`}
+          eyebrow={
+            <StatusPill tone={stateTone[opened.status]}>{stateLabel[opened.status]}</StatusPill>
+          }
+          onClose={close}
+          cancelLabel={
+            opened.status === 'pending' || opened.status === 'approved' ? 'Cancel' : 'Close'
+          }
+          busy={busy}
+          primary={
+            opened.status === 'pending' ? (
+              <Button
+                loading={busy}
+                disabled={busy || blocked || !noteReady}
+                onClick={() => void approve(opened)}
+              >
+                Approve and publish change
+              </Button>
+            ) : opened.status === 'approved' ? (
+              <Button loading={busy} disabled={busy} onClick={() => void fulfil(opened)}>
+                Confirm published change
+              </Button>
+            ) : undefined
+          }
+        >
+          <dl className="ws-facts">
+            <div>
+              <dt>Class</dt>
+              <dd>
+                <span className="ws-code">{opened.context.class.subject.code}</span> ·{' '}
+                {opened.context.class.subject.name}
+              </dd>
+            </div>
+            <div>
+              <dt>Section</dt>
+              <dd>{opened.context.class.section.name}</dd>
+            </div>
+            <div>
+              <dt>Class date</dt>
+              <dd className="ws-code">{opened.context.class.date}</dd>
+            </div>
+            <div>
+              <dt>Requested</dt>
+              <dd>{moment(opened.created_at)}</dd>
+            </div>
+            <div>
+              <dt>Reason</dt>
+              <dd>{opened.reason}</dd>
+            </div>
+            {opened.decision_note && (
+              <div>
+                <dt>Decision</dt>
+                <dd>{opened.decision_note}</dd>
+              </div>
+            )}
+          </dl>
+          {opened.status === 'pending' && (
+            <>
+              <RequestPreflight
+                requestId={opened.id}
+                move={moveText(opened)}
+                auto
+                refresh={recheck}
+                onResult={setCheck}
+              />
+              <div className="ws-field">
+                <label htmlFor={`note-${opened.id}`}>
+                  Decision note for {opened.context.class.subject.code}
+                </label>
+                <textarea
+                  id={`note-${opened.id}`}
+                  maxLength={1000}
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                  aria-describedby={`note-help-${opened.id}`}
+                />
+                <small id={`note-help-${opened.id}`}>
+                  Required, at least 3 characters. The teacher sees this note with the decision.
+                </small>
+              </div>
+              {blocked && (
+                <p className="ws-callout ws-callout--danger" role="status">
+                  Approval is unavailable while the live check reports a conflict or an
+                  out-of-date request. You can still decline.
+                </p>
+              )}
+              <div>
+                <Button
+                  variant="danger"
+                  disabled={busy || !noteReady}
+                  onClick={() => void decline(opened)}
+                >
+                  Decline request
+                </Button>
+              </div>
+            </>
+          )}
+          {opened.status === 'approved' && opened.draft_id && (
+            <Link
+              className="button button--secondary"
+              to={`/admin/schedule-manager/drafts/${encodeURIComponent(opened.draft_id)}?source=academic&request=${opened.id}`}
+            >
+              Review classroom change
+            </Link>
+          )}
+          <StatusHistory request={opened} />
+        </SlideOverDrawer>
+      )}
+    </>
   );
 }
 

@@ -9,6 +9,8 @@ import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { ClassSessionDetails } from '../components/scheduling/ClassSessionDetails';
 import { RoomSlotChecker } from '../components/rooms/RoomSlotChecker';
 import { BuildingChips } from '../components/rooms/BuildingChips';
+import { AdminRoomsDirectory } from './AdminRoomsDirectory';
+import { WorkspaceHeader } from '../components/workspace/Panels';
 import { PageHeader } from '../components/layout/PageHeader';
 import { CommandBar, CommandField } from '../components/layout/CommandBar';
 import type { UserRole } from '../types/ui';
@@ -56,37 +58,46 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
   const current = w.records.find((item) => item.id === selected);
   return (
     <section className="student-rooms-page page-view" aria-busy={w.loading || directory.loading}>
-      <PageHeader
-        title={detail ? (room?.name ?? 'Room details') : 'Rooms'}
-        meta={
-          <span>
-            Published university room information. Check a time to see which rooms have a published
-            class.
-          </span>
-        }
-      />
+      {role === 'administrator' && !detail ? (
+        <WorkspaceHeader
+          title="Rooms"
+          description="Published university room information. Check a time to see which rooms have a published class."
+        />
+      ) : (
+        <PageHeader
+          title={detail ? (room?.name ?? 'Room details') : 'Rooms'}
+          meta={
+            <span>
+              Published university room information. Check a time to see which rooms have a published
+              class.
+            </span>
+          }
+        />
+      )}
+      {!(role === 'administrator' && !detail) && (
       <CommandBar label="Room filters">
-        <CommandField label="Academic period">
-          <select value={w.context.period} onChange={(e) => w.change({ period: e.target.value })}>
-            {!w.periods.length && <option value="">No published term</option>}
-            {w.periods.map((period) => (
-              <option key={period.id} value={period.id}>
-                {period.title}
-              </option>
-            ))}
-          </select>
-        </CommandField>
-        {!detail && (
-          <CommandField label="Search rooms" wide>
-            <input
-              type="search"
-              placeholder="Search rooms or buildings"
-              value={query}
-              onChange={(e) => change('q', e.target.value)}
-            />
+          <CommandField label="Academic period">
+            <select value={w.context.period} onChange={(e) => w.change({ period: e.target.value })}>
+              {!w.periods.length && <option value="">No published term</option>}
+              {w.periods.map((period) => (
+                <option key={period.id} value={period.id}>
+                  {period.title}
+                </option>
+              ))}
+            </select>
           </CommandField>
-        )}
-      </CommandBar>
+          {!detail && (
+            <CommandField label="Search rooms" wide>
+              <input
+                type="search"
+                placeholder="Search rooms or buildings"
+                value={query}
+                onChange={(e) => change('q', e.target.value)}
+              />
+            </CommandField>
+          )}
+        </CommandBar>
+      )}
       {w.error || directory.error ? (
         <div role="alert" className="workspace-card">
           <h2>Room information unavailable</h2>
@@ -155,6 +166,26 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
             <p>This room is not in your permitted current directory.</p>
           )}
         </>
+      ) : role === 'administrator' ? (
+        <AdminRoomsDirectory
+          rooms={directory.rooms}
+          records={w.records}
+          period={w.context.period}
+          periodOptions={w.periods.map((period) => ({ value: period.id, label: period.title }))}
+          onPeriod={(value) => w.change({ period: value })}
+          building={building}
+          query={query}
+          onFilter={(key, value) => change(key, value)}
+          roomPath={(id) => path(base + '/rooms/detail', id)}
+        >
+          <RoomSlotChecker
+            role={role}
+            period={w.context.period}
+            initialDate={w.date}
+            building={building}
+            onBuildings={setSlotBuildings}
+          />
+        </AdminRoomsDirectory>
       ) : (
         <>
           <BuildingChips

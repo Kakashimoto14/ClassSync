@@ -68,15 +68,15 @@ describe('Phase E shell', () => {
   it('styles the active item with a 3px crimson bar and a soft pill', () => {
     const css = sheet('components/layout/app-shell.css');
     expect(css).toMatch(/\.nav-item--active::before \{[^}]*width: 3px;[^}]*var\(--brand-crimson\)/);
-    expect(css).toMatch(/\.nav-item--active,\n\.nav-item--active:hover \{\n {2}background: var\(--brand-crimson-soft\)/);
+    expect(css).toMatch(/\.nav-item--active,\n\.nav-item--active:hover \{\n {2}background: var\(--brand-crimson-wash\)/);
   });
 
-  it('puts the breadcrumb, time zone, page switcher and account menu in the top bar', () => {
+  it('puts the breadcrumb, time zone, quick-jump search and account menu in the top bar', () => {
     shell('/admin/schedule-manager/drafts/abc');
     const bar = within(screen.getByRole('banner'));
     expect(bar.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
     expect(bar.getByText('Asia/Manila · PHT')).toBeInTheDocument();
-    expect(bar.getByRole('button', { name: 'Open page menu' })).toBeInTheDocument();
+    expect(bar.getByRole('button', { name: 'Search pages' })).toBeInTheDocument();
     expect(bar.getByText('Administrator Workspace', { selector: 'summary' })).toBeInTheDocument();
     expect(within(screen.getByRole('main')).queryByRole('navigation')).not.toBeInTheDocument();
   });

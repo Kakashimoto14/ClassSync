@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AcademicManagementPage } from './AcademicManagementPage';
@@ -61,17 +61,21 @@ describe('Institute and Program filters on setup tabs', () => {
     expect(screen.getByText(/Computing Fundamentals/)).toBeInTheDocument();
     expect(screen.getByText(/Opportunity Seeking/)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Institute'), { target: { value: 'IBE' } });
+    const choose = (field: string, option: RegExp | string) => {
+      fireEvent.click(screen.getByRole('combobox', { name: field }));
+      fireEvent.click(screen.getByRole('option', { name: option }));
+    };
+    choose('Institute', 'IBE');
     expect(screen.queryByText(/Computing Fundamentals/)).not.toBeInTheDocument();
     expect(screen.getByText(/Opportunity Seeking/)).toBeInTheDocument();
-    // Program choices follow the selected institute.
-    const program = screen.getByLabelText('Program');
-    expect([...(program as HTMLSelectElement).options].map((o) => o.text)).toEqual([
-      'All programs', 'BSE',
-    ]);
+    // The filter is named in a chip, and program choices follow the selected institute.
+    expect(screen.getByRole('button', { name: 'Remove filter Institute: IBE' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('combobox', { name: 'Program' }));
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent)).toEqual(['All programs', 'BSE']);
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Program' }), { key: 'Escape' });
 
-    fireEvent.change(screen.getByLabelText('Institute'), { target: { value: 'all' } });
-    fireEvent.change(screen.getByLabelText('Program'), { target: { value: 'bsit' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    choose('Program', 'BSIT');
     expect(screen.getByText(/Computing Fundamentals/)).toBeInTheDocument();
     expect(screen.queryByText(/Opportunity Seeking/)).not.toBeInTheDocument();
   });

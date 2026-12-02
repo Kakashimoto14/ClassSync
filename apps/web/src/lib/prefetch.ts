@@ -15,6 +15,8 @@ export function warmTabs(client: Warm[0], member: Warm[1], event?: { target?: Ev
   // Pointer movement inside one link repeats the event; act on each destination once in a row.
   if (target && (!path || path === last)) return;
   last = path ?? '';
+  // The page's own code is fetched too, so the click that follows is instant.
+  if (path) void import('./route-chunks').then((chunks) => chunks.preloadRoute(path)).catch(() => undefined);
   const run = () =>
     void import('./prefetch-tabs')
       .then((tabs) => tabs.prefetchTabs(client, member, path ?? undefined))

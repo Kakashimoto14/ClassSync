@@ -8,6 +8,8 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { CommandBar, CommandField } from '../components/layout/CommandBar';
 import { MetaDetails } from '../components/layout/MetaDetails';
 import { AcademicRecordTable } from './AcademicRecordTable';
+import { WorkspaceSelect } from '../components/workspace/WorkspaceSelect';
+import { FilterChips } from '../components/workspace/FilterChips';
 import './academic-setup.css';
 import {
   checkAcademicReadiness,
@@ -312,6 +314,24 @@ function ManagementContent({
   const verifiedRooms = schedulableRooms.filter((entry) => entry.record.kind === 'resources' && entry.record.condition === 'operational' && entry.record.type_verified && entry.record.capacity_verified && entry.record.availability_verified).length;
   const excludedRooms = all.filter((entry) => entry.record.kind === 'resources' && excludedCatalogIds.has(entry.record.id));
   const roomsNeedingVerification = schedulableRooms.filter((entry) => entry.record.kind === 'resources' && entry.record.condition !== 'maintenance' && !(entry.record.condition === 'operational' && entry.record.type_verified && entry.record.capacity_verified && entry.record.availability_verified));
+  const yearName = (year: number) => `${year}${year === 1 ? 'st' : year === 2 ? 'nd' : year === 3 ? 'rd' : 'th'} Year`;
+  const activeFilters = [
+    ...(instituteFilter !== 'all' ? [{ key: 'institute', label: 'Institute', value: instituteFilter, onClear: () => { setInstituteFilter('all'); setProgramFilter('all'); setPage(0); } }] : []),
+    ...(programFilter !== 'all' ? [{ key: 'program', label: 'Program', value: programChoices.find((p) => p.id === programFilter)?.acronym ?? programFilter, onClear: () => { setProgramFilter('all'); setPage(0); } }] : []),
+    ...(yearFilter !== 'all' ? [{ key: 'year', label: 'Year level', value: yearName(Number(yearFilter)), onClear: () => { setYearFilter('all'); setPage(0); } }] : []),
+    ...(sectionFilter !== 'all' ? [{ key: 'section', label: 'Section', value: (() => { const found = sections.find((x) => x.kind === 'sections' && x.id === sectionFilter); return found && snapshot ? academicLabel(found, snapshot) : sectionFilter; })(), onClear: () => { setSectionFilter('all'); setPage(0); } }] : []),
+    ...(recordFilter !== 'all' ? [{ key: 'status', label: 'Status', value: recordFilter === 'active' ? 'Active' : 'Inactive', onClear: () => { setRecordFilter('all'); setPage(0); } }] : []),
+    ...(recordSearch.trim() ? [{ key: 'q', label: 'Search', value: recordSearch.trim(), onClear: () => { setRecordSearch(''); setPage(0); } }] : []),
+  ];
+  const clearFilters = () => {
+    setInstituteFilter('all');
+    setProgramFilter('all');
+    setYearFilter('all');
+    setSectionFilter('all');
+    setRecordFilter('all');
+    setRecordSearch('');
+    setPage(0);
+  };
   const visible = matching.slice(page * 20, page * 20 + 20);
   const editRecord = snapshot?.records.find(
     (e) => e.record.kind === editingKind && e.record.id === editing,
@@ -672,28 +692,6 @@ function ManagementContent({
                 setNotice('Academic record saved. Existing drafts are unchanged.');
               }}
             />
-          ) : editing !== null ? (
-            <AcademicRecordEditor
-              key={`${periodId}:${editingKind}:${editing}`}
-              kind={editingKind}
-              snapshot={snapshot}
-              existing={editRecord}
-              onCancel={() => setEditing(null)}
-              onReload={() => {
-                setEditing(null);
-                setSnapshot(null);
-                setLoading(true);
-                setError('');
-                markAcademicWrite();
-                setRetry((n) => n + 1);
-              }}
-              onSaved={(next) => {
-                setSnapshot(next);
-                setEditing(null);
-                setChecked(null);
-                setNotice('Academic record saved. Existing drafts are unchanged.');
-              }}
-            />
           ) : (
             <section className="academic-records" aria-label={`${current.label} records`}>
               <CommandBar label={`${current.label} filters`}>
@@ -702,43 +700,47 @@ function ManagementContent({
                   <input type="search" value={recordSearch} placeholder={`Search ${current.label.toLowerCase()}`} onChange={(e) => { setRecordSearch(e.target.value); setPage(0); }} />
                 </CommandField>
                 {scopedKinds.includes(kind) && <>
-                  <CommandField label="Institute">
-                    <select value={instituteFilter} onChange={(e) => { setInstituteFilter(e.target.value); setProgramFilter('all'); setPage(0); }}>
-                      <option value="all">All institutes</option>
-                      {INSTITUTES.map((code) => <option key={code} value={code}>{code}</option>)}
-                    </select>
-                  </CommandField>
-                  <CommandField label="Program">
-                    <select value={programFilter} onChange={(e) => { setProgramFilter(e.target.value); setPage(0); }}>
-                      <option value="all">All programs</option>
-                      {programChoices.map((p) => <option key={p.id} value={p.id}>{p.acronym}</option>)}
-                    </select>
-                  </CommandField>
+                  <WorkspaceSelect
+                    label="Institute"
+                    value={instituteFilter}
+                    options={[{ value: 'all', label: 'All institutes' }, ...INSTITUTES.map((code) => ({ value: code, label: code }))]}
+                    onChange={(value) => { setInstituteFilter(value); setProgramFilter('all'); setPage(0); }}
+                  />
+                  <WorkspaceSelect
+                    label="Program"
+                    value={programFilter}
+                    options={[{ value: 'all', label: 'All programs' }, ...programChoices.map((p) => ({ value: p.id, label: p.acronym }))]}
+                    onChange={(value) => { setProgramFilter(value); setPage(0); }}
+                  />
                 </>}
                 {['subjects', 'sections', 'offerings'].includes(kind) && (
-                  <CommandField label="Year level">
-                    <select value={yearFilter} onChange={(e) => { setYearFilter(e.target.value as typeof yearFilter); setPage(0); }}>
-                      <option value="all">All years</option>
-                      {[1, 2, 3, 4].map((year) => <option key={year} value={year}>{year}{year === 1 ? 'st' : year === 2 ? 'nd' : year === 3 ? 'rd' : 'th'} Year</option>)}
-                    </select>
-                  </CommandField>
+                  <WorkspaceSelect
+                    label="Year level"
+                    value={yearFilter}
+                    options={[{ value: 'all', label: 'All years' }, ...[1, 2, 3, 4].map((year) => ({ value: String(year), label: yearName(year) }))]}
+                    onChange={(value) => { setYearFilter(value as typeof yearFilter); setPage(0); }}
+                  />
                 )}
                 {kind === 'offerings' && (
-                  <CommandField label="Section">
-                    <select value={sectionFilter} onChange={(e) => { setSectionFilter(e.target.value); setPage(0); }}>
-                      <option value="all">All sections</option>
-                      {sections.map((section) => section.kind === 'sections' && <option key={section.id} value={section.id}>{academicLabel(section, snapshot!)}</option>)}
-                    </select>
-                  </CommandField>
+                  <WorkspaceSelect
+                    label="Section"
+                    value={sectionFilter}
+                    options={[{ value: 'all', label: 'All sections' }, ...sections.flatMap((section) => section.kind === 'sections' ? [{ value: section.id, label: academicLabel(section, snapshot!) }] : [])]}
+                    onChange={(value) => { setSectionFilter(value); setPage(0); }}
+                  />
                 )}
-                <CommandField label="Record status">
-                  <select value={recordFilter} onChange={(e) => { setRecordFilter(e.target.value as typeof recordFilter); setPage(0); }}>
-                    <option value="all">All records</option>
-                    <option value="active">Active records</option>
-                    <option value="inactive">Inactive records</option>
-                  </select>
-                </CommandField>
+                <WorkspaceSelect
+                  label="Record status"
+                  value={recordFilter}
+                  options={[{ value: 'all', label: 'All records' }, { value: 'active', label: 'Active records' }, { value: 'inactive', label: 'Inactive records' }]}
+                  onChange={(value) => { setRecordFilter(value as typeof recordFilter); setPage(0); }}
+                />
               </CommandBar>
+              <FilterChips
+                filters={activeFilters}
+                onClearAll={clearFilters}
+                count={`${matching.length} ${current.label.toLowerCase()}`}
+              />
               {kind === 'resources' && (
                 <div className="section-bar">
                   <p role="status" className="academic-record-count">{verifiedRooms}/{schedulableRooms.length} schedulable rooms ready · {excludedRooms.length} excluded spaces preserved</p>
@@ -791,6 +793,30 @@ function ManagementContent({
               )}
             </section>
           )}
+          {!setupLanding && editing !== null && (
+<AcademicRecordEditor
+              drawer
+              key={`${periodId}:${editingKind}:${editing}`}
+              kind={editingKind}
+              snapshot={snapshot}
+              existing={editRecord}
+              onCancel={() => setEditing(null)}
+              onReload={() => {
+                setEditing(null);
+                setSnapshot(null);
+                setLoading(true);
+                setError('');
+                markAcademicWrite();
+                setRetry((n) => n + 1);
+              }}
+              onSaved={(next) => {
+                setSnapshot(next);
+                setEditing(null);
+                setChecked(null);
+                setNotice('Academic record saved. Existing drafts are unchanged.');
+              }}
+            />
+          )}
           <p
             role="status"
             tabIndex={-1}
@@ -804,7 +830,7 @@ function ManagementContent({
             <>
               <Link
                 className="text-action"
-                to={`/admin/dashboard?period=${encodeURIComponent(periodId)}#stage-0`}
+                to={`/admin/academic?period=${encodeURIComponent(periodId)}#stage-0`}
               >
                 Term calendar (Stage 0)
               </Link>

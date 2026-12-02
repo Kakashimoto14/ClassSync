@@ -17,6 +17,8 @@
   --brand-crimson: #991b2e;
   --brand-crimson-hover: #7f1525;
   --brand-crimson-soft: #fdf2f4;
+  /* Active navigation: an 8% wash of the brand red behind the 3px accent bar. */
+  --brand-crimson-wash: rgb(153 27 46 / 8%);
   --on-brand: #ffffff;
 
   --ink-primary: #18181b;
@@ -68,7 +70,8 @@
   /* Display face for workspace titles, Inter for dense UI text, mono for codes and times. */
   --font-display: 'Bricolage Grotesque Variable', Inter, ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Consolas, monospace;
-  --sidebar-width: 240px;
+  --sidebar-width: 256px;
+  --sidebar-rail-width: 64px;
   --header-height: 56px;
   --bottom-nav-height: 64px;
 }

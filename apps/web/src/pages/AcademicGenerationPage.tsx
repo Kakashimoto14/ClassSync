@@ -325,7 +325,7 @@ function AcademicGenerationPage() {
     <div className="ux-generation-flow scheduling-page" aria-busy={busy}>
       <Link
         className="page-header__back"
-        to={`/admin/dashboard${period ? `?period=${encodeURIComponent(period)}` : ''}#stage-5`}
+        to={`/admin/academic${period ? `?period=${encodeURIComponent(period)}` : ''}#stage-5`}
       >
         Stage 5 · Guided stages
       </Link>

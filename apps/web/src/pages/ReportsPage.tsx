@@ -3,13 +3,12 @@ import type { AcademicPeriod } from '../lib/academic-api';
 import { loadSchedulingReport, type SchedulingReport } from '../lib/admin-operations-api';
 import { downloadCsv, toCsv, type CsvValue } from '../lib/csv';
 import { Button } from '../components/ui/Button';
-import { InlineError } from '../components/ui/InlineError';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { DataTable, type Column } from '../components/ui/DataTable';
 import { Meter } from '../components/ui/Meter';
-import { PageHeader } from '../components/layout/PageHeader';
-import { CommandBar, CommandField } from '../components/layout/CommandBar';
-import { KpiStrip } from '../components/layout/KpiStrip';
+import { WorkspaceHeader, ErrorPanel } from '../components/workspace/Panels';
+import { MetricStrip } from '../components/workspace/MetricStrip';
+import { WorkspaceSelect } from '../components/workspace/WorkspaceSelect';
 import { MetaDetails } from '../components/layout/MetaDetails';
 import './admin-operations.css';
 import { LiveRoomStatus } from './LiveRoomStatus';
@@ -99,6 +98,7 @@ export function ReportsPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [view, setView] = useState<'rooms' | 'faculty' | 'programs'>('rooms');
 
   const client = useAppQueryClient();
   const authority = useAuthorityKey();
@@ -149,41 +149,45 @@ export function ReportsPage({
   const slug = report?.period.id.slice(0, 8) ?? 'period';
 
   return (
-    <div className="admin-ops">
-      <PageHeader
+    <div className="ws-page admin-ops">
+      <WorkspaceHeader
         title={title}
-        meta={
-          report && (
+        description={
+          report ? (
             <span role="status">
               {report.published
                 ? `Published revision ${report.published.revision} of this period.`
                 : 'This period has no published timetable, so its faculty loads and class counts are empty.'}
             </span>
+          ) : (
+            'Room use, faculty load and program distribution for one academic period.'
           )
         }
+        actions={
+          <>
+            <WorkspaceSelect
+              label="Academic period"
+              value={periodId}
+              options={periods.map((period) => ({
+                value: period.id,
+                label: `${period.title}${period.archived_at ? ' (Archived)' : ''}`,
+              }))}
+              placeholder={periods.length ? 'Choose a period' : 'No periods saved'}
+              disabled={!periods.length}
+              onChange={setPeriodId}
+            />
+            <Button variant="secondary" disabled={loading} onClick={() => setAttempt((value) => value + 1)}>
+              Refresh report
+            </Button>
+          </>
+        }
       />
-      <CommandBar label="Report period">
-        <CommandField label="Academic period" wide>
-          <select value={periodId} onChange={(event) => setPeriodId(event.target.value)}>
-            {!periods.length && <option value="">No periods saved</option>}
-            {periods.map((period) => (
-              <option key={period.id} value={period.id}>
-                {period.title}{period.archived_at ? ' (Archived)' : ''}
-              </option>
-            ))}
-          </select>
-        </CommandField>
-        <div className="command-bar__end">
-          <Button variant="secondary" disabled={loading} onClick={() => setAttempt((value) => value + 1)}>
-            Refresh report
-          </Button>
-        </div>
-      </CommandBar>
       {loading && <ClassSyncSkeleton label="Loading report" />}
       {error && (
-        <InlineError
+        <ErrorPanel
           title={periodId ? "Couldn't load the report" : "Couldn't load academic periods"}
           message={error}
+          fix="Nothing was changed. Retry to load the current figures."
           onRetry={() => {
             setError('');
             setAttempt((value) => value + 1);
@@ -193,16 +197,17 @@ export function ReportsPage({
       {report && utilization && <LiveRoomStatus key={report.period.id} report={report} />}
       {report && (
         <>
-          <KpiStrip
+          <MetricStrip
             label="Report summary"
             items={[
-              { label: 'Schedulable rooms', value: report.rooms.length },
+              { label: 'Schedulable rooms', value: report.rooms.length, hint: `${report.buildings.length} buildings` },
               {
                 label: 'Overall room utilization',
                 value: share(available ? Math.round((booked * 1000) / available) / 10 : null),
+                hint: `${hours(booked)} of ${hours(available)} hours`,
               },
-              { label: 'Instructors', value: report.faculty.length },
-              { label: 'Scheduled sections', value: report.sections.length },
+              { label: 'Instructors', value: report.faculty.length, hint: 'With a record this period' },
+              { label: 'Scheduled sections', value: report.sections.length, hint: 'With a published class' },
             ]}
           />
           <MetaDetails summary="How utilization is calculated">
@@ -219,8 +224,18 @@ export function ReportsPage({
           </MetaDetails>
         </>
       )}
+      {report && !utilization && (
+        <div className="segmented" role="group" aria-label="Report view">
+          {([['rooms', 'Rooms'], ['faculty', 'Faculty'], ['programs', 'Programs and sections']] as const).map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {report && (
         <>
+          {(utilization || view === 'rooms') && <>
           <ReportTable
             title="Utilization by building"
             file={`utilization-buildings-${slug}.csv`}
@@ -248,9 +263,10 @@ export function ReportsPage({
             ])}
             empty="No rooms to summarize."
           />
+          </>}
           {!utilization && (
             <>
-              <ReportTable
+              {view === 'faculty' && <ReportTable
                 title="Faculty weekly load"
                 file={`faculty-load-${slug}.csv`}
                 header={['Instructor', 'Status', 'Weekly hours', 'Maximum hours', 'Load', 'Sessions']}
@@ -263,7 +279,8 @@ export function ReportsPage({
                   member.sessions,
                 ])}
                 empty="No faculty records in this period."
-              />
+              />}
+              {view === 'programs' && <>
               <ReportTable
                 title="Institute distribution"
                 file={`institutes-${slug}.csv`}
@@ -294,6 +311,7 @@ export function ReportsPage({
                 ])}
                 empty="Publish a timetable to see section days."
               />
+              </>}
             </>
           )}
         </>

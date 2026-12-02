@@ -1,6 +1,6 @@
-import { useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
-import { Bell, ChevronDown, LogOut, Menu, Search, Settings, UserRound } from 'lucide-react';
+import { Bell, ChevronDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, UserRound } from 'lucide-react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useDevelopmentRole } from '../../auth/useDevelopmentRole';
 import {
@@ -19,6 +19,10 @@ import { capabilities } from '../../config/runtime-config';
 import { previewProfiles } from '../../data/preview-profiles';
 import { useUniversitySession } from '../../auth/university-session-context';
 
+// The quick-jump palette is a workspace chunk, fetched on first use rather than with the shell.
+const QuickJump = lazy(() =>
+  import('../workspace/QuickJump').then((module) => ({ default: module.QuickJump })),
+);
 const roleNames = { student: 'Student', teacher: 'Teacher', administrator: 'Administrator' };
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -34,14 +38,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     : preview.role;
   const signOut = institutional ? university.signOut : preview.signOut;
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [commandOpen, setCommandOpen] = useState(false);
+  const [jumpOpen, setJumpOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [rail, setRail] = useState(() => {
+    try {
+      return localStorage.getItem('classsync.sidebar') === 'rail';
+    } catch {
+      return false;
+    }
+  });
   const accountMenu = useRef<HTMLDetailsElement>(null);
   const main = useRef<HTMLElement>(null);
-  const commandTrigger = useRef<HTMLButtonElement>(null);
-  const commandMenu = useRef<HTMLElement>(null);
-  const commandItems = useRef<Array<HTMLAnchorElement | null>>([]);
   const closeMenu = useCallback(() => setMobileOpen(false), []);
 
   // Sibling tabs are warmed from a lazy chunk, on navigation intent or once Home settles.
@@ -60,8 +67,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     closeMenu();
-    setQuery('');
-    setCommandOpen(false);
+    setJumpOpen(false);
     setAccountOpen(false);
     // Also runs when switching screen families remounts the shell.
     main.current?.focus({ preventScroll: true });
@@ -70,7 +76,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     closeMenu();
-    setQuery('');
     // Query-only changes (for example directory pagination) own their focus.
   }, [location.search, location.hash, closeMenu]);
 
@@ -83,25 +88,20 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => desktop.removeEventListener('change', onResize);
   }, [closeMenu]);
 
+  // Ctrl+K anywhere, or "/" outside a field, opens the quick-jump palette.
   useEffect(() => {
-    if (commandOpen) commandItems.current[0]?.focus();
-    else commandItems.current = [];
-  }, [commandOpen]);
-
-  useEffect(() => {
-    if (!commandOpen) return;
-    const closeOutside = (event: PointerEvent) => {
-      const target = event.target;
-      if (
-        target instanceof Node &&
-        !commandMenu.current?.contains(target) &&
-        !commandTrigger.current?.contains(target)
-      )
-        setCommandOpen(false);
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      const field = event.target as HTMLElement | null;
+      const typing = !!field && (field.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName));
+      const chord = event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey);
+      const slash = event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey;
+      if ((!chord && !slash) || document.querySelector('[aria-modal="true"]')) return;
+      event.preventDefault();
+      setJumpOpen(true);
     };
-    document.addEventListener('pointerdown', closeOutside);
-    return () => document.removeEventListener('pointerdown', closeOutside);
-  }, [commandOpen]);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -176,15 +176,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       availableRoute(route) &&
       (route.navigationLabel || route.kind === 'profile' || route.kind === 'settings'),
   );
-  const results = query.trim()
-    ? roleRoutes
-        .filter((route) =>
-          (route.title + ' ' + route.description)
-            .toLocaleLowerCase()
-            .includes(query.trim().toLocaleLowerCase()),
-        )
-        .slice(0, 5)
-    : [];
   const commandRoutes = roleRoutes.filter(
     (route) =>
       !route.path.includes(':') &&
@@ -207,33 +198,26 @@ export function AppShell({ children }: { children: ReactNode }) {
     },
     [],
   );
+  const destinations = commandGroups.flatMap((group) =>
+    group.routes.map((route) => ({
+      id: route.id,
+      title: route.title,
+      description: route.description,
+      path: route.path,
+      group: group.title,
+      icon: route.icon,
+    })),
+  );
+  const toggleRail = () =>
+    setRail((value) => {
+      try {
+        localStorage.setItem('classsync.sidebar', value ? 'full' : 'rail');
+      } catch {
+        // The choice then lasts for this visit only.
+      }
+      return !value;
+    });
 
-  const handleCommandKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === 'Tab') {
-      setCommandOpen(false);
-      return;
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      setCommandOpen(false);
-      commandTrigger.current?.focus();
-      return;
-    }
-    const items = commandItems.current.filter(
-      (item): item is HTMLAnchorElement => Boolean(item?.isConnected),
-    );
-    if (!items.length) return;
-    const currentIndex = items.indexOf(document.activeElement as HTMLAnchorElement);
-    let nextIndex: number | undefined;
-    if (event.key === 'ArrowDown') nextIndex = (currentIndex + 1) % items.length;
-    if (event.key === 'ArrowUp') nextIndex = (currentIndex - 1 + items.length) % items.length;
-    if (event.key === 'Home') nextIndex = 0;
-    if (event.key === 'End') nextIndex = items.length - 1;
-    if (nextIndex !== undefined) {
-      event.preventDefault();
-      items[nextIndex]?.focus();
-    }
-  };
   const owner = navigationOwner(location.pathname);
   // Top-level sidebar destinations need no breadcrumb; every nested page gets one.
   const trail = primaryItems.some((item) => item.path === location.pathname)
@@ -254,10 +238,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         location.pathname === route.path ? 'page' : owner === route.id ? 'location' : undefined
       }
       to={route.path}
+      data-tip={route.navigationLabel ?? route.title}
       onClick={closeMenu}
     >
       <route.icon size={18} aria-hidden="true" />
-      <span>
+      <span className="nav-item__label">
         {route.navigationLabel ?? route.title}
         {route.plannedFeature && <small>Coming Soon</small>}
       </span>
@@ -270,7 +255,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         (group.items.some((route) => route.id === owner) ? ' nav-group--active' : '')
       }
       key={group.title}
-      open={group.items.some((route) => route.id === owner)}
+      open={rail || group.items.some((route) => route.id === owner)}
     >
       <summary>
         {role === 'student' && group.title === 'Rooms' ? 'Room tools' : group.title}
@@ -313,6 +298,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div
       className={`app-shell brand-shell ${role === 'student' ? 'student-shell' : ''}`}
+      data-rail={rail || undefined}
       onMouseOver={warm}
       onFocus={warm}
       onTouchStart={warm}
@@ -324,6 +310,16 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Link className="brand" to={dashboardPath(role)} aria-label="ClassSync home">
           <ClassSyncLogo decorative />
         </Link>
+        <button
+          type="button"
+          className="rail-toggle"
+          aria-label={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-pressed={rail}
+          data-tip={rail ? 'Expand sidebar' : 'Collapse sidebar'}
+          onClick={toggleRail}
+        >
+          {rail ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
+        </button>
         <nav className="sidebar-navigation" aria-label="Primary navigation">
           <div className="primary-links">{primaryItems.map(destination)}</div>
           {secondaryNavigation}
@@ -394,87 +390,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           )}
           <div className="topbar-actions">
             <span className="workspace-chip">Asia/Manila · PHT</span>
-            {role === 'administrator' ? (
-              <div className="global-search command-navigation">
-                <button
-                  ref={commandTrigger}
-                  className="header-search command-trigger"
-                  type="button"
-                  aria-label="Open page menu"
-                  aria-haspopup="menu"
-                  aria-expanded={commandOpen}
-                  aria-controls="admin-command-menu"
-                  onClick={() => setCommandOpen((open) => !open)}
-                >
-                  <Search size={18} aria-hidden="true" />
-                  <span>Choose a page</span>
-                </button>
-                {commandOpen && (
-                  <nav
-                    id="admin-command-menu"
-                    ref={commandMenu}
-                    className="command-menu"
-                    role="menu"
-                    aria-label="Administrator destinations"
-                    aria-orientation="vertical"
-                    onKeyDown={handleCommandKeyDown}
-                  >
-                    {commandGroups.map((group) => (
-                      <div role="group" aria-label={group.title} key={group.title}>
-                        <p>{group.title}</p>
-                        {group.routes.map((route) => (
-                          <Link
-                            role="menuitem"
-                            tabIndex={-1}
-                            key={route.id}
-                            to={route.path}
-                            ref={(element) => {
-                              const index = commandRoutes.findIndex((item) => item.id === route.id);
-                              commandItems.current[index] = element;
-                            }}
-                            onClick={() => setCommandOpen(false)}
-                            aria-current={location.pathname === route.path ? 'page' : undefined}
-                          >
-                            <route.icon size={16} aria-hidden="true" />
-                            <span>{route.title}</span>
-                          </Link>
-                        ))}
-                      </div>
-                    ))}
-                  </nav>
-                )}
-              </div>
-            ) : (
-              <div
-                className="global-search"
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') setQuery('');
-                }}
+            <div className="global-search">
+              <button
+                className="header-search command-trigger"
+                type="button"
+                aria-label="Search pages"
+                aria-haspopup="dialog"
+                aria-keyshortcuts="Control+K /"
+                onClick={() => setJumpOpen(true)}
               >
-                <label className="header-search">
-                  <Search size={18} aria-hidden="true" />
-                  <input
-                    aria-label="Search ClassSync"
-                    placeholder="Find a page"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
-                </label>
-                {query.trim() && (
-                  <div className="search-results">
-                    <nav aria-label="Search destinations">
-                      {results.map((route) => (
-                        <Link to={route.path} key={route.id} onClick={() => setQuery('')}>
-                          <route.icon size={16} aria-hidden="true" />
-                          <span>{route.title}</span>
-                        </Link>
-                      ))}
-                    </nav>
-                    {!results.length && <p role="status">No matching pages in your workspace.</p>}
-                  </div>
-                )}
-              </div>
-            )}
+                <Search size={18} aria-hidden="true" />
+                <span>Search pages</span>
+                <kbd aria-hidden="true">Ctrl K</kbd>
+              </button>
+            </div>
             {!institutional && (
               <Link
                 className="icon-button header-alerts"
@@ -549,6 +478,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         ))}
       </nav>
+      {jumpOpen && (
+        <Suspense fallback={null}>
+          <QuickJump
+            destinations={destinations}
+            current={location.pathname}
+            onClose={() => setJumpOpen(false)}
+          />
+        </Suspense>
+      )}
       {mobileOpen && (
         <Drawer title={profile.label + ' menu'} onClose={closeMenu}>
           <nav className="mobile-drawer-nav" aria-label={profile.label + ' secondary navigation'}>

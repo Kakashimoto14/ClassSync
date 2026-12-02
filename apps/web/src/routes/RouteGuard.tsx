@@ -71,6 +71,9 @@ const ConnectedUpdatesPage = lazy(() =>
   import('../pages/ConnectedUpdatesPage').then((module) => ({ default: module.ConnectedUpdatesPage })),
 );
 
+const AdminSchedulingHome = lazy(() =>
+  import('../pages/AdminSchedulingHome').then((module) => ({ default: module.AdminSchedulingHome })),
+);
 const ConnectedOperationsPage = lazy(() =>
   import('../pages/ConnectedOperationsPage').then((module) => ({ default: module.ConnectedOperationsPage })),
 );
@@ -216,8 +219,9 @@ function ConnectedUniversityRoute({ definition }: { definition: RouteDefinition 
           ) : definition.role === 'teacher' &&
             ['dashboard', 'schedule', 'calendar', 'notifications'].includes(definition.kind) ? (
             <StructuredCalendarPage role="teacher" dashboard={definition.kind === 'dashboard'} />
-          ) : definition.role === 'administrator' &&
-            ['dashboard', 'academic-manage'].includes(definition.kind) ? (
+          ) : definition.role === 'administrator' && definition.kind === 'dashboard' ? (
+            <AdminSchedulingHome />
+          ) : definition.role === 'administrator' && definition.kind === 'academic-manage' ? (
             <AcademicManagementPage initialKind={definition.academicKind} />
           ) : definition.role === 'administrator' && definition.kind === 'scheduling-rules' ? (
             <SchedulingRulesPage />

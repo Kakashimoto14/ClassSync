@@ -127,7 +127,8 @@ describe.each(['administrator', 'teacher', 'student'] as const)('%s routes', (ro
 
 describe('redesigned Administrator pages', () => {
   it.each([
-    ['/admin/dashboard', 'Academic setup'],
+    ['/admin/dashboard', 'Scheduling overview'],
+    ['/admin/academic', 'Academic setup'],
     ['/admin/programs', 'Programs'],
     ['/admin/teachers', 'Faculty'],
     ['/admin/students', 'Student roster'],

@@ -95,3 +95,111 @@ interactive elements under 36 px.
   component (selects keep the Pass G1 treatment). Fonts are the landing's bundled faces; Plus
   Jakarta Sans was not added.
 - Screen readers and physical devices were not used.
+
+---
+
+# Workspace redesign v2, Pass 1 (Administrator): structural primitives and screens
+
+Scope: new shared workspace primitives and a structural rebuild of the Administrator screens
+(2 December 2026, branch `feature/workspace-redesign-v2`, from `main` at the PR #3 merge `024f239`).
+Teacher and Student workspaces are Pass 2 and are not changed here, except where they share a
+component. This is not a usability study: no users were tested and no SUS or satisfaction result
+exists.
+
+Evidence key as above: **T** automated test, **R** observed in a local rendered harness, **D** design
+intent only. The rendered harness used synthetic data and a stubbed API (details under "Limits").
+
+## Primitives (all in `apps/web/src/components/workspace/`, loaded only with lazy pages)
+
+| Primitive | What it does | Evidence |
+| --- | --- | --- |
+| `WorkspaceSelect` | Select-only combobox with a floating listbox: Arrow, Home, End, type-ahead, Enter, Space; Escape closes only the menu, so a drawer around it stays open; checkmark on the chosen option; fixed positioning that flips upward when there is no room | T (open, choose, keys, disabled-skip, type-ahead, Escape inside a drawer), R (opens inside the conflict and request flows without clipping) |
+| `SlideOverDrawer` | Right-side panel (480 px, 640 px for editors, full width on phones), sticky footer with Cancel first and one solid action last; Escape, backdrop, close icon and Cancel all leave without changes | T (focus, four exits, footer order, read-only variant), R (1440, 1280, 768, 390) |
+| `FilterChips` | One chip per active filter naming its value, each removable, "Clear all", a polite result count | T, R |
+| `MetricStrip` | At most four figures in one hairline strip; linked figures are links; attention is a dot, not only colour | T (cap at four, links) |
+| `StatusPill` | Dot plus text label; the dot is hidden from assistive technology | T |
+| `useToast` | Polite status confirmation after a change, dismissible, clears itself | T (fake timers), R (after applying a conflict move) |
+| `QuickJump` | Ctrl+K or "/" opens a palette over the pages the role may open; type to filter, arrows, Enter, Escape; marks the current page; says what to try when nothing matches | T (filter, keys, empty, current page, shortcut guards), R (opened with Ctrl+K at 1280) |
+| `WorkspaceHeader`, `EmptyPanel`, `ErrorPanel` | One page header with the single solid action last; empty states that say what belongs there; errors with a fix sentence and a one-click Retry | T, R |
+| Table treatment (`.ws-table`, and `.data-table` refinements) | Sticky uppercase column heads, tabular mono codes and times, hairline rows; rows become labelled cards under 768 px | T (stylesheet), R (the requests table was 620 px wide at 390 px because of a legacy `min-width`; fixed and re-measured at 0 overflow) |
+
+## Shell
+
+| Change | Evidence |
+| --- | --- |
+| Sidebar token 240 px to 256 px; collapses to a 64 px rail, choice remembered; labels stay in the accessibility tree, tooltips from `data-tip` on hover or focus | T (attribute, storage, labels), R (256 px at 1440, 64 px after collapsing; tooltips not seen) |
+| Active item: 8% Soft Rouge wash plus the 3 px bar | T (token and rule) |
+| Top bar 56 px; one search trigger replaces the Administrator menu and the Teacher and Student search box; icon-only 44 px on phones | T, R (56 px measured) |
+| Hover and focus on a sidebar link now also fetch that page's code chunk (`lib/route-chunks.ts`), beside the existing data prefetch | D (no timing measured) |
+| Main entry | 96,247 bytes (was 96,507; budget 98,000). The palette is a lazy chunk and the old search markup left the entry. |
+
+## Administrator screens: before and after
+
+| Screen | Before | After |
+| --- | --- | --- |
+| Dashboard (`/admin/dashboard`) | Institutional mode opened the guided Academic Setup page; the overview existed only in sandbox and preview | One overview in every mode: period select, Refresh and one solid action in the header; four-figure strip; 8/4 split with an Action queue (blockers, unvalidated draft, pending requests) opened in a drawer, and a side column with publication, setup journey and three links. Academic Setup keeps its stages at `/admin/academic` |
+| Conflict Center | Pick a draft, press Validate, read a list, press AI, read prose | Validates on open; strip; filter bar (type select, search, chips, Clear all); conflicts table; Resolve opens a drawer with the classes involved, Find fixes per class, radio options with before and after, Apply; the new draft is re-checked in place and a verified banner and toast close the loop |
+| Change Requests | A stack of full cards, each with its own note box and buttons | Status select with counts, search, chips, table; Review opens a drawer with the live conflict check, a required note, Approve (a confirmation states the impact first) and Decline (its own confirmation). `?review=<id>` opens it from the dashboard |
+| Rooms | Card grid | Strip, building and search filters with chips, table with seats and classes this week, drawer with details and the classes in the room; the time checker stays above |
+| Academic Setup records | Opening Add or Edit replaced the whole list with a long form | The list stays; the editor opens in a wide drawer with the save button in the footer; Institute, Program, Year, Section and Status are `WorkspaceSelect`s with chips and Clear all |
+| Reports | Four tiles then up to eight stacked tables | Strip and period select in the header; tables grouped under Rooms, Faculty, Programs and sections |
+| Saved drafts | List of cards | Table with status pills, tabular counts and a Retry panel |
+| Published timetable filters | Native selects | Institute and Program use `WorkspaceSelect` with chips |
+
+## Nielsen heuristics
+
+| H | Applied by | Evidence |
+| --- | --- | --- |
+| H1 status | Skeletons kept; busy buttons; "Checking constraints…" on the check; toast and verified banner after a move | T, R |
+| H2 real-world words | Conflict types read "Room overlap"; session identifiers replaced by subject, section, time and room; queue items are sentences | T (no identifiers in the conflict table) |
+| H3 control | Escape, Cancel, backdrop and the icon exit every drawer; Clear all on every filter bar | T |
+| H4 consistency | Same header, table, drawer and footer order on each rebuilt screen | R |
+| H5 error prevention | Note required before Approve or Decline; Approve disabled while the live check reports a conflict; Approve and Decline open a confirmation that states the impact and puts the safe choice first; Apply disabled until a move is chosen | T |
+| H6 recognition | Visible option lists, chips, classes and rooms inside rows, move before and after beside the conflict | T, R |
+| H7 efficiency | Ctrl+K and "/" quick jump; link-intent chunk fetch | T (palette), D (fetch) |
+| H8 minimalism | Duplicate readiness card, setup tiles and four-link footer removed from the dashboard | R |
+| H9 recovery | Error panels with a fix sentence and Retry on the dashboard, conflicts, requests, reports and drafts; a failed advisor call retries in the drawer; an unconfirmed validation is never shown as clear | T |
+| H10 help | Empty states say what belongs there and the next step; helper lines under the note field and in the drawers | T (text), D (wording not reviewed by users) |
+
+## UX laws
+
+| Law | Applied by | Evidence |
+| --- | --- | --- |
+| Fitts | Controls use `--control-h` (36 px pointer, 44 px coarse); footer links raised to the floor; primary actions sit in the header or the drawer footer | R (0 controls under 44 px at 390 px; 0 under 36 px at 768, 1280 and 1440, on the screens and drawers listed below), T (stylesheet floors) |
+| Hick | Strips capped at four; progressive disclosure in drawers; Reports grouped into three views | T (cap), D (sidebar group sizes not audited or changed) |
+| Jakob | 256 px collapsible sidebar, 56 px header with search and account on the right, right-side drawers | T, R |
+| Miller | Reports and conflicts chunked into a strip, a filter bar and one table | D |
+| Doherty | Opacity and transform only, 150 to 220 ms, off under reduced motion and Pause motion; chunk fetch on intent | T (stylesheet), D (no interaction timing) |
+| Tesler | Conflict details, advisor suggestions and the apply step sit in one drawer | R |
+| Aesthetic-usability | Flat white cards, one hairline, 12 px outer radius, mono tabular figures | T (stylesheet), R |
+| Peak-end | After Apply: drawer closes, toast "Move applied", re-check, verified banner | R, T |
+| Von Restorff | One solid action in each header and in each drawer footer; the Find fixes buttons are secondary | T (one `.button--primary` in the Conflict Center and in its drawer), R |
+| Serial position | Sidebar order is the existing one (Dashboard, Schedule Generation, Conflicts first; account at the bottom); not reordered | D |
+
+## Observed in the render harness (synthetic data, stubbed API, Pause motion on)
+
+- 1440 px: dashboard (sidebar 256 px, top bar 56 px, 36 px nav items, one solid action, no overflow).
+- 1280 px: Conflict Center, its resolve drawer and apply flow, Saved drafts with the rail collapsed,
+  the Ctrl+K palette.
+- 768 px: Rooms, Reports, dashboard with the blocker drawer.
+- 390 px: dashboard, Conflict Center, Requests with its review drawer, Rooms, Reports, Saved drafts.
+
+No page overflow, no control under its floor and no clipped menu on any of these.
+
+## Limits to state in the manuscript
+
+- **Harness, not production:** the temporary harness answered API calls from invented data and was
+  removed after the check. Every figure shown was synthetic. The presentation build's frozen sample
+  was not rendered, so "populated Presentation Mode" was not literally checked.
+- **Not rendered:** the Academic Setup editor drawer and its filter bar, the published-timetable
+  filters, the rail's hover tooltips, the Sandbox and Presentation overview, dark mode, 200% zoom.
+- **Touch targets:** 44 px was measured at 390 px, where the harness reports a coarse pointer. At
+  768 px it reported a fine pointer, so the 36 px floor applied.
+- **Motion:** the checks ran with Pause motion on; reduced-motion behaviour is verified by
+  stylesheet tests only.
+- **Behaviour change to confirm:** `/admin/dashboard` now shows the overview in institutional mode;
+  the guided stages moved to `/admin/academic` (three links updated). The queue's request items and
+  the `?review=` link exist only in institutional mode.
+- **Teacher and Student** screens that share `DataTable`, the shell search and the rail changed in
+  appearance only; their own redesign is Pass 2.
+- Screen readers and physical devices were not used. No click counts were timed.

@@ -4279,3 +4279,41 @@ measured; no click-count reduction in conflict, request or room flows; no live R
 the ping. Self-review only.
 
 **Rollback.** Revert the PR. No data, schema, API or auth change; the lockfile change reverts with it.
+
+## 2 December 2026 — Workspace redesign v2, Pass 1: Administrator workspace
+
+Branch `feature/workspace-redesign-v2`, from `main` at `024f239` (PR #3 merged, `main` equal to
+`origin/main`). Approval: `APPROVALS.md`, 2 December 2026. No push, PR, deployment, live service
+call, new package or API, auth or RBAC change.
+
+**Done (IMPLEMENTED, tested locally; CI not yet run).**
+- Shared primitives in `components/workspace/` (select, slide-over drawer, filter chips, metric
+  strip, status pill, toast, quick-jump palette, header, empty and error panels), lazy with their
+  pages. Sidebar 256 px with a 64 px rail; one quick-jump search for every role (Ctrl+K or "/");
+  chunk fetch on link intent.
+- Rebuilt Administrator screens: Dashboard (Action queue and drawer), Conflict Center (resolve and
+  apply in a drawer, re-check in place), Change Requests (table, review drawer, confirmations),
+  Rooms, Academic Setup editor in a drawer with chips, Reports (grouped views), Saved drafts,
+  timetable filters. Before and after per screen: `docs/hci/workspace-ux-traceability.md`.
+- Behaviour change to confirm: `/admin/dashboard` shows the overview in institutional mode; the
+  guided stages are at `/admin/academic` (three links updated).
+
+**Gates.** `npm audit --audit-level=low`: 0 vulnerabilities. `npm run typecheck`, `lint`, `build`:
+passed. `check_bundle_budget.mjs apps/web/dist 98000`: main entry **96,247 bytes** (was 96,507).
+`npm run test:web`, run alone: 129 files, **1,440 passed** (was 1,402). One full run earlier showed
+21 failures, all in code this pass changed on purpose; their assertions were rewritten for the new
+markup (shell search, dashboard queue, request review drawer, report views, academic filters) and
+new tests cover the primitives, the conflict flow, the rooms directory and the stylesheets.
+
+**Rendered check** (temporary stub harness with synthetic data, removed afterwards; Pause motion
+on): six Administrator screens across 1440, 1280, 768 and 390 px; no page overflow, no control
+under its floor (44 px at 390, 36 px elsewhere). One real defect found and fixed: the requests
+table kept a legacy 620 px minimum at 390 px. The quick-jump input lost focus to the dialog shell;
+fixed and tested.
+
+**Open.** Academic Setup drawer and filter bar, published-timetable filters, rail tooltips and the
+sandbox and presentation overviews were not rendered; the presentation sample was not rendered.
+Reduced-motion behaviour, interaction timing and layout shift not measured; no screen reader.
+Self-review only. Teacher and Student workspaces are Pass 2.
+
+**Rollback.** Revert the branch. No data, schema, API or auth change.

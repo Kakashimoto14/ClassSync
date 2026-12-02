@@ -25,6 +25,9 @@ import {
   readableText,
 } from '../lib/scheduling-labels';
 import { InlineError } from '../components/ui/InlineError';
+import { StatusPill } from '../components/workspace/StatusPill';
+import { ErrorPanel, WorkspaceHeader } from '../components/workspace/Panels';
+import '../components/workspace/workspace.css';
 import { PageHeader } from '../components/layout/PageHeader';
 import { KpiStrip } from '../components/layout/KpiStrip';
 import { MetaDetails } from '../components/layout/MetaDetails';
@@ -199,12 +202,12 @@ function DraftListContent({
   };
   return (
     <div className="weekly-scheduler scheduling-page">
-      <PageHeader
+      <WorkspaceHeader
         title="Saved drafts"
-        meta={<span>Unpublished timetables awaiting review.</span>}
+        description="Unpublished timetables awaiting review."
         actions={
           <>
-            <Link className="button button--secondary" to="/admin/dashboard">
+            <Link className="button button--secondary" to="/admin/academic">
               Guided stages
             </Link>
             <Link className="button" to="/admin/ai-scheduling">
@@ -235,51 +238,91 @@ function DraftListContent({
         </details>
       )}
       {!data && !error && <ClassSyncSkeleton layout="table" label="Loading saved drafts" />}
-      {error && <InlineError title="Couldn't load saved drafts" message={error} onRetry={reload} />}
+      {error && (
+        <ErrorPanel
+          title="Couldn't load saved drafts"
+          message={error}
+          fix="No draft was changed. Retry to load the list again."
+          onRetry={reload}
+        />
+      )}
       {data && (
         <>
-          <p role="status">
+          <p role="status" className="ws-card__hint">
             {data.drafts.length
               ? `Showing ${offset + 1}–${offset + data.drafts.length} saved drafts.`
               : 'No saved drafts yet. Generate and validate a timetable, then save it here.'}
           </p>
-          <ul className="draft-list" aria-label="Saved scheduling drafts">
-            {data.drafts.map((draft) => (
-              <li key={draft.id}>
-                <div>
-                  <h2>{draft.title}</h2>
-                  <p>
-                    <time dateTime={draft.created_at}>{created(draft.created_at)}</time>
-                  </p>
-                  <p>
-                    {draft.offerings_scheduled}/{draft.offerings_requested} offerings ·{' '}
-                    {draft.session_count} sessions · {draft.allocated_minutes}/
-                    {draft.required_minutes} min ·{' '}
-                    {draft.source === 'development-entered'
-                      ? 'Local academic records'
-                      : draft.source === 'synthetic-preview'
-                        ? 'Synthetic engine sample'
-                        : 'Institutional'}
-                  </p>
-                </div>
-                <div className="draft-actions">
-                  <StatusBadge tone="neutral">Draft · Unpublished</StatusBadge>
-                  <StatusBadge tone={draft.validated ? 'success' : 'warning'}>
-                    {draft.validated
-                      ? `Validated · ${draft.hard_conflict_count} conflicts`
-                      : 'Validation unavailable'}
-                  </StatusBadge>
-                  <Link
-                    className="button button--secondary"
-                    to={draftPath(draft.id, source)}
-                    aria-label={`Open Draft: ${draft.title}`}
-                  >
-                    Open Draft
-                  </Link>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {data.drafts.length > 0 && (
+            <div className="ws-card ws-card--flush">
+              <div className="ws-table-wrap">
+                <table className="ws-table" aria-label="Saved scheduling drafts">
+                  <thead>
+                    <tr>
+                      <th scope="col">Draft</th>
+                      <th scope="col">Saved</th>
+                      <th scope="col" data-numeric>
+                        Offerings
+                      </th>
+                      <th scope="col" data-numeric>
+                        Sessions
+                      </th>
+                      <th scope="col">Status</th>
+                      <th scope="col">
+                        <span className="visually-hidden">Action</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.drafts.map((draft) => (
+                      <tr key={draft.id}>
+                        <td data-label="Draft">
+                          <div className="ws-cell-title">
+                            <strong>{draft.title}</strong>
+                            <small>
+                              {draft.source === 'development-entered'
+                                ? 'Local academic records'
+                                : draft.source === 'synthetic-preview'
+                                  ? 'Synthetic engine sample'
+                                  : 'Institutional'}
+                            </small>
+                          </div>
+                        </td>
+                        <td data-label="Saved">
+                          <time dateTime={draft.created_at}>{created(draft.created_at)}</time>
+                        </td>
+                        <td data-label="Offerings" data-numeric className="ws-code">
+                          {draft.offerings_scheduled}/{draft.offerings_requested}
+                        </td>
+                        <td data-label="Sessions" data-numeric className="ws-code">
+                          {draft.session_count}
+                        </td>
+                        <td data-label="Status">
+                          <div className="ws-cell-title">
+                            <StatusPill tone="neutral">Draft · Unpublished</StatusPill>
+                            <StatusPill tone={draft.validated ? 'success' : 'warning'}>
+                              {draft.validated
+                                ? `Validated · ${draft.hard_conflict_count} conflicts`
+                                : 'Validation unavailable'}
+                            </StatusPill>
+                          </div>
+                        </td>
+                        <td data-label="">
+                          <Link
+                            className="button button--secondary ws-row-action"
+                            to={draftPath(draft.id, source)}
+                            aria-label={`Open Draft: ${draft.title}`}
+                          >
+                            Open Draft
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
           <nav className="draft-actions" aria-label="Saved drafts pagination">
             <Button
               variant="secondary"
