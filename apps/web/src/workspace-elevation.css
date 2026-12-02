@@ -128,3 +128,11 @@ html[data-motion='paused'] *::after {
 .data-table .table tbody tr:hover td {
   background: var(--surface-canvas);
 }
+
+/* Section-heading links ("Full schedule") meet the same pointer floor as buttons. */
+.ux-section-heading a,
+.section-bar a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+}

@@ -137,7 +137,7 @@ describe('shared role schedule context', () => {
     );
     fireEvent.click(row);
     expect(screen.getByRole('dialog')).toHaveTextContent('Synthetic Room 1');
-    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close drawer' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() => expect(readWorkspace('student').date).toBe(date));
   });

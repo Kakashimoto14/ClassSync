@@ -4317,3 +4317,32 @@ Reduced-motion behaviour, interaction timing and layout shift not measured; no s
 Self-review only. Teacher and Student workspaces are Pass 2.
 
 **Rollback.** Revert the branch. No data, schema, API or auth change.
+
+## 2 December 2026 — Workspace redesign v2, Pass 2: Teacher, Student and sidebar audit
+
+Same branch, on `f9b2850`. Owner instruction in this session: proceed with Pass 2, "push the branch,
+and open **PR #4** covering both Pass 1 and Pass 2"; the Pass 1 dashboard routing change was
+confirmed. No package, API, auth or RBAC change; no deployment.
+
+**Done (IMPLEMENTED, tested locally; CI pending on the PR).** Session details as a slide-over for
+every role; Teacher dashboard (strip, 8/4, requests queue and drawer), schedule filters, requests
+table and read-only drawer, rooms directory; Student home strip and rooms chips; All/Unread
+notifications with Mark read; sidebar audit and per-role regression test; fixes found in rendering
+(three under-sized targets; Clear all dropping filters on Rooms, which also affected Pass 1).
+
+**Gates.** `npm audit --audit-level=low`: 0. Typecheck, lint, build: passed. Main entry **96,313
+bytes** (budget 98,000). `npm run test:web`, run alone: 130 files, **1,452 passed**. One earlier full
+run had one timeout (5 s) in `RoomNavigation.test.tsx` while lint and typecheck ran at the same time;
+it passed alone and in the next full run.
+
+**Rendered check** (temporary stub harness, synthetic data, removed; Pause motion on): 11
+Teacher, Student and Administrator screens swept at 1280, 768 and 390 px (390 with a coarse
+pointer): no overflow, nothing clipped, no control under 44 px at 390 or 36 px elsewhere after the
+fixes. Pass 1 gaps now seen: Academic Setup filters and editor drawer, rail tooltip.
+
+**Open.** Create-request drawer and withdraw-with-confirmation not built (no withdraw API exists);
+Student rooms still opens room pages; instructor contact needs an email in the feed; notifications
+and curriculum calls were not stubbed in the harness; reduced motion, timing, dark mode, 200% zoom
+and assistive technology not checked. Self-review only.
+
+**Rollback.** Revert the PR. No data, schema, API or auth change.

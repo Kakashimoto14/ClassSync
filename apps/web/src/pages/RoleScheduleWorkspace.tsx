@@ -29,6 +29,8 @@ import { suppliedAcademicProgramCatalog } from '../data/academic-program-catalog
 import { INSTITUTES, instituteCode } from '../lib/program-scope';
 import { PublishedTimetable } from './PublishedTimetable';
 import { PageHeader } from '../components/layout/PageHeader';
+import { WorkspaceHeader } from '../components/workspace/Panels';
+import { TeacherRequestsPanel } from './TeacherRequestsPanel';
 import { WorkspaceSelect } from '../components/workspace/WorkspaceSelect';
 import { FilterChips } from '../components/workspace/FilterChips';
 import { UpNextHero } from '../components/scheduling/UpNextHero';
@@ -123,13 +125,14 @@ export function RoleScheduleWorkspace({
   }
   const unpublished = data?.status === 'not-published';
   // Prefilled follow-ups exist only for the published university timetable.
+  const teacherBoard = role === 'teacher' && dashboard && !isSample;
   const classActions =
     role === 'teacher' && !isSample && context.mode === 'published' && !!context.period;
   const nextRoomPath =
     next && sessionRoomPath(role, next.room.id, { period: context.period, date: next.date });
   return (
     <section
-      className={`structured-calendar ux-calendar ${dashboard ? 'is-dashboard' : ''}`}
+      className={`structured-calendar ux-calendar ${dashboard ? 'is-dashboard' : ''}${teacherBoard ? ' teacher-board' : ''}`}
       data-published-version={context.mode === 'published' ? (data?.version ?? '') : ''}
     >
       {campus && (
@@ -162,7 +165,18 @@ export function RoleScheduleWorkspace({
           }
         />
       )}
-      {dashboard && (
+      {dashboard && teacherBoard && (
+        <WorkspaceHeader
+          title="Your teaching day"
+          description={calendarDateLabel(manilaToday())}
+          actions={
+            <Link className="button button--secondary" to="/teacher/schedule">
+              Full schedule
+            </Link>
+          }
+        />
+      )}
+      {dashboard && !teacherBoard && (
         <PageHeader
           title={
             role === 'teacher'
@@ -720,16 +734,17 @@ export function RoleScheduleWorkspace({
           )}
         </section>
       )}
-      {role === 'teacher' &&
-        dashboard &&
-        (isSample ? (
-          <TeacherRequestOverview />
-        ) : (
-          <section className="workspace-card">
-            <h2>Classroom requests</h2>
-            <Link to="/teacher/change-requests">View requests and decisions</Link>
-          </section>
-        ))}
+      {role === 'teacher' && dashboard && isSample && <TeacherRequestOverview />}
+      {teacherBoard && (
+        <TeacherRequestsPanel
+          period={context.period}
+          today={records.filter((o) => o.date === date).length}
+          weekMinutes={weekRecords.reduce(
+            (sum, o) => sum + (Date.parse(o.ends_at) - Date.parse(o.starts_at)) / 60000,
+            0,
+          )}
+        />
+      )}
       {currentSelection && (
         <ClassSessionDetails
           session={currentSelection}

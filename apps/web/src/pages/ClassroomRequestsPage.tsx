@@ -312,6 +312,32 @@ export function ClassroomRequestsPage({
       ))}
     </div>
   );
+  if (role === 'teacher' && !detail)
+    return (
+      <section className="ws-page admin-requests triage" aria-busy={busy}>
+        <WorkspaceHeader
+          title="Classroom requests"
+          description="Your classroom change requests and the Administrator decisions on them."
+          actions={
+            <Link className="button" to="/teacher/change-requests/new">
+              Request a classroom change
+            </Link>
+          }
+        />
+        <AdminRequestsBoard
+          viewer="teacher"
+          requests={requests}
+          loadError={loadError}
+          error={error}
+          notice={notice}
+          busy={busy}
+          recheck={recheck}
+          review={params.get('review') ?? ''}
+          onReload={() => setReload((value) => value + 1)}
+          decide={decide}
+        />
+      </section>
+    );
   if (campus && !detail && !issuesTab)
     return (
       <section className="ws-page admin-requests triage" aria-busy={busy}>
@@ -485,6 +511,7 @@ const statusOrder = ['pending', 'approved', 'rejected', 'fulfilled'] as const;
 
 /** Administrator list: scan, filter, then review one request in a drawer without losing the list. */
 function AdminRequestsBoard({
+  viewer = 'administrator',
   requests,
   loadError,
   error,
@@ -495,6 +522,7 @@ function AdminRequestsBoard({
   onReload,
   decide,
 }: {
+  viewer?: Role;
   requests: ClassroomRequest[] | null;
   loadError: string;
   error: ReturnType<typeof useFailure>[0];
@@ -664,8 +692,9 @@ function AdminRequestsBoard({
         )}
         {requests?.length === 0 && (
           <EmptyPanel icon={Inbox} title="No classroom requests yet">
-            When a teacher asks for a different room for a published class, it appears here for you
-            to review.
+            {viewer === 'teacher'
+              ? 'Open a class in your schedule and choose Request room change. Your request and the decision appear here.'
+              : 'When a teacher asks for a different room for a published class, it appears here for you to review.'}
           </EmptyPanel>
         )}
         {requests && requests.length > 0 && !shown.length && (
@@ -703,6 +732,7 @@ function AdminRequestsBoard({
                       <div className="ws-cell-title">
                         <strong className="ws-code">{item.context.class.subject.code}</strong>
                         <small>{item.context.class.subject.name}</small>
+                        {viewer === 'teacher' && <small>{item.reason}</small>}
                       </div>
                     </td>
                     <td data-label="Section">{item.context.class.section.name}</td>
@@ -717,10 +747,10 @@ function AdminRequestsBoard({
                       <Button
                         variant="secondary"
                         className="ws-row-action"
-                        aria-label={`${item.status === 'pending' ? 'Review' : 'View'} request for ${item.context.class.subject.code}`}
+                        aria-label={`${item.status === 'pending' && viewer === 'administrator' ? 'Review' : 'View'} request for ${item.context.class.subject.code}`}
                         onClick={() => setOpenId(item.id)}
                       >
-                        {item.status === 'pending' ? 'Review' : 'View'}
+                        {item.status === 'pending' && viewer === 'administrator' ? 'Review' : 'View'}
                       </Button>
                     </td>
                   </tr>
@@ -746,11 +776,20 @@ function AdminRequestsBoard({
           }
           onClose={close}
           cancelLabel={
-            opened.status === 'pending' || opened.status === 'approved' ? 'Cancel' : 'Close'
+            viewer === 'administrator' && (opened.status === 'pending' || opened.status === 'approved')
+              ? 'Cancel'
+              : 'Close'
           }
           busy={busy}
           primary={
-            opened.status === 'pending' ? (
+            viewer === 'teacher' ? (
+              <Link
+                className="button"
+                to={`/teacher/change-requests/detail?id=${encodeURIComponent(opened.id)}`}
+              >
+                Open full request
+              </Link>
+            ) : opened.status === 'pending' ? (
               <Button
                 loading={busy}
                 disabled={busy || blocked || !noteReady}
@@ -796,7 +835,7 @@ function AdminRequestsBoard({
               </div>
             )}
           </dl>
-          {opened.status === 'pending' && (
+          {viewer === 'administrator' && opened.status === 'pending' && (
             <>
               <RequestPreflight
                 requestId={opened.id}
@@ -837,7 +876,7 @@ function AdminRequestsBoard({
               </div>
             </>
           )}
-          {opened.status === 'approved' && opened.draft_id && (
+          {viewer === 'administrator' && opened.status === 'approved' && opened.draft_id && (
             <Link
               className="button button--secondary"
               to={`/admin/schedule-manager/drafts/${encodeURIComponent(opened.draft_id)}?source=academic&request=${opened.id}`}

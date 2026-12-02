@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, CalendarDays, MapPin } from 'lucide-react';
+import { MetricStrip } from '../components/workspace/MetricStrip';
 import { UpNextHero } from '../components/scheduling/UpNextHero';
 import { WeekGrid } from '../components/scheduling/WeekGrid';
 import { clockLabel12, occurrenceEntry, weekDayLabels, weekRecords } from '../lib/week-entries';
@@ -176,6 +177,26 @@ export function StudentHome({
         <p role="status" className="student-notice">
           {w.notice}
         </p>
+      )}
+      {!rooms && !alerts && !w.error && w.data && w.data.status !== 'not-published' && (
+        <MetricStrip
+          label="Your day at a glance"
+          items={[
+            { label: 'Classes today', value: today.length, hint: today.length ? 'On your timetable' : 'None scheduled' },
+            {
+              label: 'Next room',
+              value: next ? next.room.name : '—',
+              hint: next ? `${studentTime(next.starts_at)} · ${next.subject.code}` : 'No upcoming class',
+            },
+            {
+              label: 'Schedule updates',
+              value: changes.length,
+              hint: changes.length ? 'Changed classes' : 'No changes',
+              to: '/student/notifications',
+              attention: changes.length > 0,
+            },
+          ]}
+        />
       )}
       {w.error ? (
         <div className="student-panel" role="alert">

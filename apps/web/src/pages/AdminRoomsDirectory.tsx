@@ -28,6 +28,7 @@ export function AdminRoomsDirectory({
   query,
   onFilter,
   roomPath,
+  extraBuildings = [],
   children,
 }: {
   rooms: PublishedRoom[];
@@ -39,11 +40,13 @@ export function AdminRoomsDirectory({
   query: string;
   onFilter: (key: 'building' | 'q', value: string) => void;
   roomPath: (id: string) => string;
+  /** Buildings known only from the time checker's results. */
+  extraBuildings?: string[];
   /** The "check a time" tool, shown above the directory. */
   children?: ReactNode;
 }) {
   const [openId, setOpenId] = useState('');
-  const buildings = [...new Set(rooms.map((room) => room.building).filter(Boolean))].sort();
+  const buildings = [...new Set([...rooms.map((room) => room.building), ...extraBuildings, building].filter(Boolean))].sort();
   const classesIn = (id: string) => records.filter((item) => item.room.id === id);
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = rooms.filter(

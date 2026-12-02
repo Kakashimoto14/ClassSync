@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useScheduleWorkspace } from '../lib/use-schedule-workspace';
 import { usePublishedRoomDirectory } from '../lib/use-published-room-directory';
@@ -34,10 +34,14 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
   const home = base + (role === 'teacher' ? '/find-room' : '/rooms');
   const query = params.get('q') ?? '';
   const building = params.get('building') ?? '';
+  // Several changes in one tick (Clear all) build on each other instead of the last one winning.
+  const latest = useRef(params);
+  latest.current = params;
   function change(key: string, value: string) {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(latest.current);
     if (value) next.set(key, value);
     else next.delete(key);
+    latest.current = next;
     setParams(next, { replace: true });
   }
   const matching = directory.rooms.filter(
@@ -58,7 +62,7 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
   const current = w.records.find((item) => item.id === selected);
   return (
     <section className="student-rooms-page page-view" aria-busy={w.loading || directory.loading}>
-      {role === 'administrator' && !detail ? (
+      {role !== 'student' && !detail ? (
         <WorkspaceHeader
           title="Rooms"
           description="Published university room information. Check a time to see which rooms have a published class."
@@ -74,7 +78,7 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
           }
         />
       )}
-      {!(role === 'administrator' && !detail) && (
+      {!(role !== 'student' && !detail) && (
       <CommandBar label="Room filters">
           <CommandField label="Academic period">
             <select value={w.context.period} onChange={(e) => w.change({ period: e.target.value })}>
@@ -166,7 +170,7 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
             <p>This room is not in your permitted current directory.</p>
           )}
         </>
-      ) : role === 'administrator' ? (
+      ) : role !== 'student' ? (
         <AdminRoomsDirectory
           rooms={directory.rooms}
           records={w.records}
@@ -177,6 +181,7 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
           query={query}
           onFilter={(key, value) => change(key, value)}
           roomPath={(id) => path(base + '/rooms/detail', id)}
+          extraBuildings={slotBuildings}
         >
           <RoomSlotChecker
             role={role}

@@ -170,3 +170,10 @@
     gap: 6px;
   }
 }
+
+/* Pass v2: the class title opens the session drawer, so it meets the pointer-target floor. */
+.up-next .up-next__what h3 button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+}

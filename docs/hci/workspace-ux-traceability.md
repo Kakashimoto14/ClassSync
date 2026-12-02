@@ -203,3 +203,92 @@ No page overflow, no control under its floor and no clipped menu on any of these
 - **Teacher and Student** screens that share `DataTable`, the shell search and the rail changed in
   appearance only; their own redesign is Pass 2.
 - Screen readers and physical devices were not used. No click counts were timed.
+
+---
+
+# Workspace redesign v2, Pass 2: Teacher, Student and sidebar audit
+
+Scope: Teacher and Student workspaces, the shared session drawer, the notifications feed and a
+sidebar audit, on `feature/workspace-redesign-v2` after Pass 1 (`f9b2850`). The owner confirmed the
+Pass 1 routing change (`/admin/dashboard` as the overview, guided stages under `/admin/academic`).
+This is not a usability study. Evidence key as above: **T** automated test, **R** observed in a local
+rendered harness (synthetic data, stubbed API, Pause motion on, removed afterwards), **D** intent only.
+
+## Sidebar audit (all three roles)
+
+| Finding | Evidence |
+| --- | --- |
+| Every group has five items or fewer today (largest: Administrator Scheduling with five, before the four primary links are lifted out; the sidebar shows fewer) | T (test per role) |
+| The first four links are the frequent ones: Administrator Dashboard, Schedule Generation, Conflicts (Requests follows); Teacher Dashboard, My Schedule, Rooms, Change Requests; Student Home, Schedule, Rooms, Alerts | T |
+| Account, profile and sign-out sit at the bottom of every role's sidebar | R |
+| Collapsed 64 px rail: every link carries its own label as a tooltip on hover; "Rooms" tooltip read back from the rendered page and seen in a zoomed capture | R (one link inspected; keyboard-focus tooltip not checked) |
+| No route or order was changed: the existing order already met the brief | T |
+
+## What changed
+
+| Area | Before | After |
+| --- | --- | --- |
+| Session details (every role) | Centred modal with three buttons | Slide-over drawer: time, room, section, instructor; one solid action (Teacher: Request room change, prefilled; others: Open Room Details); Report room issue and an instructor email with Copy when the feed supplies one |
+| Teacher dashboard | Hero, remaining-today list, a requests link | Header, three-figure strip (classes today, teaching hours this week, pending requests), 8/4 grid: spotlight and timeline left, requests queue with an inspect drawer right |
+| Teacher schedule | Week grid or agenda, no filters | Section and Room filters with chips and Clear all above the existing Week grid / Agenda switch (phones already open on the agenda) |
+| Teacher requests | Stack of cards | Status select with counts, search, chips, table with status pills, read-only drawer with the Administrator's note |
+| Teacher rooms | Card grid and building chips | The same directory as the Administrator: strip, building and search filters, table, drawer |
+| Student home | Hero, day list, updates panel | A three-figure strip (classes today, next room, schedule updates) above the existing 8/4 layout |
+| Student rooms | Search, categories, building chips | Active-filter chips and Clear all added |
+| Notifications (Student and Teacher feeds) | Single list | All / Unread switch with counts, a text "New" pill, Mark read, Mark all read, remembered on this device |
+
+## Nielsen heuristics
+
+| H | Applied by | Evidence |
+| --- | --- | --- |
+| H1 | Unread pill and counts; skeletons and busy states kept | T, R |
+| H2 | Requests read "Awaiting review", "Not approved"; no record identifiers in rows | T |
+| H3 | Escape, Close and backdrop leave every drawer; Clear all on every new filter bar | T |
+| H4 | Same header, strip, table and drawer as the Administrator screens | R |
+| H5 | The Teacher drawer offers decisions to no one: no approve, decline or edit control exists in it | T |
+| H6 | Section, room and status visible in rows; filters named in chips | T, R |
+| H7 | Ctrl+K and "/" from Pass 1 on every role | T |
+| H8 | The Teacher dashboard drops the old requests card in favour of one queue | R |
+| H9 | Failed request load shows a fix sentence and Retry while the timetable stays | T |
+| H10 | Empty states name the next step (pick a class to change; caught up) | T |
+
+## UX laws
+
+| Law | Applied by | Evidence |
+| --- | --- | --- |
+| Fitts | 0 controls under 44 px at 390 px; 0 under 36 px at 1440, 1280, 768, on 11 screens including their drawers where opened | R |
+| Hick | Strips capped at three; progressive disclosure in drawers | T |
+| Jakob | Same shell and right-side drawers as the Administrator | R |
+| Miller | Three figures; queue shows pending first, then three decisions | T |
+| Doherty | Opacity and transform only; link-intent chunk fetch from Pass 1 | T (stylesheet), D |
+| Tesler | Request a change from the class drawer with the class prefilled | T (link), R |
+| Aesthetic-usability | Flat cards, hairlines, mono times and codes | R |
+| Peak-end | Mark all read leads to "all caught up" | T |
+| Von Restorff | One solid action in the Teacher drawer and in the hero | T |
+| Serial position | Frequent links first, account at the bottom, tested per role | T |
+
+## Observed in the render harness
+
+Teacher: dashboard, schedule, change requests, find a room, notifications. Student: home, schedule,
+rooms, notifications. Administrator (Pass 1 gaps): Academic Setup subjects list with its filter bar
+and the editor drawer (640 px, Cancel and Save record in the footer), the published-timetable page, the
+rail tooltip. Widths 1440 (screens inspected), 1280, 768 and 390 px (all 11 screens swept, including
+horizontal overflow and clipped content): no overflow, nothing clipped.
+
+Defects found and fixed in this pass: the hero class title, breadcrumb links and section-heading
+links were under the pointer floor; "Clear all" on Rooms kept only the last filter (each clear
+rebuilt the query string from stale parameters), which also affected Pass 1's Administrator Rooms.
+
+## Limits to state in the manuscript
+
+- **Harness data is invented.** Nothing here was seen against the live service, and the notification
+  and curriculum calls were not stubbed, so those panels showed their error state with Retry.
+- **Not done from the brief:** Create-request in a drawer and withdraw-with-confirmation. The
+  request form remains its own page, and no API exists to withdraw a request, so none was invented.
+  The Student rooms page still opens room pages rather than a drawer. The Student schedule and the
+  Teacher week grid are unchanged apart from the shared drawer and filters. The Teacher
+  "classes this week" column in Rooms counts the Teacher's own classes.
+- **Instructor contact** appears only if the timetable feed carries an email; today it does not.
+- **Unread state** is kept in this browser only; it is not shared between devices.
+- Reduced-motion behaviour, interaction timing, layout shift, dark mode, 200% zoom, screen readers
+  and physical devices were not checked.

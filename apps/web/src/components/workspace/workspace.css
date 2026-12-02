@@ -1100,3 +1100,36 @@ a.ws-metrics__cell:hover {
   align-items: center;
   min-height: var(--control-h);
 }
+
+/* ---------- Teacher dashboard: figures across the top, 8/4 below ---------- */
+.teacher-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.teacher-board > * {
+  min-width: 0;
+}
+.teacher-board > .ws-header {
+  order: -3;
+}
+.teacher-board > .ws-metrics {
+  order: -2;
+}
+@media (min-width: 1024px) {
+  .teacher-board {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .teacher-board > * {
+    grid-column: 1 / span 8;
+  }
+  .teacher-board > .ws-header,
+  .teacher-board > .ws-metrics {
+    grid-column: 1 / -1;
+  }
+  .teacher-board > .teacher-board__aside {
+    grid-column: 9 / span 4;
+    grid-row: 3 / span 8;
+  }
+}

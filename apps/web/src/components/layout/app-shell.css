@@ -600,3 +600,10 @@
     display: none;
   }
 }
+
+/* Breadcrumb links meet the pointer-target floor (WCAG 2.5.8). */
+.breadcrumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+}
