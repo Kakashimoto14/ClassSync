@@ -16,6 +16,8 @@ declare global {
 const TEST_SITE_KEY = '1x00000000000000000000AA';
 const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 const LOAD_TIMEOUT_MS = 15_000;
+/** A widget that renders but never answers (mobile Brave, blocked frames) must not spin forever. */
+const SOLVE_TIMEOUT_MS = 25_000;
 
 /** One script tag however many widgets mount; a failed tag is removed so Retry loads it again. */
 function loadScript(onLoad: () => void, onError: () => void) {
@@ -82,10 +84,22 @@ export const TurnstileWidget = forwardRef<
     let widgetId: string | undefined;
     let cancelled = false;
     let timer: number | undefined;
+    let solveTimer: number | undefined;
     let detach: (() => void) | undefined;
     const fail = (message: string) => {
       if (cancelled) return;
       window.clearTimeout(timer);
+      window.clearTimeout(solveTimer);
+      // Drop the stuck widget so its "Verifying…" frame does not sit beside the retry prompt.
+      if (widgetId && window.turnstile) {
+        try {
+          window.turnstile.remove(widgetId);
+        } catch {
+          /* already gone */
+        }
+      }
+      widgetId = undefined;
+      widgetIdRef.current = undefined;
       onTokenRef.current('');
       setStatus('');
       setFailure(message);
@@ -96,9 +110,16 @@ export const TurnstileWidget = forwardRef<
       widgetId = window.turnstile.render(target.current, {
         sitekey: siteKey,
         callback: (token: string) => {
+          window.clearTimeout(solveTimer);
           onTokenRef.current(token);
           setFailure('');
           setStatus('');
+        },
+        // A visible challenge needs the person, so the stall timer must not cut it short.
+        'before-interactive-callback': () => window.clearTimeout(solveTimer),
+        'timeout-callback': () => fail('Human verification timed out.'),
+        'unsupported-callback': () => {
+          fail('This browser could not run the human verification check.');
         },
         'expired-callback': () => {
           onTokenRef.current('');
@@ -114,6 +135,10 @@ export const TurnstileWidget = forwardRef<
       });
       widgetIdRef.current = widgetId;
       setStatus('Complete the check to continue.');
+      solveTimer = window.setTimeout(
+        () => fail('Human verification is taking too long.'),
+        SOLVE_TIMEOUT_MS,
+      );
     };
     setFailure('');
     if (window.turnstile) mount();
@@ -128,8 +153,15 @@ export const TurnstileWidget = forwardRef<
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      window.clearTimeout(solveTimer);
       detach?.();
-      if (widgetId && window.turnstile) window.turnstile.remove(widgetId);
+      if (widgetId && window.turnstile) {
+        try {
+          window.turnstile.remove(widgetId);
+        } catch {
+          /* the widget frame is already gone */
+        }
+      }
       if (widgetIdRef.current === widgetId) widgetIdRef.current = undefined;
     };
   }, [attempt]);

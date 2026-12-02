@@ -700,3 +700,127 @@ def test_student_verification_requires_exact_active_registrar_record(
     row, student_id, email, expected
 ):
     assert student_record_matches(row, student_id, email) is expected
+
+
+# --- Student onboarding: one Turnstile check, and no second password for password accounts ---
+
+EMAIL = "juan.delacruz@student.pnm.edu.ph"
+COMPLETE = "/api/v1/auth/complete-student-onboarding"
+COMPLETION_BODY = {"student_id": "23-01425", "challenge_id": "00000000-0000-0000-0000-000000000001"}
+
+
+def _firebase_account(monkeypatch, verifier, providers, *, auth_time=None):
+    monkeypatch.setattr(verifier, "verify", lambda _: VerifiedPrincipal(
+        uid="student-uid", email=EMAIL, email_verified=True,
+        auth_time=int(time.time()) - 5 if auth_time is None else auth_time,
+    ))
+    updates = []
+    monkeypatch.setattr("services.gateway.app.onboarding.initialize_firebase", lambda *_: object())
+    monkeypatch.setattr(
+        "services.gateway.app.onboarding.firebase_auth.get_user",
+        lambda *_a, **_k: SimpleNamespace(
+            email=EMAIL,
+            provider_data=[SimpleNamespace(provider_id=item) for item in providers],
+        ),
+    )
+    monkeypatch.setattr(
+        "services.gateway.app.onboarding.firebase_auth.update_user",
+        lambda uid, **kwargs: updates.append((uid, kwargs)),
+    )
+    return updates
+
+
+def test_email_signup_account_completes_without_a_second_password(setup, monkeypatch):
+    client, verifier, repository = setup
+    # Older than the 10-minute recency window: no credential changes, so none is demanded.
+    updates = _firebase_account(monkeypatch, verifier, ["password"],
+                                auth_time=int(time.time()) - 3600)
+    repository.complete_student_onboarding.return_value = {"status": "active"}
+
+    result = client.post(COMPLETE, headers=HEADERS, json=COMPLETION_BODY)
+
+    assert result.status_code == 200
+    assert updates == []
+    repository.complete_student_onboarding.assert_called_once()
+
+
+def test_email_signup_password_is_never_overwritten_even_if_one_is_sent(setup, monkeypatch):
+    client, verifier, repository = setup
+    updates = _firebase_account(monkeypatch, verifier, ["password"])
+    repository.complete_student_onboarding.return_value = {"status": "active"}
+
+    result = client.post(COMPLETE, headers=HEADERS,
+                         json={**COMPLETION_BODY, "password": "Campus-password-26!"})
+
+    assert result.status_code == 200
+    assert updates == []
+
+
+def test_google_account_must_supply_a_password_and_it_is_set_once(setup, monkeypatch):
+    client, verifier, repository = setup
+    updates = _firebase_account(monkeypatch, verifier, ["google.com"])
+    repository.complete_student_onboarding.return_value = {"status": "active"}
+
+    missing = client.post(COMPLETE, headers=HEADERS, json=COMPLETION_BODY)
+    assert missing.status_code == 422
+    repository.complete_student_onboarding.assert_not_called()
+
+    result = client.post(COMPLETE, headers=HEADERS,
+                         json={**COMPLETION_BODY, "password": "Campus-password-26!"})
+    assert result.status_code == 200
+    assert len(updates) == 1
+    assert updates[0][0] == "student-uid"
+    assert updates[0][1]["password"] == "Campus-password-26!"
+
+
+def test_google_account_needs_a_recent_sign_in_only_to_set_its_password(setup, monkeypatch):
+    client, verifier, repository = setup
+    updates = _firebase_account(monkeypatch, verifier, ["google.com"],
+                                auth_time=int(time.time()) - 3600)
+
+    result = client.post(COMPLETE, headers=HEADERS,
+                         json={**COMPLETION_BODY, "password": "Campus-password-26!"})
+
+    assert result.status_code == 403
+    assert result.json()["error"]["message"] == "Sign in again to create your portal password"
+    assert updates == []
+    repository.complete_student_onboarding.assert_not_called()
+
+
+def test_account_with_no_known_sign_in_provider_is_refused(setup, monkeypatch):
+    client, verifier, repository = setup
+    _firebase_account(monkeypatch, verifier, ["facebook.com"])
+
+    result = client.post(COMPLETE, headers=HEADERS, json=COMPLETION_BODY)
+
+    assert result.status_code == 403
+    repository.complete_student_onboarding.assert_not_called()
+
+
+def test_verify_student_needs_no_turnstile_but_still_rejects_a_bad_one(setup, monkeypatch):
+    client, verifier, repository = setup
+    monkeypatch.setattr(verifier, "verify", lambda _: VerifiedPrincipal(
+        uid="student-uid", email=EMAIL, email_verified=True))
+    monkeypatch.setattr(main.settings, "otp_hmac_secret", SecretStr("test-secret"))
+    repository.verify_student_challenge.return_value = {"status": "verified"}
+    body = {"student_id": "24-98096", "challenge_id": "00000000-0000-0000-0000-000000000001",
+            "code": "123456"}
+
+    assert client.post("/api/v1/auth/verify-student", headers=HEADERS, json=body).status_code == 200
+
+    async def reject(*_args):
+        raise HTTPException(403, "Human verification failed")
+
+    monkeypatch.setattr(onboarding, "verify_turnstile_token", reject)
+    rejected = client.post("/api/v1/auth/verify-student", headers=HEADERS,
+                           json={**body, "turnstile_token": "bad"})
+    assert rejected.status_code == 403
+    assert repository.verify_student_challenge.call_count == 1
+
+
+def test_sending_a_code_still_requires_turnstile(setup):
+    client, _, repository = setup
+    result = client.post("/api/v1/auth/student-verification-challenges", headers=HEADERS,
+                         json={"student_id": "24-98096"})
+    assert result.status_code == 422
+    repository.issue_student_challenge.assert_not_called()
