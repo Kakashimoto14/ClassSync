@@ -229,6 +229,7 @@ export function InstitutionalEntrance() {
             <>
               <UniversitySessionPanel
                 quiet={[onboardingPath, invitePath].includes(path) && state.status !== 'authorized'}
+                hideRetry={path === onboardingPath && !invited}
               />
               <Suspense fallback={<ClassSyncPageLoader label="Opening account setup…" />}>
                 {[verifyPath, onboardingPath, invitePath].includes(path) &&

@@ -4346,3 +4346,37 @@ and curriculum calls were not stubbed in the harness; reduced motion, timing, da
 and assistive technology not checked. Self-review only.
 
 **Rollback.** Revert the PR. No data, schema, API or auth change.
+
+## 2026-12-02 — fix/student-onboarding-flow (production blocker, branched from main 024f239)
+
+**Root causes.** (1) `POST /auth/complete-student-onboarding` accepted only `google.com` accounts and
+always overwrote the Firebase password, so email-and-password sign-ups got a 403 at Step 3 and
+Google users were asked for a second password; it also demanded a sign-in under 10 minutes old
+(a trip to Gmail exceeds that). (2) Three Turnstile challenges per onboarding (send, verify,
+complete); a widget that rendered but never answered had no timeout (mobile Brave/Android).
+(3) Focus re-checks emitted `checking`, which blanked the wizard; wizard step lived only in React
+state, lost when the mobile browser discarded the tab. (4) Misleading sign-in copy and a Retry
+button beside the wizard. (5) Submit buttons stayed enabled with no reason.
+
+**Changes.** Backend: `turnstile_token` optional on `verify-student` and
+`complete-student-onboarding` (still verified when sent; still required to send a code);
+`password` required only for accounts without a password provider; recency check only when a
+password is actually set (message "Sign in again to create your portal password"). Web: Turnstile
+solve-timeout, timeout/unsupported callbacks, widget removed on failure and unmount; one check for
+the send step, a second only for a requested resend; Step 3 skipped for password accounts
+(`hasPassword` from Firebase `providerData`); `sessionStorage` progress (step, student number,
+challenge id, masked email, expiry; never code, password or token); wizard stays mounted through
+`checking`; Retry access check hidden beside the wizard; step 2 copy "Verify your student record /
+Verify code / Back"; disabled submits with `aria-describedby` reasons.
+
+**Gates (local).** `tsc`, `eslint --max-warnings=0`: clean. `npm audit --audit-level=low`: 0
+vulnerabilities. Build: main entry 96,638 bytes (limit 98,000). Web `src/auth src/pages src/routes`:
+693 passed; one unrelated timeout in `RoomNavigation.test.tsx` under load, passed alone (28/28).
+Gateway pytest (`services/gateway/tests`): 439 passed; `ruff check services/gateway`: clean.
+
+**Open.** Not rendered on a real Android/Brave device; no live Turnstile, Firebase or Render check;
+the OTP email heading still reads "Verify your sign-in" (notification service, not changed);
+Postman/defense collection in `docs/manuscript/` untouched. Self-review only.
+
+**Rollback.** Revert the PR; no schema or data change. Old clients still sending `turnstile_token`
+and `password` remain accepted.

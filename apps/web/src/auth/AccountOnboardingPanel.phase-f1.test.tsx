@@ -82,16 +82,17 @@ it('shows an unmatched record as a focused alert beside the submit button', asyn
   expect(alert).toHaveTextContent('security check was refreshed');
 });
 
-it('marks a malformed student number on the field without sending anything', async () => {
+it('keeps sending disabled, with the reason, until the student number is well formed', async () => {
   source.request.mockResolvedValue(status(true));
   panel();
   const field = await screen.findByLabelText('Student number');
   fireEvent.change(field, { target: { value: 'abc' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }));
-  expect(field).toHaveAttribute('aria-invalid', 'true');
-  expect(field).toHaveAccessibleDescription('Use the format 12-12345 for your student number.');
+  const send = screen.getByRole('button', { name: 'Send verification code' });
+  expect(send).toBeDisabled();
+  expect(send).toHaveAccessibleDescription(/format 12-12345/);
+  fireEvent.click(send);
   fireEvent.change(field, { target: { value: '24-98096' } });
-  expect(field).toHaveAttribute('aria-invalid', 'false');
+  expect(send).toBeEnabled();
   expect(source.request).toHaveBeenCalledTimes(1);
 });
 

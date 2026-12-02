@@ -78,7 +78,9 @@ class StudentVerification(Input):
     student_id: str = Field(min_length=8, max_length=8, pattern=STUDENT_ID_PATTERN)
     challenge_id: UUID
     code: SecretStr = Field(min_length=6, max_length=6)
-    turnstile_token: SecretStr = Field(min_length=1, max_length=2048)
+    # Optional: the signed-in identity, the single-use challenge and the 5-attempt cap already
+    # guard this step, so the browser asks for one Turnstile check (the email-sending step).
+    turnstile_token: SecretStr | None = Field(default=None, min_length=1, max_length=2048)
 
     @field_validator("code")
     @classmethod
@@ -91,13 +93,16 @@ class StudentVerification(Input):
 class StudentPasswordCompletion(StudentClaim):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
     challenge_id: UUID
-    password: SecretStr = Field(min_length=12, max_length=128)
-    turnstile_token: SecretStr = Field(min_length=1, max_length=2048)
+    # Only needed for accounts that have no password yet (Google sign-in). Email-and-password
+    # sign-ups already chose one at /auth/signup and it is never overwritten here.
+    password: SecretStr | None = Field(default=None, min_length=12, max_length=128)
+    turnstile_token: SecretStr | None = Field(default=None, min_length=1, max_length=2048)
 
     @field_validator("password")
     @classmethod
     def strong_password(cls, value):
-        validate_strong_password(value)
+        if value is not None:
+            validate_strong_password(value)
         return value
 
 
@@ -481,7 +486,8 @@ def onboarding_router(settings):
         principal, repository = context(request, write=True)
         response.headers["Cache-Control"] = "no-store"
         config = settings()
-        await verify_turnstile_token(body.turnstile_token.get_secret_value(), config)
+        if body.turnstile_token is not None:
+            await verify_turnstile_token(body.turnstile_token.get_secret_value(), config)
         if not config.otp_hmac_secret:
             raise HTTPException(503, "Email verification is unavailable")
         secret = config.otp_hmac_secret.get_secret_value().encode("utf-8")
@@ -493,23 +499,31 @@ def onboarding_router(settings):
     async def complete_student_onboarding(body: StudentPasswordCompletion, request: Request,
                                           response: Response):
         limit_student_login(request)
-        principal, repository = context(request, write=True, privileged=True)
+        principal, repository = context(request, write=True)
         response.headers["Cache-Control"] = "no-store"
         config = settings()
-        await verify_turnstile_token(body.turnstile_token.get_secret_value(), config)
+        if body.turnstile_token is not None:
+            await verify_turnstile_token(body.turnstile_token.get_secret_value(), config)
         try:
             app = await run_in_threadpool(initialize_firebase, config)
             firebase_user = await run_in_threadpool(firebase_auth.get_user, principal.uid, app=app)
             providers = {item.provider_id for item in firebase_user.provider_data}
-            if ("google.com" not in providers
+            if (not providers & {"google.com", "password"}
                     or normalize_email(firebase_user.email) != normalize_email(principal.email)):
                 raise HTTPException(403, "Verify your email before continuing")
-            await run_in_threadpool(
-                firebase_auth.update_user,
-                principal.uid,
-                password=body.password.get_secret_value(),
-                app=app,
-            )
+            if "password" not in providers:
+                # Google-only account: this is the one place a student-number password is set.
+                if body.password is None:
+                    raise HTTPException(422, "Create a portal password to finish setup")
+                if (principal.auth_time is None
+                        or not 0 <= time.time() - principal.auth_time <= 600):
+                    raise HTTPException(403, "Sign in again to create your portal password")
+                await run_in_threadpool(
+                    firebase_auth.update_user,
+                    principal.uid,
+                    password=body.password.get_secret_value(),
+                    app=app,
+                )
         except HTTPException:
             raise
         except Exception as error:
