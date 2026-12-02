@@ -4474,3 +4474,28 @@ this pass and stay open, as does manual screen-reader testing.
 
 **Untouched by design:** `defense-kit/`, `docs/manuscript/`, `docs/reference/`,
 `scripts/build_manuscript_docx.py`, `var/`.
+
+### Addendum 2026-12-03 — PostgreSQL late-student support (migration 0031)
+
+Supersedes the "BLOCKED on PostgreSQL" note above. Base: PR #6.
+
+- **Migration `0031_late_student_enrollments`** (additive; no existing table or policy altered):
+  append-only `publication_late_enrollments` bound to an exact published revision by a composite
+  foreign key; forced RLS (Administrator inserts and reads, a Student reads only their own row);
+  one new permissive `publication_late_student_read` policy on `published_versions` beside the
+  untouched 0009 policy; two SECURITY DEFINER functions with an owner-only read policy (the 0028
+  pattern), so reading published versions needs no new grant; `classsync_app` gets SELECT and INSERT
+  only. Downgrade refuses while any row exists.
+- **Repository:** `PostgresPublicationRepository.add_late_student`, `late_students`, and the Student
+  eligibility checks in `periods()` and `current_room_scope`. The endpoint no longer returns 409 on
+  PostgreSQL. Idempotent: a repeat call reports `already_visible`.
+- **Verified on a throwaway local PostgreSQL 18 cluster:** `test_late_student_postgres_runtime.py`
+  (4: student isolation, section-only visibility, published versions unchanged byte for byte,
+  Administrator-only writes, append-only rows, downgrade refusal) plus the facility-issue, period
+  lifecycle, publication boundary and publication suites (all passing). A Teacher reading a
+  publication broke once during development (definer function raised for a non-student); fixed and
+  covered by the facility-issue test.
+- **Not done:** migration 0031 has **not been applied to Neon**. Per `docs/defense/RUNBOOK.md`
+  section 0a it must be applied by the migration owner role, after a Neon branch or restore point,
+  before the late-student drawer is used on the hosted backend. Until then that endpoint fails on
+  Neon. No live Neon, Render or Gemini call was made.

@@ -10,7 +10,7 @@ Administrator account is never modified by these steps.
 
 ## 0. Prerequisites
 
-- The migration head is current (`0030_facility_issue_reports`). Apply it with section 0a
+- The migration head is current (`0031_late_student_enrollments`). Apply it with section 0a
   **before** deploying services built for Slice C3. The deployed services never migrate. Use the
   migration owner role (`classsync_migrator`), never the runtime role.
 - The Administrator who will approve requests is the same Administrator who publishes the
@@ -53,7 +53,7 @@ url, options = postgres_configuration(
     application_name="classsync-migrate", tls_root_cert=certifi.where())
 engine = postgres_engine(url, connect_args=options, pool_size=1, max_overflow=0)
 with engine.begin() as db:
-    migrate(db, target="0030_facility_issue_reports")
+    migrate(db, target="0031_late_student_enrollments")
 with engine.connect() as db:
     print(db.execute(text("SELECT current_user, version_num FROM public.alembic_version")).one())
     print(db.execute(text('''SELECT

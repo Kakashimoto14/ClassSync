@@ -64,9 +64,14 @@ def current_room_scope(repo, db, period, role, record):
             for assignment in draft.generation_result.assignments
         )
     ) or (
-        role == "student" and any(
-            enrollment.student_id == record and enrollment.offering_ids
-            for enrollment in draft.input_snapshot.enrollments
+        role == "student" and (
+            record in repo.late_students(
+                db, repo.keys["tenant"], "institutional", period, revision
+            )
+            or any(
+                enrollment.student_id == record and enrollment.offering_ids
+                for enrollment in draft.input_snapshot.enrollments
+            )
         )
     )
     if not eligible:
@@ -227,6 +232,71 @@ class PostgresPublicationRepository(PublicationRules):
             or 0
         )
 
+    def late_students(self, db, tenant, dataset, period, revision):
+        """Students added to this published revision after publication, by offering.
+
+        Row-level security returns every row to an Administrator and only the caller's own
+        row to a Student, so a Student can never learn who else was added.
+        """
+        if tenant != self.keys["tenant"]:
+            raise MembershipAuthorizationError(MembershipErrorCode.DENIED)
+        rows = db.execute(
+            text("SELECT student_id,offering_ids "
+                 "FROM classsync_scheduling.late_student_offerings(:dataset,:period,:rev)"),
+            {"dataset": dataset, "period": period, "rev": revision},
+        ).mappings()
+        return {row["student_id"]: set(row["offering_ids"]) for row in rows}
+
+    def add_late_student(self, dataset, period, student_id, section_id, actor):
+        """Show one student their section's classes on the current published revision.
+
+        No published version, session, room or instructor changes. The row is append-only and
+        bound to the revision that is current now, so a later publication (which reads the
+        academic roster again) supersedes it. Repeating the call is idempotent.
+        """
+        self.scope(dataset, period)
+        with self.session(dataset=dataset) as db:
+            if actor != self.principal.uid:
+                raise MembershipAuthorizationError(MembershipErrorCode.DENIED)
+            revision = self.head(db, self.keys["tenant"], dataset, period)
+            rows = self.rows(db, self.keys["tenant"], dataset, period)
+            if not rows or rows[-1]["revision"] != revision:
+                raise DraftError(
+                    404, "not_published", "No timetable has been published for this period."
+                )
+            if self.academic.period_in(db, period).archived_at is not None:
+                raise DraftError(
+                    409, "period_archived", "This academic period is archived and read-only."
+                )
+            snapshot = self.decode(rows[-1])["draft"].input_snapshot
+            if all(section.id != section_id for section in snapshot.sections):
+                raise DraftError(
+                    422, "late_student_section", "That section is not on the published timetable."
+                )
+            offerings = sorted(o.id for o in snapshot.offerings if o.section_id == section_id)
+            if not offerings:
+                raise DraftError(
+                    422, "late_student_section", "That section has no published classes."
+                )
+            result = {"student_id": student_id, "revision": revision, "offerings": len(offerings)}
+            existing = set()
+            for enrollment in snapshot.enrollments:
+                if enrollment.student_id == student_id:
+                    existing |= set(enrollment.offering_ids)
+            late = self.late_students(db, self.keys["tenant"], dataset, period, revision)
+            if existing >= set(offerings) or student_id in late:
+                return {**result, "status": "already_visible"}
+            db.execute(text("""
+                INSERT INTO classsync_scheduling.publication_late_enrollments
+                (tenant_id,dataset,period_id,revision,student_id,section_id,offering_ids,actor_uid)
+                VALUES (:tenant,:dataset,:period,:revision,:student,:section,
+                        CAST(:offerings AS jsonb),:actor)
+            """), self.params(
+                dataset, period=period, revision=revision, student=student_id,
+                section=section_id, offerings=json.dumps(offerings), actor=actor,
+            ))
+            return {**result, "status": "added"}
+
     def history(self, dataset, period, *, limit=50, offset=0, include_details=False):
         if period is None:
             raise DraftError(422, "publication_scope", "Choose an academic period.")
@@ -339,8 +409,14 @@ class PostgresPublicationRepository(PublicationRules):
                         assignment.teacher_id == faculty_id
                         for assignment in payload["draft"].generation_result.assignments
                     ))
-                    or (role == "student" and any(
-                        enrollment.student_id == student_id for enrollment in inputs.enrollments
+                    or (role == "student" and (
+                        student_id in self.late_students(
+                            db, self.keys["tenant"], dataset, item["period_id"], item["revision"]
+                        )
+                        or any(
+                            enrollment.student_id == student_id
+                            for enrollment in inputs.enrollments
+                        )
                     ))
                 )
                 if eligible:
