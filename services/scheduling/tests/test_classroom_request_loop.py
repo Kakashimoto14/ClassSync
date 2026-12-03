@@ -256,6 +256,7 @@ def options_publication(occupied):
         rows=lambda *_: [{"id": "v1", "revision": 1}],
         head=lambda *_: 1,
         project=lambda *_: {"occurrences": [event]},
+        late_students=lambda *_, **__: {},
         decode=lambda *_: {"draft": SimpleNamespace(input_snapshot=source)},
         member_occupancy=lambda *_, **__: (occupied, set()),
     )
@@ -560,6 +561,7 @@ def slot_repo(role="student"):
         head=lambda *_: 1,
         rows=lambda *_: [{"id": "v1", "revision": 1}],
         decode=lambda *_: value,
+        late_students=lambda *_, **__: {},
         occupancy_in=occupancy_in,
         member_occupancy=member_occupancy,
     )

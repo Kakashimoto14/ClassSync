@@ -197,3 +197,20 @@ def test_rows_are_append_only_and_downgrade_refuses_while_they_exist(world):
     with pytest.raises(DBAPIError), transaction(world.engine("migrator")) as db:
         schema.migrate(db, target=PREVIOUS, downgrade=True)
     assert _rows(world)
+
+
+def test_runbook_grant_check_is_all_true_for_the_hosted_runtime_role(world):
+    """The exact query printed by RUNBOOK section 0a for migration 0031."""
+    with transaction(world.engine("boot")) as db:
+        row = db.execute(text('''SELECT
+            has_table_privilege('classsync_app',l,'SELECT'),
+            has_table_privilege('classsync_app',l,'INSERT'),
+            NOT has_table_privilege('classsync_app',l,'UPDATE'),
+            NOT has_table_privilege('classsync_app',l,'DELETE'),
+            has_function_privilege('classsync_app',
+                'classsync_scheduling.late_student_has_revision(text,text,text,bigint)','EXECUTE'),
+            has_function_privilege('classsync_app',
+                'classsync_scheduling.late_student_offerings(text,text,bigint)','EXECUTE'),
+            (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid=l::regclass)
+            FROM (VALUES ('classsync_scheduling.publication_late_enrollments')) AS t(l)''')).one()
+    assert tuple(row) == (True,) * 7
