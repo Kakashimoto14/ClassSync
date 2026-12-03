@@ -238,7 +238,7 @@ does not list.
 ### Vercel (web)
 
 1. `vercel.json` runs `npm ci` and `npm run build` and serves `apps/web/dist`.
-2. It rewrites `/api/v1/*` to `https://classsync-o3u3.onrender.com`. If the API address changes,
+2. It rewrites `/api/v1/*` to `https://classsync-us.onrender.com`. If the API address changes,
    update the rewrite **and** `connect-src` in the Content-Security-Policy (a test checks they
    match).
 3. Set `VITE_API_BASE_URL=/api/v1`, the `VITE_FIREBASE_*` values, `VITE_TURNSTILE_SITE_KEY` and,

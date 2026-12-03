@@ -253,7 +253,7 @@ describe('service worker caching rules', () => {
     ['/assets/app.js?user=1', {}],
     ['/release.json', {}],
     ['https://identitytoolkit.googleapis.com/v1/accounts:lookup', {}],
-    ['https://classsync-o3u3.onrender.com/api/v1/health', {}],
+    ['https://classsync-us.onrender.com/api/v1/health', {}],
   ] as const)('leaves %s %o to the network and stores nothing', async (path, init) => {
     const worker = serviceWorker(shell);
     expect(worker.request(path, init)).toBeUndefined();
