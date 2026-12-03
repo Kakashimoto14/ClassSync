@@ -353,7 +353,7 @@ by the local development sandbox. They are not part of the cloud data model.
 - **Integrity.** Primary, unique and foreign keys, CHECK constraints, payload checksums, revision
   guards and append-only triggers, listed per table below.
 - **Runtime privileges.** Table grants for the hosted runtime role are applied by the owner outside
-  the migrations (only migration 0030 grants to `classsync_app`). See
+  the migrations (only migrations 0030 and 0031 grant to `classsync_app`). See
   `docs/defense/RUNBOOK.md`; capture the live grants before claiming them.
 - **Backups.** Take a Neon branch or restore point before migrating. Hosted backup and retention
   settings have not been verified.

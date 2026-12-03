@@ -49,7 +49,7 @@ describe('dashboard destination consistency', () => {
     expect(screen.getByText('Database Management Systems')).toBeInTheDocument();
     expect(screen.getAllByText('SCI-218')).toHaveLength(2);
     expect(screen.queryByText(/SCI-108/)).not.toBeInTheDocument();
-    expect(screen.getByText('11:00–12:00')).toBeInTheDocument();
+    expect(screen.getByText('11:00 AM–12:00 PM')).toBeInTheDocument();
   });
   it.each(['request', 'conflict'] as const)(
     'does not silently substitute another record for an unknown %s ID',

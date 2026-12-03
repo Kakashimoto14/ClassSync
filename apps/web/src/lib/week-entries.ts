@@ -1,3 +1,4 @@
+import { formatTime12h } from './time-format';
 import type { WeekEntry } from '../components/scheduling/WeekGrid';
 import { provisionalCdmRooms } from '../data/cdm-room-inventory';
 import { addDays, calendarDateLabel, type CalendarOccurrence } from './calendar-model';
@@ -64,7 +65,4 @@ export function occurrenceEntry(
 }
 
 /** 12-hour labels for Student views, matching their other times. */
-export function clockLabel12(minutes: number) {
-  const hour = Math.floor(minutes / 60) % 24;
-  return `${hour % 12 || 12}:${String(minutes % 60).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
-}
+export const clockLabel12 = formatTime12h;

@@ -94,7 +94,7 @@ describe('fixed assignment entry', () => {
     const end = screen.getByRole('combobox', { name: 'End time' });
     expect(end).toBeEnabled();
     expect(within(end).getAllByRole('option')).toHaveLength(2);
-    expect(within(end).getByRole('option', { name: '11:00' })).toBeInTheDocument();
+    expect(within(end).getByRole('option', { name: '11:00 AM' })).toBeInTheDocument();
 
     fireEvent.change(end, { target: { value: '11:00' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Eligible faculty' }), {

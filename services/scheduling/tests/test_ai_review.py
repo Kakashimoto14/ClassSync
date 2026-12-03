@@ -33,13 +33,23 @@ def campus(count=SESSIONS):
     section, offering = base["sections"][0], base["offerings"][0]
     base["operating_windows"] = windows
     base["rooms"] = [
-        {**room, "id": f"room-{i}", "name": f"Room Secret {i}", "availability": windows,
-         "blocked": []}
+        {
+            **room,
+            "id": f"room-{i}",
+            "name": f"Room Secret {i}",
+            "availability": windows,
+            "blocked": [],
+        }
         for i in range(GROUPS + 3)
     ]
     base["teachers"] = [
-        {**teacher, "id": f"teacher-{i}", "name": f"Private Teacher {i}", "availability": windows,
-         "unavailable": []}
+        {
+            **teacher,
+            "id": f"teacher-{i}",
+            "name": f"Private Teacher {i}",
+            "availability": windows,
+            "unavailable": [],
+        }
         for i in range(GROUPS * 2)
     ]
     base["sections"] = [
@@ -84,8 +94,8 @@ def campus(count=SESSIONS):
 class Gemini:
     """Records each request and answers with whatever `reply(prompt)` returns."""
 
-    def __init__(self, reply, status=200):
-        self.reply, self.status, self.calls = reply, status, []
+    def __init__(self, reply, status=200, error=None):
+        self.reply, self.status, self.error, self.calls = reply, status, error, []
 
     def client(self, **kwargs):
         provider = self
@@ -102,15 +112,12 @@ class Gemini:
                 provider.calls.append({"url": url, "prompt": prompt, **request})
 
                 class Response:
-                    def raise_for_status(self):
-                        if provider.status >= 400:
-                            raise advisor.httpx.HTTPStatusError(
-                                "rejected",
-                                request=advisor.httpx.Request(method, url),
-                                response=advisor.httpx.Response(provider.status),
-                            )
+                    status_code = provider.status
 
                     async def aiter_bytes(self):
+                        if provider.status >= 400:
+                            yield json.dumps(provider.error or {}).encode()
+                            return
                         text = json.dumps(provider.reply(prompt))
                         yield json.dumps(
                             {"candidates": [{"content": {"parts": [{"text": text}]}}]}
@@ -314,6 +321,18 @@ def test_fallback_is_labelled_and_still_offers_validated_moves(
         "reason_code": reason,
     }
     assert KEY not in caplog.text and KEY not in json.dumps(result)
+
+
+def test_a_400_with_a_bad_key_reports_the_real_reason(advise, draft, monkeypatch):
+    monkeypatch.setattr(main.settings, "gemini_api_key", SecretStr(KEY))
+    error = {"error": {"status": "INVALID_ARGUMENT", "details": [{"reason": "API_KEY_INVALID"}]}}
+    result = advise(
+        "conflict",
+        Gemini(first_options, status=400, error=error),
+        {"assignment_id": "assignment-100"},
+    )
+    assert result["available"] is True and result["suggestions"]
+    assert result["ai"]["reason_code"] == "provider_key_invalid"
 
 
 def test_health_without_gemini_still_returns_the_deterministic_findings(advise, monkeypatch):

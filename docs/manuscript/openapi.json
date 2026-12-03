@@ -382,12 +382,19 @@
             "type": "string"
           },
           "password": {
-            "format": "password",
-            "maxLength": 128,
-            "minLength": 12,
-            "title": "Password",
-            "type": "string",
-            "writeOnly": true
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 128,
+                "minLength": 12,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
           },
           "student_id": {
             "maxLength": 8,
@@ -397,19 +404,24 @@
             "type": "string"
           },
           "turnstile_token": {
-            "format": "password",
-            "maxLength": 2048,
-            "minLength": 1,
-            "title": "Turnstile Token",
-            "type": "string",
-            "writeOnly": true
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Token"
           }
         },
         "required": [
           "student_id",
-          "challenge_id",
-          "password",
-          "turnstile_token"
+          "challenge_id"
         ],
         "title": "StudentPasswordCompletion",
         "type": "object"
@@ -473,19 +485,25 @@
             "type": "string"
           },
           "turnstile_token": {
-            "format": "password",
-            "maxLength": 2048,
-            "minLength": 1,
-            "title": "Turnstile Token",
-            "type": "string",
-            "writeOnly": true
+            "anyOf": [
+              {
+                "format": "password",
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turnstile Token"
           }
         },
         "required": [
           "student_id",
           "challenge_id",
-          "code",
-          "turnstile_token"
+          "code"
         ],
         "title": "StudentVerification",
         "type": "object"

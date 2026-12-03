@@ -1,3 +1,4 @@
+import { isoTime12h } from '../lib/time-format';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -279,7 +280,7 @@ export function PreviewRequestCreateView() {
           {assignments.map((item) => (
             <option key={item.id} value={item.id}>
               {item.subject.name} · {item.section.name} · {formatPreviewDate(item.startsAt)}{' '}
-              {item.startsAt.slice(11, 16)} · {item.room.name}
+              {isoTime12h(item.startsAt)} · {item.room.name}
             </option>
           ))}
         </select>

@@ -147,20 +147,22 @@ const openDraft = async () => {
 describe('timetables and drafts', () => {
   it('shows no raw identifier in the draft editor, advisor or session lists', async () => {
     await openDraft();
+    // Editing lives in a drawer opened from a timetable card.
+    fireEvent.click(screen.getAllByRole('button', { name: new RegExp(`^${first.subject_name}`) })[0]);
     const options = within(
-      screen.getByRole('combobox', { name: 'Class assignment' }),
+      await screen.findByRole('combobox', { name: 'Class assignment' }),
     ).getAllByRole('option');
     expect(options).toHaveLength(2);
     for (const option of options) expect(option.textContent).not.toMatch(UUID);
     expect(options[0]).toHaveTextContent(`${first.subject_name}`);
-    expect(options[0]).toHaveTextContent(`Mon 08:00 · ${room.name}`);
+    expect(options[0]).toHaveTextContent(`Mon 8:00 AM · ${room.name}`);
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find a class to move' }), {
       target: { value: first.subject_name },
     });
     const match = within(screen.getByRole('list', { name: 'Matching classes' })).getAllByRole(
       'button',
     )[0];
-    expect(match).toHaveTextContent(`Mon 08:00 · ${room.name}`);
+    expect(match).toHaveTextContent(`Mon 8:00 AM · ${room.name}`);
     expect(match.textContent).not.toMatch(UUID);
     // Technical references stay only in the collapsed provenance block.
     const visible = document.body.cloneNode(true) as HTMLElement;
@@ -170,10 +172,10 @@ describe('timetables and drafts', () => {
 
   it('preselects the session in the editor from its timetable card', async () => {
     await openDraft();
-    const editor = screen.getByRole('combobox', { name: 'Class assignment' });
     fireEvent.click(
-      screen.getByRole('button', { name: new RegExp(`^Edit ${second.subject_name} ·`) }),
+      screen.getAllByRole('button', { name: new RegExp(`^${second.subject_name}`) })[0],
     );
+    const editor = await screen.findByRole('combobox', { name: 'Class assignment' });
     await waitFor(() => expect(editor).toHaveValue(assignments[1].id));
     expect(editor).toHaveFocus();
   });

@@ -1479,6 +1479,28 @@
         "title": "IssueInput",
         "type": "object"
       },
+      "LateStudent": {
+        "additionalProperties": false,
+        "properties": {
+          "section_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Section Id",
+            "type": "string"
+          },
+          "student_id": {
+            "pattern": "^[0-9]{2}-[0-9]{5}$",
+            "title": "Student Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "section_id"
+        ],
+        "title": "LateStudent",
+        "type": "object"
+      },
       "ObjectiveWeights": {
         "additionalProperties": false,
         "properties": {
@@ -4345,6 +4367,64 @@
           }
         },
         "summary": "Transition Issue"
+      }
+    },
+    "/api/v1/timetables/late-students/{period}": {
+      "post": {
+        "description": "Administrator-only: let a late-enrolled student see their section's published classes.\n\nThe published version is not changed and nothing is regenerated.",
+        "operationId": "add_late_student_api_v1_timetables_late_students__period__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "period",
+            "required": true,
+            "schema": {
+              "title": "Period",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dataset",
+            "required": false,
+            "schema": {
+              "default": "institutional",
+              "title": "Dataset",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LateStudent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Late Student"
       }
     },
     "/api/v1/timetables/periods": {

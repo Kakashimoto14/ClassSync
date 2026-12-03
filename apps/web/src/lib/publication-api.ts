@@ -133,3 +133,10 @@ export function subscribeTimetable(
     document.removeEventListener('visibilitychange', visible);
   };
 }
+
+/** Administrator-only: show a late student their section's classes on the current publication. */
+export const addLateStudent = (period: string, studentId: string, sectionId: string) =>
+  timetableRequest<{ student_id: string; revision: number; status: 'added' | 'already_visible'; offerings: number }>(
+    `late-students/${encodeURIComponent(period)}`,
+    { student_id: studentId, section_id: sectionId },
+  );

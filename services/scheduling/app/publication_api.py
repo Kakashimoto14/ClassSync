@@ -10,6 +10,7 @@ from classync_contracts.publication import PublicationCommand, RoomRestriction
 from classync_contracts.scheduling_security import require_administrator, require_sandbox
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
 
 from .draft_repository import DraftError
 from .provider import require_local_publication
@@ -180,6 +181,58 @@ def history(
     return {"versions": versions[:limit], "has_more": len(versions) > limit}
 
 
+class LateStudent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    student_id: str = Field(pattern=r"^[0-9]{2}-[0-9]{5}$")
+    section_id: str = Field(min_length=1, max_length=80)
+
+
+@router.post("/late-students/{period}")
+def add_late_student(
+    period: str, body: LateStudent, request: Request, dataset: str = "institutional"
+):
+    """Administrator-only: let a late-enrolled student see their section's published classes.
+
+    The published version is not changed and nothing is regenerated.
+    """
+    settings = settings_only()
+    claims = require_administrator(request, settings)
+    if not claims.get("uid"):
+        raise HTTPException(401, "A verified administrator identity is required")
+    if dataset not in {"institutional", "synthetic"}:
+        raise HTTPException(422, "Unknown dataset")
+    if dataset == "synthetic":
+        require_sandbox(settings)
+        tenant = "development-synthetic"
+    else:
+        tenant = claims.get("tenant_id")
+        if not tenant:
+            raise HTTPException(403, "Verified tenant required")
+    require_local_publication(settings, dataset == "synthetic")
+    _, repo = scoped_repo(request, claims)
+    try:
+        if not hasattr(repo, "add_late_student"):
+            raise DraftError(
+                409,
+                "late_student_unavailable",
+                "Adding a late student to a published timetable is not available on this "
+                "storage yet. Publish a new revision instead.",
+            )
+        if settings.scheduling_database_url is not None:
+            result = repo.add_late_student(
+                dataset, period, body.student_id, body.section_id, claims["uid"]
+            )
+        else:
+            result = repo.add_late_student(
+                tenant, dataset, period, body.student_id, body.section_id, claims["uid"]
+            )
+        return {"data": result}
+    except DraftError as error:
+        raise HTTPException(error.status, detail={"error": {
+            "code": error.code, "message": str(error),
+        }}) from error
+
+
 @router.get("/audit/{period}")
 def administrator_activity(
     period: UUID, request: Request, limit: int = Query(100, ge=1, le=500)
@@ -229,7 +282,13 @@ def periods_for(request, sandbox, role, section, teacher, claims=None):
                 )
                 or (
                     viewer["role"] == "student"
-                    and any(e.student_id == viewer.get("student_id") for e in inputs.enrollments)
+                    and (
+                        any(e.student_id == viewer.get("student_id") for e in inputs.enrollments)
+                        or viewer.get("student_id")
+                        in repo.late_students(
+                            db, tenant, dataset, row["period_id"], row["revision"]
+                        )
+                    )
                 )
             )
             if eligible:

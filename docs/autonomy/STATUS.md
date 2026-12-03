@@ -4429,3 +4429,73 @@ assertions of this change. CI on Linux is the check that counts.
 **Open.** Student empty and error cards and the breadcrumb change were not rendered in a browser;
 the root cause is read from code and a unit test with mocks, not reproduced against a live account
 (no live Render or Neon call). Section for a student on that card is not available.
+
+## 2026-12-03 — Production QA and workflow polish (`fix/qa-polish-and-admin-workflows`, base 0643a0a)
+
+**Gemini HTTP 400 root cause.** The advisor sent snake_case `system_instruction`, no `role` on
+`contents`, and a response schema with `additionalProperties`, none of which the Gemini
+`generateContent` REST API accepts reliably; the provider's error body was discarded, so every
+rejection read "Gemini refused the request (HTTP 400)". The payload now uses `systemInstruction`,
+`role: user` and a schema in the supported OpenAPI subset (uppercase types), with
+`generationConfig` set explicitly. The error body is read and mapped to a safe reason
+(`error.status` and `details[].reason`: server key rejected, quota, model not available, schema
+rejected, and so on) and the deterministic validator output is shown as a labelled fallback.
+**Not confirmed against live Google**: no external call was made, so the exact upstream trigger on
+Render is unconfirmed; the next live run will report its reason code. Tests: `test_advisor.py`
+(payload schema, reason mapping, graceful fallback).
+
+**Schedule Generation / Conflict Center.** Readiness loading skeleton with no layout shift, error
+card with Retry, Active Academic Period store sync, accurate mode subtitle. Conflict Center loading,
+ready and error states.
+
+**Calendar and drafts.** Clamped card hierarchy; a card opens a drawer with the details and edit
+controls. A rejected edit shows the real, capped reason (`conflict_text.py`) through the gateway
+instead of the generic message. Revisions are named v2, v3 (`nextRevisionTitle`).
+
+**12-hour time.** One utility (`lib/time-format.ts`) used by Admin, Teacher and Student views, the
+AI review text and the calendar axis. Marketing mock times were not converted.
+
+**Late student (administrator only).** `POST /api/v1/timetables/late-students/{period}`: audited,
+append-only supplement bound to the current published revision; the published version, rooms and
+sessions are not changed and a later publication supersedes it. Implemented and tested on SQLite.
+**BLOCKED on PostgreSQL**: the RLS `publication_read` policy needs an Alembic migration (0031) that
+has not been written, rehearsed or applied; the endpoint returns an honest 409 there. UI: "Add late
+student" drawer in Published Timetables.
+
+**Academic Setup.** Programs, subjects and subject offerings are added in drawers inside the setup
+flow, with duplicate and missing-field validation inline and a toast.
+
+**Gates (local).** `npm audit --audit-level=low`: 0. Typecheck and lint: clean. Build passed; main
+entry **96,612 bytes** (budget 98,000). Vitest: 135 files, 1,494 tests passed. Ruff: clean on
+tracked files (22 findings exist only in the untracked, excluded `scripts/build_manuscript_docx.py`).
+Rendered check at 1440x900 of the Gemini panel in the local sandbox (fallback state, with a stubbed
+advisor response); other screens and the 1280x720 and 390x844 viewports were **not** rendered in
+this pass and stay open, as does manual screen-reader testing.
+
+**Untouched by design:** `defense-kit/`, `docs/manuscript/`, `docs/reference/`,
+`scripts/build_manuscript_docx.py`, `var/`.
+
+### Addendum 2026-12-03 — PostgreSQL late-student support (migration 0031)
+
+Supersedes the "BLOCKED on PostgreSQL" note above. Base: PR #6.
+
+- **Migration `0031_late_student_enrollments`** (additive; no existing table or policy altered):
+  append-only `publication_late_enrollments` bound to an exact published revision by a composite
+  foreign key; forced RLS (Administrator inserts and reads, a Student reads only their own row);
+  one new permissive `publication_late_student_read` policy on `published_versions` beside the
+  untouched 0009 policy; two SECURITY DEFINER functions with an owner-only read policy (the 0028
+  pattern), so reading published versions needs no new grant; `classsync_app` gets SELECT and INSERT
+  only. Downgrade refuses while any row exists.
+- **Repository:** `PostgresPublicationRepository.add_late_student`, `late_students`, and the Student
+  eligibility checks in `periods()` and `current_room_scope`. The endpoint no longer returns 409 on
+  PostgreSQL. Idempotent: a repeat call reports `already_visible`.
+- **Verified on a throwaway local PostgreSQL 18 cluster:** `test_late_student_postgres_runtime.py`
+  (4: student isolation, section-only visibility, published versions unchanged byte for byte,
+  Administrator-only writes, append-only rows, downgrade refusal) plus the facility-issue, period
+  lifecycle, publication boundary and publication suites (all passing). A Teacher reading a
+  publication broke once during development (definer function raised for a non-student); fixed and
+  covered by the facility-issue test.
+- **Not done:** migration 0031 has **not been applied to Neon**. Per `docs/defense/RUNBOOK.md`
+  section 0a it must be applied by the migration owner role, after a Neon branch or restore point,
+  before the late-student drawer is used on the hosted backend. Until then that endpoint fails on
+  Neon. No live Neon, Render or Gemini call was made.

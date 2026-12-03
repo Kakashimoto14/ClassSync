@@ -122,7 +122,7 @@ describe('persisted academic data management', () => {
     expect(api.loadAcademicPeriod).toHaveBeenCalledWith('period-a');
   });
 
-  it('keeps period setup compact with a counted category selector and opens editors inline', async () => {
+  it('keeps period setup compact with a counted category selector and opens editors in a drawer', async () => {
     render(
       <MemoryRouter initialEntries={['/admin/academic?period=period-a']}>
         <AcademicManagementPage />
@@ -138,8 +138,28 @@ describe('persisted academic data management', () => {
     expect(screen.queryByRole('heading', { name: 'Programs', level: 3 })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Add subject' }));
     expect(screen.getByRole('form', { name: 'New subjects record' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save Record' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save record' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+  });
+
+  it('adds a program, subject or offering from the guided setup without leaving it', async () => {
+    render(
+      <MemoryRouter initialEntries={['/admin/academic?period=period-a']}>
+        <AcademicManagementPage />
+      </MemoryRouter>,
+    );
+    await screen.findByRole('heading', { name: 'Set up Entered term' });
+    for (const [button, form] of [
+      ['New program', 'New programs record'],
+      ['New subject', 'New subjects record'],
+      ['New subject offering', 'New offerings record'],
+    ] as const) {
+      fireEvent.click(screen.getByRole('button', { name: button }));
+      expect(screen.getByRole('form', { name: form })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('form', { name: form })).not.toBeInTheDocument();
+    }
   });
 
   it('shows eight ordered guided stages with saved counts and direct setup links', async () => {
@@ -396,7 +416,7 @@ describe('persisted academic data management', () => {
     expect(screen.getByRole('textbox', { name: 'Institute' })).toBeEnabled();
   });
 
-  it('disables catalog program creation when every supplied entry is already saved', async () => {
+  it('still allows a custom program when every supplied entry is already saved', async () => {
     vi.mocked(api.loadAcademicPeriod).mockResolvedValueOnce({
       ...snapshot,
       records: [
@@ -415,7 +435,7 @@ describe('persisted academic data management', () => {
       </MemoryRouter>,
     );
     await screen.findByRole('heading', { name: 'Set up Entered term' });
-    expect(screen.getByRole('button', { name: 'All supplied programs added' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add a custom program' })).toBeEnabled();
   });
 
   it('offers only activity and program compatible schedulable rooms', () => {

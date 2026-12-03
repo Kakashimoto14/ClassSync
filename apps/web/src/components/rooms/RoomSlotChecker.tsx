@@ -1,3 +1,4 @@
+import { formatTime12h } from '../../lib/time-format';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../ui/Button';
 import { institutionalRequest } from '../../lib/institutional-api';
@@ -23,8 +24,7 @@ type Filter = 'all' | 'free' | 'occupied';
 const label = { free: 'No class', occupied: 'Occupied', restricted: 'Reserved' } as const;
 // 07:00–21:00 in 30-minute steps, matching scheduler slot alignment.
 const times = Array.from({ length: 29 }, (_, index) => 420 + index * 30);
-const clock = (minute: number) =>
-  `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+const clock = formatTime12h;
 
 /** Live occupancy of all schedulable campus rooms for one published time slot. */
 export function RoomSlotChecker({

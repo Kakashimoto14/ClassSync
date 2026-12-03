@@ -10,7 +10,7 @@ Administrator account is never modified by these steps.
 
 ## 0. Prerequisites
 
-- The migration head is current (`0030_facility_issue_reports`). Apply it with section 0a
+- The migration head is current (`0031_late_student_enrollments`). Apply it with section 0a
   **before** deploying services built for Slice C3. The deployed services never migrate. Use the
   migration owner role (`classsync_migrator`), never the runtime role.
 - The Administrator who will approve requests is the same Administrator who publishes the
@@ -22,14 +22,18 @@ Administrator account is never modified by these steps.
 $env:PYTHONPATH = "packages/api-contracts;packages/persistence;."
 ```
 
-## 0a. Apply migration 0030 and check grants (no seed, no data writes)
+## 0a. Apply migration 0031 and check grants (no seed, no data writes)
 
 The URL must name the migration owner and include the port (`:5432`). Take a Neon branch or restore
-point first. Upgrading to `0030` also applies `0029` if it is still pending. The command prints the
-connected role and new head, then the Slice C2 privileges, then the Slice C3 grant checks. **Every
-value on the second and third lines must be `True`.** The third line checks that `classsync_app` has
-only `SELECT`/`INSERT` on issue reports, only `SELECT` on their events, `EXECUTE` on the transition
-function, and that both new tables have forced row-level security.
+point first. Upgrading to `0031` also applies any of `0029` and `0030` that are still pending. The
+command prints the connected role and new head, then the Slice C2 privileges, the Slice C3 grant
+checks and the late-student (0031) checks. **Every value on the second, third and fourth lines must
+be `True`.** The third line checks that `classsync_app` has only `SELECT`/`INSERT` on issue reports,
+only `SELECT` on their events, `EXECUTE` on the transition function, and that both new tables have
+forced row-level security. The fourth line checks that `classsync_app` has only `SELECT`/`INSERT` on
+`publication_late_enrollments`, `EXECUTE` on its two read functions, and that the table has forced
+row-level security. Migration 0031 is additive: it creates one table, two functions and one extra
+read policy, and changes no existing table or policy.
 
 ```powershell
 $env:PYTHONPATH = "packages/api-contracts;packages/persistence;."
@@ -53,7 +57,7 @@ url, options = postgres_configuration(
     application_name="classsync-migrate", tls_root_cert=certifi.where())
 engine = postgres_engine(url, connect_args=options, pool_size=1, max_overflow=0)
 with engine.begin() as db:
-    migrate(db, target="0030_facility_issue_reports")
+    migrate(db, target="0031_late_student_enrollments")
 with engine.connect() as db:
     print(db.execute(text("SELECT current_user, version_num FROM public.alembic_version")).one())
     print(db.execute(text('''SELECT
@@ -81,6 +85,17 @@ with engine.connect() as db:
             WHERE oid IN (r::regclass, e::regclass))
         FROM (VALUES ('classsync_scheduling.facility_issue_reports',
                       'classsync_scheduling.facility_issue_events')) AS t(r,e)''')).one())
+    print(db.execute(text('''SELECT
+        has_table_privilege('classsync_app',l,'SELECT'),
+        has_table_privilege('classsync_app',l,'INSERT'),
+        NOT has_table_privilege('classsync_app',l,'UPDATE'),
+        NOT has_table_privilege('classsync_app',l,'DELETE'),
+        has_function_privilege('classsync_app',
+            'classsync_scheduling.late_student_has_revision(text,text,text,bigint)','EXECUTE'),
+        has_function_privilege('classsync_app',
+            'classsync_scheduling.late_student_offerings(text,text,bigint)','EXECUTE'),
+        (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid=l::regclass)
+        FROM (VALUES ('classsync_scheduling.publication_late_enrollments')) AS t(l)''')).one())
 engine.dispose()
 '@ | .venv\Scripts\python.exe -
 ```
@@ -89,7 +104,8 @@ If any value prints `False`, stop and review the runtime grants before deploying
 grants `classsync_app` itself when that role exists at upgrade time; if the runtime role was created
 or renamed later, grant exactly the privileges listed above as `classsync_migrator`. Roll back by
 restoring the Neon restore point; the Alembic downgrade is refused once any facility issue report,
-restriction cancel, period archive or clone, or roster import has been recorded. After applying,
+restriction cancel, period archive or clone, roster import or late-student addition has been
+recorded. After applying,
 deploy backend and web together.
 
 ## 1. Seed (or re-seed) the defense dataset

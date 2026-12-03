@@ -7,10 +7,13 @@ export function AiSpotlight({
   headingId,
   summary,
   action,
+  status,
 }: {
   headingId: string;
   summary: string;
   action?: ReactNode;
+  /** A pill saying which engine produced the latest result. */
+  status?: ReactNode;
 }) {
   return (
     <header className="ai-spotlight">
@@ -20,8 +23,8 @@ export function AiSpotlight({
       <div className="ai-spotlight__text">
         <h2 id={headingId}>Gemini AI Schedule Intelligence</h2>
         <p className="ai-spotlight__engine">
-          <strong>Hybrid AI Engine</strong>
-          <span>Deterministic Constraint Solver + Gemini</span>
+          {status ?? <strong>Gemini + Validator</strong>}
+          <span>Every move is checked by the deterministic validator</span>
         </p>
         <p>{summary}</p>
       </div>

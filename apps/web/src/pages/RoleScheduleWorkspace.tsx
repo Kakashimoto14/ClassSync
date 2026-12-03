@@ -1,3 +1,4 @@
+import { formatTime12h } from '../lib/time-format';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -33,6 +34,8 @@ import { WorkspaceHeader } from '../components/workspace/Panels';
 import { TeacherRequestsPanel } from './TeacherRequestsPanel';
 import { WorkspaceSelect } from '../components/workspace/WorkspaceSelect';
 import { FilterChips } from '../components/workspace/FilterChips';
+import { useToast } from '../components/workspace/Toast';
+import { LateStudentDrawer } from './LateStudentDrawer';
 import { UpNextHero } from '../components/scheduling/UpNextHero';
 import '../components/scheduling/week-grid.css';
 
@@ -50,6 +53,8 @@ export function RoleScheduleWorkspace({
   const w = useScheduleWorkspace(role, dashboard);
   const { context, change, data, records: allRecords, date, loading, error } = w;
   // Administrator-only Institute/Program view filters; Teachers and Students see their own scope.
+  const [lateOpen, setLateOpen] = useState(false);
+  const [toast, toaster] = useToast();
   const [institute, setInstitute] = useState('all');
   const [program, setProgram] = useState('all');
   const sectionPrograms = new Map((data?.sections ?? []).map((s) => [s.id, s.program_id]));
@@ -500,6 +505,27 @@ export function RoleScheduleWorkspace({
           </Link>
         </div>
       )}
+      {campus && data && !unpublished && !error && context.mode === 'published' && (
+        <div className="published-admin-actions">
+          <Button variant="secondary" onClick={() => setLateOpen(true)}>
+            Add late student
+          </Button>
+        </div>
+      )}
+      {lateOpen && data && (
+        <LateStudentDrawer
+          period={context.period}
+          sections={data.sections.map((section) => ({
+            id: section.id,
+            label:
+              section.custom_label ??
+              `${section.program_id.toUpperCase()} ${section.year_level ?? ''}${section.section_letter ?? ''}`,
+          }))}
+          onClose={() => setLateOpen(false)}
+          onAdded={toast}
+        />
+      )}
+      {toaster}
       {campus && data && !unpublished && !error && (
         <PublishedTimetable
           records={records}
@@ -643,7 +669,7 @@ export function RoleScheduleWorkspace({
                 <div style={{ height: finish - begin }}>
                   {Array.from({ length: (finish - begin) / 60 + 1 }, (_, i) => (
                     <span key={i} style={{ top: i * 60 }}>
-                      {String(begin / 60 + i).padStart(2, '0')}:00
+                      {formatTime12h(begin + i * 60)}
                     </span>
                   ))}
                 </div>

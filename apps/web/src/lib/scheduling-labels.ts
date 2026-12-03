@@ -1,3 +1,4 @@
+import { formatTime12h } from './time-format';
 import type { Assignment, GenerationInput, Offering, Section } from '../../../../packages/shared-types/src/scheduling';
 
 export function sectionLabel(section: Section | undefined, input: GenerationInput) {
@@ -11,8 +12,8 @@ export function sectionLabel(section: Section | undefined, input: GenerationInpu
 export const draftPath = (id: string, source: 'synthetic' | 'academic' = 'synthetic') => `/admin/schedule-manager/drafts/${encodeURIComponent(id)}${source === 'academic' ? '?source=academic' : ''}`;
 
 export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-export const clockLabel = (minutes: number) =>
-  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+export { clockValue24, formatTime12h, formatTimeRange12h } from './time-format';
+export const clockLabel = formatTime12h;
 export const slotLabel = (a: Assignment) => `${DAY_NAMES[a.day]?.slice(0, 3)} ${clockLabel(a.start)}`;
 export const roomLabel = (id: string, input: GenerationInput) =>
   input.rooms?.find((room) => room.id === id)?.name ?? 'Unknown room';
@@ -75,3 +76,15 @@ export const conflictType = (code: string) => {
   const text = code.replaceAll('_', ' ');
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
+
+const REVISION_MARK = /\s*·\s*(?:revised|v(\d+))\s*$/i;
+/** `Plan · v2`, `Plan · v3`: editing never stacks `· revised · revised`. */
+export function nextRevisionTitle(title: string) {
+  let base = title.trim();
+  let revision = 1;
+  for (let match = REVISION_MARK.exec(base); match; match = REVISION_MARK.exec(base)) {
+    revision = match[1] ? Math.max(revision, Number(match[1])) : revision + 1;
+    base = base.slice(0, match.index).trimEnd();
+  }
+  return `${base} · v${revision + 1}`;
+}

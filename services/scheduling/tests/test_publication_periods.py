@@ -42,6 +42,7 @@ def listing(role, **viewer):
         params=lambda dataset, **values: values,
         rows=lambda *_: [{"id": "version"}],
         decode=lambda *_: payload,
+        late_students=lambda *_, **__: {},
     )
     result = PostgresPublicationRepository.periods(repo, role, **viewer)
     listing.last = result

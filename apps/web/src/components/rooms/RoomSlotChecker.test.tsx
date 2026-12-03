@@ -18,7 +18,7 @@ it('checks one aligned slot and filters rooms by availability', async () => {
   fireEvent.change(screen.getByLabelText('Until'), { target: { value: '600' } });
   fireEvent.click(screen.getByRole('button', { name: 'Check rooms' }));
   expect(await screen.findByRole('status')).toHaveTextContent(
-    '1 of 3 rooms have no published class from 08:00 to 10:00.',
+    '1 of 3 rooms have no published class from 8:00 AM to 10:00 AM.',
   );
   expect(screen.getByRole('status')).toHaveTextContent('Reservations are confirmed');
   expect(fixture.request).toHaveBeenCalledWith(
@@ -52,10 +52,10 @@ it('keeps the end after the start and labels results with the queried slot', asy
   render(<RoomSlotChecker role="teacher" period="term-1" initialDate="2026-11-09" />);
   fireEvent.change(screen.getByLabelText('From'), { target: { value: '600' } });
   const until = screen.getByLabelText('Until');
-  expect(within(until).getByRole('option', { name: '09:30' })).toBeDisabled();
+  expect(within(until).getByRole('option', { name: '9:30 AM' })).toBeDisabled();
   expect(until).toHaveValue('630');
   fireEvent.click(screen.getByRole('button', { name: 'Check rooms' }));
-  expect(await screen.findByRole('status')).toHaveTextContent('from 10:00 to 10:30');
+  expect(await screen.findByRole('status')).toHaveTextContent('from 10:00 AM to 10:30 AM');
   fireEvent.change(screen.getByLabelText('From'), { target: { value: '420' } });
-  expect(screen.getByRole('status')).toHaveTextContent('from 10:00 to 10:30');
+  expect(screen.getByRole('status')).toHaveTextContent('from 10:00 AM to 10:30 AM');
 });

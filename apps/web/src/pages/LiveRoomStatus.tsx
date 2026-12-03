@@ -7,7 +7,7 @@ import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { InlineError } from '../components/ui/InlineError';
 import { listRestrictions, type SchedulingReport } from '../lib/admin-operations-api';
 import { isDenied, useAppQuery, useAuthorityKey } from '../lib/app-query';
-import { manilaToday, type CalendarData } from '../lib/calendar-model';
+import { manilaTime, manilaToday, type CalendarData } from '../lib/calendar-model';
 import {
   calendarKeyFor,
   calendarSearch,
@@ -41,13 +41,9 @@ function countRooms(
 }
 
 const asOf = (now: number) =>
-  new Date(now).toLocaleString('en', {
-    timeZone: 'Asia/Manila',
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+  `${new Date(now).toLocaleString('en', { timeZone: 'Asia/Manila', weekday: 'short' })} ${manilaTime(
+    new Date(now).toISOString(),
+  )}`;
 
 export function LiveRoomStatus({ report }: { report: SchedulingReport }) {
   const [now, setNow] = useState(() => Date.now());

@@ -664,6 +664,64 @@ CREATE FUNCTION classsync_scheduling.guard_room_restriction() RETURNS trigger
         $$;
 
 --
+-- Name: late_student_has_revision(text, text, text, bigint); Type: FUNCTION; Schema: classsync_scheduling; Owner: -
+--
+
+CREATE FUNCTION classsync_scheduling.late_student_has_revision(p_tenant text, p_dataset text, p_period text, p_revision bigint) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+            SELECT EXISTS (SELECT 1 FROM classsync_scheduling.publication_late_enrollments l
+                WHERE l.tenant_id=p_tenant AND l.dataset=p_dataset AND l.period_id=p_period
+                  AND l.revision=p_revision
+                  AND l.student_id=current_setting('classsync.record_id',true))
+        $$;
+
+--
+-- Name: late_student_offerings(text, text, bigint); Type: FUNCTION; Schema: classsync_scheduling; Owner: -
+--
+
+CREATE FUNCTION classsync_scheduling.late_student_offerings(p_dataset text, p_period text, p_revision bigint) RETURNS TABLE(student_id text, offering_ids jsonb)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+        #variable_conflict use_column
+        BEGIN
+            IF p_dataset IS NULL OR p_dataset NOT IN ('institutional','synthetic')
+                OR NOT (EXISTS (
+    SELECT 1 FROM classsync_identity.memberships m
+    JOIN classsync_identity.tenants t ON t.id=m.tenant_id
+    WHERE m.tenant_id=current_setting('classsync.tenant_id',true)
+      AND m.uid=current_setting('classsync.uid',true) AND m.state='active'
+      AND t.firebase_project_id=current_setting('classsync.project_id',true)
+      AND true
+)) THEN
+                RAISE EXCEPTION 'An active tenant membership is required'
+                    USING ERRCODE='42501';
+            END IF;
+            RETURN QUERY
+            SELECT l.student_id,l.offering_ids FROM classsync_scheduling.publication_late_enrollments l
+            WHERE l.tenant_id=current_setting('classsync.tenant_id',true)
+              AND l.dataset=p_dataset AND l.period_id=p_period AND l.revision=p_revision
+              AND (EXISTS (
+    SELECT 1 FROM classsync_identity.memberships m
+    JOIN classsync_identity.tenants t ON t.id=m.tenant_id
+    WHERE m.tenant_id=current_setting('classsync.tenant_id',true)
+      AND m.uid=current_setting('classsync.uid',true) AND m.state='active'
+      AND t.firebase_project_id=current_setting('classsync.project_id',true)
+      AND 'administrator'=ANY(m.roles)
+) OR (current_setting('classsync.role',true)='student' AND EXISTS (
+    SELECT 1 FROM classsync_identity.memberships m
+    JOIN classsync_identity.tenants t ON t.id=m.tenant_id
+    WHERE m.tenant_id=current_setting('classsync.tenant_id',true)
+      AND m.uid=current_setting('classsync.uid',true) AND m.state='active'
+      AND t.firebase_project_id=current_setting('classsync.project_id',true)
+      AND 'student'=ANY(m.roles) AND m.student_id=current_setting('classsync.record_id',true)
+)
+                   AND l.student_id=current_setting('classsync.record_id',true)));
+        END; $$;
+
+--
 -- Name: lock_publication_authority(); Type: FUNCTION; Schema: classsync_scheduling; Owner: -
 --
 
@@ -1389,6 +1447,29 @@ CREATE TABLE classsync_scheduling.publication_heads (
 ALTER TABLE ONLY classsync_scheduling.publication_heads FORCE ROW LEVEL SECURITY;
 
 --
+-- Name: publication_late_enrollments; Type: TABLE; Schema: classsync_scheduling; Owner: -
+--
+
+CREATE TABLE classsync_scheduling.publication_late_enrollments (
+    tenant_id text NOT NULL,
+    dataset text NOT NULL,
+    period_id text NOT NULL,
+    revision bigint NOT NULL,
+    student_id text NOT NULL,
+    section_id text NOT NULL,
+    offering_ids jsonb NOT NULL,
+    actor_uid text NOT NULL,
+    created_at timestamp with time zone DEFAULT transaction_timestamp() NOT NULL,
+    CONSTRAINT publication_late_enrollments_dataset_check CHECK ((dataset = ANY (ARRAY['institutional'::text, 'synthetic'::text]))),
+    CONSTRAINT publication_late_enrollments_offering_ids_check CHECK (((jsonb_typeof(offering_ids) = 'array'::text) AND ((jsonb_array_length(offering_ids) >= 1) AND (jsonb_array_length(offering_ids) <= 200)))),
+    CONSTRAINT publication_late_enrollments_revision_check CHECK ((revision >= 1)),
+    CONSTRAINT publication_late_enrollments_section_id_check CHECK (((length(btrim(section_id)) >= 1) AND (length(btrim(section_id)) <= 80))),
+    CONSTRAINT publication_late_enrollments_student_id_check CHECK ((student_id ~ '^[0-9]{2}-[0-9]{5}$'::text))
+);
+
+ALTER TABLE ONLY classsync_scheduling.publication_late_enrollments FORCE ROW LEVEL SECURITY;
+
+--
 -- Name: published_versions; Type: TABLE; Schema: classsync_scheduling; Owner: -
 --
 
@@ -1741,6 +1822,13 @@ ALTER TABLE ONLY classsync_scheduling.publication_heads
     ADD CONSTRAINT publication_heads_pkey PRIMARY KEY (tenant_id, dataset, period_id);
 
 --
+-- Name: publication_late_enrollments publication_late_enrollments_pkey; Type: CONSTRAINT; Schema: classsync_scheduling; Owner: -
+--
+
+ALTER TABLE ONLY classsync_scheduling.publication_late_enrollments
+    ADD CONSTRAINT publication_late_enrollments_pkey PRIMARY KEY (tenant_id, dataset, period_id, revision, student_id);
+
+--
 -- Name: published_versions published_versions_pkey; Type: CONSTRAINT; Schema: classsync_scheduling; Owner: -
 --
 
@@ -1993,6 +2081,12 @@ CREATE TRIGGER facility_issue_guard BEFORE INSERT OR UPDATE ON classsync_schedul
 --
 
 CREATE TRIGGER facility_issue_history AFTER INSERT OR UPDATE ON classsync_scheduling.facility_issue_reports FOR EACH ROW EXECUTE FUNCTION classsync_scheduling.record_facility_issue_event();
+
+--
+-- Name: publication_late_enrollments late_enrollment_immutable; Type: TRIGGER; Schema: classsync_scheduling; Owner: -
+--
+
+CREATE TRIGGER late_enrollment_immutable BEFORE DELETE OR UPDATE ON classsync_scheduling.publication_late_enrollments FOR EACH ROW EXECUTE FUNCTION classsync_scheduling.deny_snapshot_mutation();
 
 --
 -- Name: legacy_publication_archive legacy_publication_archive_immutable; Type: TRIGGER; Schema: classsync_scheduling; Owner: -
@@ -2336,6 +2430,20 @@ ALTER TABLE ONLY classsync_scheduling.legacy_publication_archive
 
 ALTER TABLE ONLY classsync_scheduling.publication_heads
     ADD CONSTRAINT publication_heads_tenant_id_dataset_period_id_revision_own_fkey FOREIGN KEY (tenant_id, dataset, period_id, revision, owner_uid) REFERENCES classsync_scheduling.published_versions(tenant_id, dataset, period_id, revision, owner_uid);
+
+--
+-- Name: publication_late_enrollments publication_late_enrollments_tenant_id_actor_uid_fkey; Type: FK CONSTRAINT; Schema: classsync_scheduling; Owner: -
+--
+
+ALTER TABLE ONLY classsync_scheduling.publication_late_enrollments
+    ADD CONSTRAINT publication_late_enrollments_tenant_id_actor_uid_fkey FOREIGN KEY (tenant_id, actor_uid) REFERENCES classsync_identity.memberships(tenant_id, uid);
+
+--
+-- Name: publication_late_enrollments publication_late_enrollments_tenant_id_dataset_period_id_r_fkey; Type: FK CONSTRAINT; Schema: classsync_scheduling; Owner: -
+--
+
+ALTER TABLE ONLY classsync_scheduling.publication_late_enrollments
+    ADD CONSTRAINT publication_late_enrollments_tenant_id_dataset_period_id_r_fkey FOREIGN KEY (tenant_id, dataset, period_id, revision) REFERENCES classsync_scheduling.published_versions(tenant_id, dataset, period_id, revision);
 
 --
 -- Name: published_versions published_versions_tenant_id_owner_uid_draft_id_fkey; Type: FK CONSTRAINT; Schema: classsync_scheduling; Owner: -
@@ -2767,6 +2875,35 @@ CREATE POLICY issue_triage ON classsync_scheduling.facility_issue_reports FOR UP
   WHERE ((m.tenant_id = current_setting('classsync.tenant_id'::text, true)) AND (m.uid = current_setting('classsync.uid'::text, true)) AND (m.state = 'active'::text) AND ('administrator'::text = ANY (m.roles)) AND (t.firebase_project_id = current_setting('classsync.project_id'::text, true))))))));
 
 --
+-- Name: publication_late_enrollments late_enrollment_create; Type: POLICY; Schema: classsync_scheduling; Owner: -
+--
+
+CREATE POLICY late_enrollment_create ON classsync_scheduling.publication_late_enrollments FOR INSERT WITH CHECK (((tenant_id = current_setting('classsync.tenant_id'::text, true)) AND (EXISTS ( SELECT 1
+   FROM (classsync_identity.memberships m
+     JOIN classsync_identity.tenants t ON ((t.id = m.tenant_id)))
+  WHERE ((m.tenant_id = current_setting('classsync.tenant_id'::text, true)) AND (m.uid = current_setting('classsync.uid'::text, true)) AND (m.state = 'active'::text) AND (t.firebase_project_id = current_setting('classsync.project_id'::text, true)) AND ('administrator'::text = ANY (m.roles))))) AND (actor_uid = current_setting('classsync.uid'::text, true))));
+
+--
+-- Name: publication_late_enrollments late_enrollment_owner_read; Type: POLICY; Schema: classsync_scheduling; Owner: -
+--
+
+CREATE POLICY late_enrollment_owner_read ON classsync_scheduling.publication_late_enrollments FOR SELECT USING ((CURRENT_USER = pg_get_userbyid(( SELECT pg_class.relowner
+   FROM pg_class
+  WHERE (pg_class.oid = ('classsync_scheduling.publication_late_enrollments'::regclass)::oid)))));
+
+--
+-- Name: publication_late_enrollments late_enrollment_read; Type: POLICY; Schema: classsync_scheduling; Owner: -
+--
+
+CREATE POLICY late_enrollment_read ON classsync_scheduling.publication_late_enrollments FOR SELECT USING (((tenant_id = current_setting('classsync.tenant_id'::text, true)) AND ((EXISTS ( SELECT 1
+   FROM (classsync_identity.memberships m
+     JOIN classsync_identity.tenants t ON ((t.id = m.tenant_id)))
+  WHERE ((m.tenant_id = current_setting('classsync.tenant_id'::text, true)) AND (m.uid = current_setting('classsync.uid'::text, true)) AND (m.state = 'active'::text) AND (t.firebase_project_id = current_setting('classsync.project_id'::text, true)) AND ('administrator'::text = ANY (m.roles))))) OR ((current_setting('classsync.role'::text, true) = 'student'::text) AND (EXISTS ( SELECT 1
+   FROM (classsync_identity.memberships m
+     JOIN classsync_identity.tenants t ON ((t.id = m.tenant_id)))
+  WHERE ((m.tenant_id = current_setting('classsync.tenant_id'::text, true)) AND (m.uid = current_setting('classsync.uid'::text, true)) AND (m.state = 'active'::text) AND (t.firebase_project_id = current_setting('classsync.project_id'::text, true)) AND ('student'::text = ANY (m.roles)) AND (m.student_id = current_setting('classsync.record_id'::text, true))))) AND (student_id = current_setting('classsync.record_id'::text, true))))));
+
+--
 -- Name: legacy_publication_archive; Type: ROW SECURITY; Schema: classsync_scheduling; Owner: -
 --
 
@@ -2853,6 +2990,21 @@ CREATE POLICY publication_head_create ON classsync_scheduling.publication_heads 
 --
 
 ALTER TABLE classsync_scheduling.publication_heads ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: publication_late_enrollments; Type: ROW SECURITY; Schema: classsync_scheduling; Owner: -
+--
+
+ALTER TABLE classsync_scheduling.publication_late_enrollments ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: published_versions publication_late_student_read; Type: POLICY; Schema: classsync_scheduling; Owner: -
+--
+
+CREATE POLICY publication_late_student_read ON classsync_scheduling.published_versions FOR SELECT USING (((tenant_id = current_setting('classsync.tenant_id'::text, true)) AND (current_setting('classsync.role'::text, true) = 'student'::text) AND (EXISTS ( SELECT 1
+   FROM (classsync_identity.memberships m
+     JOIN classsync_identity.tenants t ON ((t.id = m.tenant_id)))
+  WHERE ((m.tenant_id = current_setting('classsync.tenant_id'::text, true)) AND (m.uid = current_setting('classsync.uid'::text, true)) AND (m.state = 'active'::text) AND (t.firebase_project_id = current_setting('classsync.project_id'::text, true)) AND ('student'::text = ANY (m.roles)) AND (m.student_id = current_setting('classsync.record_id'::text, true))))) AND classsync_scheduling.late_student_has_revision(tenant_id, dataset, period_id, revision)));
 
 --
 -- Name: publication_heads publication_read; Type: POLICY; Schema: classsync_scheduling; Owner: -

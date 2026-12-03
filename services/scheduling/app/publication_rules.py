@@ -269,6 +269,14 @@ class PublicationRules:
             "review": payload["review"],
         }
 
+    def late_students(self, db, tenant, dataset, period, revision):
+        """Students added to the current published revision after publication, by offering.
+
+        Published versions are immutable, so late additions live beside them. A store that
+        cannot hold them returns nothing and the roster students stay as published.
+        """
+        return {}
+
     def project(self, db, tenant, dataset, period, start, end, viewer):
         rows = self.rows(db, tenant, dataset, period)
         if not rows:
@@ -276,12 +284,16 @@ class PublicationRules:
                 404, "not_published", "No timetable has been published for this period."
             )
         decoded = [self.decode(r) for r in rows]
+        late = self.late_students(db, tenant, dataset, period, rows[-1]["revision"])
         if dataset == "institutional" and viewer["role"] != "administrator":
             eligible = (
-                any(
-                    e.student_id == viewer.get("student_id")
-                    for p in decoded
-                    for e in p["draft"].input_snapshot.enrollments
+                (
+                    viewer.get("student_id") in late
+                    or any(
+                        e.student_id == viewer.get("student_id")
+                        for p in decoded
+                        for e in p["draft"].input_snapshot.enrollments
+                    )
                 )
                 if viewer["role"] == "student"
                 else any(
@@ -304,14 +316,15 @@ class PublicationRules:
                 source = by_version[event["version"]]["draft"].input_snapshot
                 if dataset == "synthetic" and viewer.get("mock_section"):
                     return event["section"]["id"] == viewer["mock_section"]
+                student = (
+                    viewer.get("student_id") if dataset == "institutional" else viewer.get("uid")
+                )
+                if event["version"] == rows[-1]["id"] and event["offering_id"] in late.get(
+                    student, ()
+                ):
+                    return True
                 return any(
-                    e.student_id
-                    == (
-                        viewer.get("student_id")
-                        if dataset == "institutional"
-                        else viewer.get("uid")
-                    )
-                    and event["offering_id"] in e.offering_ids
+                    e.student_id == student and event["offering_id"] in e.offering_ids
                     for e in source.enrollments
                 )
 

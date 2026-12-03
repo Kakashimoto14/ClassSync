@@ -51,14 +51,14 @@ describe('week grid', () => {
       'Saturday',
     ]);
     expect(within(grid).getAllByRole('rowheader').map((cell) => cell.textContent)).toEqual([
-      '07:00',
-      '08:00',
-      '09:00',
-      '10:00',
+      '7:00 AM',
+      '8:00 AM',
+      '9:00 AM',
+      '10:00 AM',
     ]);
     expect(
       within(grid).getByRole('article', {
-        name: 'Subject b, BSIT-1A, Monday 10:00–11:30, NB-204, Instructor, Computer lab',
+        name: 'Subject b, BSIT-1A, Monday 10:00 AM–11:30 AM, NB-204, Instructor, Computer lab',
       }),
     ).toHaveAttribute('data-session-type', 'computer_lab');
     // The accent colour always has a text label beside it.
@@ -108,7 +108,7 @@ describe('week grid', () => {
         ]}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /^Subject a, BSIT-1A, Monday 07:30/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Subject a, BSIT-1A, Monday 7:30 AM/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit Subject b' }));
     expect(onOpen).toHaveBeenCalledOnce();
     expect(onEdit).toHaveBeenCalledOnce();

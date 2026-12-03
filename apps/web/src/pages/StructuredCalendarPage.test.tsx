@@ -103,7 +103,7 @@ describe('shared role schedule context', () => {
     await waitFor(() => expect(readWorkspace('student').date).toBe(tomorrow));
     expect(
       await within(document.querySelector('.ux-agenda') as HTMLElement).findByRole('button', {
-        name: /09:00.*Synthetic computing/,
+        name: /9:00 AM.*Synthetic computing/,
       }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
@@ -132,7 +132,7 @@ describe('shared role schedule context', () => {
     const row = await within(document.querySelector('.ux-agenda') as HTMLElement).findByRole(
       'button',
       {
-        name: /09:00.*Synthetic computing/,
+        name: /9:00 AM.*Synthetic computing/,
       },
     );
     fireEvent.click(row);

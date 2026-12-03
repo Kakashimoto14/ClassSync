@@ -14,7 +14,7 @@ import {
   type MoveAdvice,
   type MoveSuggestion,
 } from '../lib/scheduling-api';
-import { assignmentLabel, conflictType, readableText, roomLabel, slotLabel } from '../lib/scheduling-labels';
+import { assignmentLabel, conflictType, nextRevisionTitle, readableText, roomLabel, slotLabel } from '../lib/scheduling-labels';
 import { describeFailure, type Failure } from '../lib/failure';
 
 /**
@@ -84,7 +84,7 @@ export function ConflictDrawer({
       );
       const saved = await saveDraftRevision(draft.id, {
         assignments: assignments.map((item) => changed.get(item.id) ?? item),
-        title: `${draft.title} · revised`,
+        title: nextRevisionTitle(draft.title),
         idempotency_key: crypto.randomUUID(),
       });
       onApplied(saved);

@@ -325,6 +325,10 @@ def test_admin_revision_is_saved_as_new_validated_immutable_draft(api, identity_
             },
         )
         assert rejected.status_code == 422
+        reason = rejected.text
+        # The Administrator is told what collided, not a generic "try again".
+        assert "Not saved." in reason and "overlap" in reason.lower()
+        assert "Please try again" not in reason
 
 
 def test_gateway_database_failure_is_explicit_and_retry_is_safe(api, tmp_path, monkeypatch):

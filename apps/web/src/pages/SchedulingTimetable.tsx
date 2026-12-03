@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   assignmentLabel,
   DAY_NAMES as days,
+  formatTimeRange12h,
   sectionLabel,
   sessionType,
 } from '../lib/scheduling-labels';
@@ -12,17 +13,22 @@ import type {
 } from '../../../../packages/shared-types/src/scheduling';
 import { instituteCode } from '../lib/program-scope';
 import { InstituteChips } from '../components/scheduling/InstituteChips';
+import { SlideOverDrawer } from '../components/workspace/SlideOverDrawer';
 import { WeekGrid, type WeekEntry } from '../components/scheduling/WeekGrid';
 export function SchedulingTimetable({
   input,
   result,
   onEdit,
+  detail,
 }: {
   input: GenerationInput;
   result: GenerationResult;
   onEdit?: (assignmentId: string) => void;
+  /** Edit controls shown with the class's full details in a drawer; cards then only open it. */
+  detail?: (assignmentId: string, close: () => void) => ReactNode;
 }) {
   const [grouping, setGrouping] = useState('day');
+  const [openId, setOpenId] = useState<string | null>(null);
   const [filters, setFilters] = useState({
     institute: '',
     program: '',
@@ -62,7 +68,8 @@ export function SchedulingTimetable({
       teacher: input.teachers?.find((t) => t.id === a.teacher_id)?.name ?? 'Unknown instructor',
       room: room ? `${room.name} · ${room.building}` : 'Unknown room',
       note: `${a.end - a.start} instructional minutes`,
-      onEdit: onEdit ? () => onEdit(a.id) : undefined,
+      onOpen: detail ? () => setOpenId(a.id) : undefined,
+      onEdit: !detail && onEdit ? () => onEdit(a.id) : undefined,
       editLabel: `Edit ${assignmentLabel(a, input)}`,
     };
   };
@@ -130,6 +137,44 @@ export function SchedulingTimetable({
           </label>
         }
       />
+      {detail && openId && (() => {
+        const found = (result?.assignments ?? []).find((a) => a.id === openId);
+        const offering = offerings.find((o) => o.id === found?.offering_id);
+        if (!found) return null;
+        const room = input.rooms?.find((r) => r.id === found.room_id);
+        const teacher = input.teachers?.find((t) => t.id === found.teacher_id);
+        return (
+          <SlideOverDrawer
+            wide
+            title={offering?.subject_name ?? 'Class session'}
+            eyebrow={sectionLabel(sections.find((s) => s.id === found.section_id), input)}
+            cancelLabel="Close"
+            onClose={() => setOpenId(null)}
+          >
+            <dl className="session-facts">
+              <div>
+                <dt>When</dt>
+                <dd data-numeric>
+                  {days[found.day]} · {formatTimeRange12h(found.start, found.end)}
+                </dd>
+              </div>
+              <div>
+                <dt>Room</dt>
+                <dd>{room ? `${room.name} · ${room.building}` : 'Unknown room'}</dd>
+              </div>
+              <div>
+                <dt>Instructor</dt>
+                <dd>{teacher?.name ?? 'Unknown instructor'}</dd>
+              </div>
+              <div>
+                <dt>Instructional time</dt>
+                <dd data-numeric>{found.end - found.start} minutes</dd>
+              </div>
+            </dl>
+            {detail(found.id, () => setOpenId(null))}
+          </SlideOverDrawer>
+        );
+      })()}
       {!filtered.length && (
         <p>No sessions match these filters. Choose All to recover the complete timetable.</p>
       )}

@@ -1,3 +1,4 @@
+import { isoTime12h } from '../lib/time-format';
 import { StudentHome } from './StudentHome';
 import { StudentRooms } from './StudentRooms';
 import { presentationOnlyBuild } from '../lib/presentation-sample';
@@ -263,7 +264,7 @@ function IssueReportScreen() {
             .filter((item) => item.publication === 'published')
             .map((item) => (
               <option key={item.id} value={item.id}>
-                {item.subject.name} · {item.startsAt.slice(0, 10)} {item.startsAt.slice(11, 16)} ·{' '}
+                {item.subject.name} · {item.startsAt.slice(0, 10)} {isoTime12h(item.startsAt)} ·{' '}
                 {item.room.name}
               </option>
             ))}

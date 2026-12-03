@@ -40,6 +40,10 @@ TABLES = {
     "classsync_scheduling.drafts": "Immutable saved timetable drafts.",
     "classsync_scheduling.published_versions": "Immutable official timetable versions.",
     "classsync_scheduling.publication_heads": "Pointer to the current version of each period.",
+    "classsync_scheduling.publication_late_enrollments": (
+        "Append-only record that a late-enrolled student sees one section's classes on a "
+        "published version; the version itself is never changed."
+    ),
     "classsync_scheduling.legacy_publication_archive": (
         "Read-only evidence of publications imported from the earlier local store."
     ),
@@ -194,6 +198,15 @@ COLUMNS = {
     "classsync_scheduling.classroom_requests.fulfilled_by": "Administrator who fulfilled it.",
     "classsync_scheduling.classroom_requests.fulfilled_version": "Version carrying the change.",
     "classsync_scheduling.classroom_requests.input_hash": "Hash of the submitted input.",
+    "classsync_scheduling.publication_late_enrollments.student_id": (
+        "Student added after publication."
+    ),
+    "classsync_scheduling.publication_late_enrollments.section_id": (
+        "Section whose classes the student sees."
+    ),
+    "classsync_scheduling.publication_late_enrollments.offering_ids": (
+        "Offerings of that section, as a JSON array."
+    ),
     "classsync_scheduling.facility_issue_reports.id": "Report identifier.",
     "classsync_scheduling.facility_issue_reports.reporter_uid": "Reporting Teacher's UID.",
     "classsync_scheduling.facility_issue_reports.room_id": "Room concerned.",

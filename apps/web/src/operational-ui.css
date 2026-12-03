@@ -251,6 +251,8 @@ details[open] > summary::after {
   .ux-generation-flow .ux-readiness,.ux-generation-flow .generation-empty-state { grid-column: 1; grid-row: 1 / span 6; }
   .ux-generation-flow > .ux-generation-setup > .button { grid-column: 2; justify-self: stretch; width: 100%; }
   .ux-generation-flow > .ux-generation-setup > .readiness-resolve { grid-column: 2; }
+  .ux-generation-flow .readiness-loading,.ux-generation-flow .readiness-error { grid-column: 1; grid-row: 1 / span 6; }
+  .ux-generation-flow > .ux-generation-setup > details { grid-column: 2; }
 }
 @media (max-width: 767px) {
   .admin-screen-header { align-items: stretch; flex-direction: column; }
@@ -793,3 +795,6 @@ details[open] > summary::after {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+.ux-generation-flow .readiness-loading { display: grid; gap: 10px; min-height: 220px; min-width: 0; align-content: start; }
+.ux-generation-flow > .ux-generation-setup > details { min-width: 0; }

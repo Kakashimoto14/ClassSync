@@ -1,3 +1,4 @@
+import { isoTime12h } from '../lib/time-format';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -28,7 +29,10 @@ const roomName = (id: string) => provisionalCdmRooms.find((room) => room.id === 
 const toCampus = (local: string) => `${local}:00+08:00`;
 const toLocalInput = (value: string) =>
   new Date(new Date(value).getTime() + 8 * 3600_000).toISOString().slice(0, 16);
-const readable = (value: string) => toLocalInput(value).replace('T', ' ');
+const readable = (value: string) => {
+  const local = toLocalInput(value);
+  return `${local.slice(0, 10)} ${isoTime12h(local)}`;
+};
 
 interface Draft {
   id: string;
@@ -390,7 +394,7 @@ export function BuildingsPage({ detail = false }: { detail?: boolean }) {
                       <ul>
                         {impact.sessions.slice(0, 10).map((session) => (
                           <li key={`${session.starts_at}-${session.section.name}`}>
-                            {session.date} {session.starts_at.slice(11, 16)}–{session.ends_at.slice(11, 16)} ·{' '}
+                            {session.date} {isoTime12h(session.starts_at)}–{isoTime12h(session.ends_at)} ·{' '}
                             {session.subject.code} · {session.section.name} · {session.teacher.name}
                           </li>
                         ))}

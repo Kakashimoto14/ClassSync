@@ -420,3 +420,67 @@ def test_second_semester_isolated_with_nonoverlapping_effective_dates(setup):
         )["occurrences"]
         == []
     )
+
+
+def test_late_student_sees_their_section_without_changing_the_published_version(setup):
+    repo, draft, command = setup
+    repo.publish(command, draft, "tenant", "admin", commit=True)
+    inputs = draft.input_snapshot
+    section = inputs.offerings[0].section_id
+    expected = {o.id for o in inputs.offerings if o.section_id == section}
+
+    def view(uid):
+        return repo.calendar(
+            "tenant",
+            "synthetic",
+            draft.period_id,
+            date(2026, 10, 1),
+            date(2026, 10, 31),
+            {"role": "student", "uid": uid},
+        )["occurrences"]
+
+    with repo.drafts.connection() as db:
+        before = [tuple(row) for row in repo.rows(db, "tenant", "synthetic", draft.period_id)]
+    assert not view("late-student")
+
+    added = repo.add_late_student(
+        "tenant", "synthetic", draft.period_id, "late-student", section, "admin"
+    )
+    assert added["status"] == "added" and added["offerings"] == len(expected)
+    seen = view("late-student")
+    assert seen and {e["offering_id"] for e in seen} == expected
+    # Another student still sees nothing, and the immutable version is byte-for-byte unchanged.
+    assert not view("someone-else")
+    with repo.drafts.connection() as db:
+        after = [tuple(row) for row in repo.rows(db, "tenant", "synthetic", draft.period_id)]
+    assert after == before
+    # Repeating the action is harmless.
+    again = repo.add_late_student(
+        "tenant", "synthetic", draft.period_id, "late-student", section, "admin"
+    )
+    assert again["status"] == "already_visible"
+    with pytest.raises(DraftError, match="section"):
+        repo.add_late_student(
+            "tenant", "synthetic", draft.period_id, "x", "no-such-section", "admin"
+        )
+    with repo.drafts.connection(write=True) as db:
+        with pytest.raises(Exception, match="append-only"):
+            db.execute("DELETE FROM publication_late_enrollments")
+
+
+def test_late_student_endpoint_is_administrator_only(monkeypatch, tmp_path, identity_adapters):
+    from services.scheduling.app import main
+
+    monkeypatch.setattr(main.settings, "scheduling_database_path", str(tmp_path / "s.db"))
+    client = TestClient(main.app)
+    body = {"student_id": "26-00001", "section_id": "section-1"}
+    url = "/api/v1/timetables/late-students/period-1"
+    assert client.post(url, json=body).status_code == 401
+    for role in ("student", "teacher"):
+        identity_adapters(main, role, uid=role)
+        assert (
+            client.post(
+                url, json=body, headers={"Authorization": "Bearer e30.e30.synthetic-signature"}
+            ).status_code
+            == 403
+        )

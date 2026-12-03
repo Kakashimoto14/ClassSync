@@ -1,3 +1,4 @@
+import { formatTime12h, formatTimeRange12h } from '../lib/time-format';
 import { useMemo, useState } from 'react';
 import type {
   AcademicFaculty,
@@ -119,7 +120,7 @@ export function LockedAssignmentsEditor({
     return [
       subjectRecord?.code ?? assignment.subject_id,
       section ? `${programById.get(section.program_id) ?? section.program_id}${section.year_level ?? ''}${section.section_letter ?? section.custom_label ?? ''}` : assignment.section_id,
-      `${dayNames[assignment.day]} ${asTime(assignment.start)}–${asTime(assignment.end)}`,
+      `${dayNames[assignment.day]} ${formatTimeRange12h(assignment.start, assignment.end)}`,
       teacherRecord?.name ?? assignment.teacher_id,
       roomRecord ? `${roomRecord.name} · ${roomRecord.building}` : assignment.room_id,
     ].join(' · ');
@@ -168,14 +169,14 @@ export function LockedAssignmentsEditor({
             Start time
             <select value={start} onChange={(e) => { setStart(e.target.value); setEnd(''); }}>
               <option value="">Choose start time</option>
-              {startTimes.map((minute) => <option key={minute} value={asTime(minute)}>{asTime(minute)}</option>)}
+              {startTimes.map((minute) => <option key={minute} value={asTime(minute)}>{formatTime12h(minute)}</option>)}
             </select>
           </label>
           <label>
             End time
             <select value={end} disabled={!start} onChange={(e) => setEnd(e.target.value)}>
               <option value="">Choose permitted end time</option>
-              {allowedEndTimes.map((minute) => <option key={minute} value={asTime(minute)}>{asTime(minute)}</option>)}
+              {allowedEndTimes.map((minute) => <option key={minute} value={asTime(minute)}>{formatTime12h(minute)}</option>)}
             </select>
           </label>
           <label>

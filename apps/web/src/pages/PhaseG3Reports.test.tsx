@@ -136,7 +136,7 @@ describe('live room status on Room Utilization', () => {
     expect(await count('Occupied')).toHaveTextContent('1');
     expect(await count('Available')).toHaveTextContent('2');
     expect(await count('Restricted')).toHaveTextContent('1');
-    expect(region).toHaveTextContent('As of Mon 09:00');
+    expect(region).toHaveTextContent('As of Mon 9:00 AM');
     expect(region).toHaveTextContent('no room is physically sensed');
     expect(readTimetableCalendar).toHaveBeenCalledWith(
       'administrator',

@@ -264,3 +264,29 @@
   font-size: 0.8125rem;
   overflow-wrap: anywhere;
 }
+
+.academic-setup__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: #fff;
+}
+.academic-setup__add > div:first-child {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.academic-setup__add h2,
+.academic-setup__add p {
+  margin: 0;
+}
+.academic-setup__add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

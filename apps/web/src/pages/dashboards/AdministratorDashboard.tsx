@@ -1,3 +1,4 @@
+import { isoTime12h } from '../../lib/time-format';
 import { CalendarDays, TriangleAlert, ClipboardList, DoorOpen } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
@@ -45,7 +46,7 @@ export function AdministratorDashboard({
       <header className="operations-heading">
         <h1>Scheduling overview</h1>
         <p>
-          Sample day · {formatPreviewDate(reference)} · {reference.slice(11, 16)}
+          Sample day · {formatPreviewDate(reference)} · {isoTime12h(reference)}
         </p>
       </header>
       {!summary || !data ? (
