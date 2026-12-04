@@ -18,6 +18,8 @@ import type { UserRole } from '../types/ui';
 import { WakingNotice } from '../components/loading/WakingNotice';
 import { useSlow } from '../lib/app-query';
 import './student-rooms.css';
+import { EmptyStateCard } from '../components/ui/EmptyStateCard';
+import { DoorOpen, CalendarX } from 'lucide-react';
 
 export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; detail?: boolean }) {
   const w = useScheduleWorkspace(role, false);
@@ -122,7 +124,7 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
           <ClassSyncSkeleton layout="rows" label="Loading rooms" />
         </>
       ) : !w.data || w.data.status === 'not-published' ? (
-        <p>No authorized published rooms yet.</p>
+        <EmptyStateCard icon={DoorOpen} title="No published rooms yet" />
       ) : detail ? (
         <>
           <Link to={path(home)}>Back to rooms</Link>
@@ -164,7 +166,7 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
                   </button>
                 ))
               ) : (
-                <p>No classes in your selected date range.</p>
+                <EmptyStateCard icon={CalendarX} title="No classes in this date range" />
               )}
             </article>
           ) : (
@@ -215,7 +217,7 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
               </article>
             ))}
           </div>
-          {!matching.length && <p role="status">No matching rooms.</p>}
+          {!matching.length && <EmptyStateCard icon={DoorOpen} title="No matching rooms" />}
         </>
       )}
       {current && (

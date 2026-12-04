@@ -8,7 +8,8 @@ import { InlineError } from '../ui/InlineError';
 import { Button } from '../ui/Button';
 import { StatusPill } from '../workspace/StatusPill';
 import { FilterChips } from '../workspace/FilterChips';
-import { AlertTriangle, Megaphone } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Megaphone } from 'lucide-react';
+import { EmptyStateCard } from '../ui/EmptyStateCard';
 import './alerts-feed.css';
 
 /** Which entries this person has marked read, kept on this device only. */
@@ -105,9 +106,58 @@ export function AlertsFeed({
   const unread = entries.filter((entry) => !read.includes(entry.key));
   const shown = unreadOnly ? unread : entries;
 
+  function card(urgent: boolean) {
+    const list = shown.filter((entry) => entry.urgent === urgent);
+    const Icon = urgent ? AlertTriangle : Megaphone;
+    const heading = urgent ? 'Schedule changes' : 'Campus notices';
+    const id = urgent ? 'alerts-changes-heading' : 'alerts-notices-heading';
+    const loading = urgent ? !scheduleReady : !notices && !failed;
+    return (
+      <section className="alerts-card" aria-labelledby={id}>
+        <h2 id={id}>
+          <Icon size={18} aria-hidden="true" /> {heading}
+        </h2>
+        {loading ? (
+          <ClassSyncSkeleton rows={1} label={`Loading ${heading.toLowerCase()}`} />
+        ) : list.length ? (
+          list.map((entry) => {
+            const isRead = read.includes(entry.key);
+            return (
+              <article
+                className={`alert-entry alert-entry--${entry.urgent ? 'urgent' : 'notice'}`}
+                key={entry.key}
+                data-read={isRead || undefined}
+              >
+                {!isRead && (
+                  <p className="alert-entry__new">
+                    <StatusPill tone="info">New</StatusPill>
+                  </p>
+                )}
+                {entry.node}
+                {!isRead && (
+                  <Button
+                    variant="ghost"
+                    aria-label="Mark this alert read"
+                    onClick={() => saveRead([...read, entry.key])}
+                  >
+                    Mark read
+                  </Button>
+                )}
+              </article>
+            );
+          })
+        ) : (
+          <EmptyStateCard
+            icon={urgent ? CheckCircle2 : Megaphone}
+            title={urgent ? 'All caught up — no schedule changes' : 'No active announcements'}
+          />
+        )}
+      </section>
+    );
+  }
+
   return (
-    <section className="alerts-feed" aria-labelledby="alerts-feed-heading">
-      <h2 id="alerts-feed-heading">Alerts and announcements</h2>
+    <div className="alerts-feed">
       {failed && (
         <InlineError
           title="Couldn't load announcements"
@@ -116,7 +166,6 @@ export function AlertsFeed({
           onRetry={() => void query.refetch()}
         />
       )}
-      {!notices && !failed && <ClassSyncSkeleton rows={2} label="Loading announcements" />}
       {entries.length > 0 && (
         <div className="alerts-toolbar">
           <div className="segmented" role="group" aria-label="Show alerts">
@@ -143,34 +192,8 @@ export function AlertsFeed({
       {unreadOnly && entries.length > 0 && !unread.length && (
         <p role="status">You are all caught up. Nothing unread.</p>
       )}
-      {shown.map((entry) => {
-        const isRead = read.includes(entry.key);
-        return (
-          <article
-            className={`alert-entry alert-entry--${entry.urgent ? 'urgent' : 'notice'}`}
-            key={entry.key}
-            data-read={isRead || undefined}
-          >
-            {!isRead && (
-              <p className="alert-entry__new">
-                <StatusPill tone="info">New</StatusPill>
-              </p>
-            )}
-            {entry.node}
-            {!isRead && (
-              <Button
-                variant="ghost"
-                aria-label="Mark this alert read"
-                onClick={() => saveRead([...read, entry.key])}
-              >
-                Mark read
-              </Button>
-            )}
-          </article>
-        );
-      })}
-      {scheduleReady && !changes.length && <p>No changed classes in your current schedule.</p>}
-      {notices?.length === 0 && <p>No current announcements.</p>}
-    </section>
+      {card(true)}
+      {card(false)}
+    </div>
   );
 }

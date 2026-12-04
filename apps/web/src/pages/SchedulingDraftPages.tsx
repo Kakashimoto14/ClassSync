@@ -34,6 +34,8 @@ import { KpiStrip } from '../components/layout/KpiStrip';
 import { MetaDetails } from '../components/layout/MetaDetails';
 import './scheduling.css';
 import { PublicationPanel } from './PublicationPanel';
+import { CheckCircle2, Sparkles } from 'lucide-react';
+import { EmptyStateCard } from '../components/ui/EmptyStateCard';
 import { DraftListContent } from './SavedDraftsList';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { FailureBanner } from '../components/ui/AlertBanner';
@@ -374,7 +376,11 @@ function DraftDetailTabs({
         editable ? (
           <DraftAiReview draft={draft} />
         ) : (
-          <p className="muted">Gemini Insights are available for institutional drafts only.</p>
+          <EmptyStateCard
+            icon={Sparkles}
+            title="Insights need an institutional draft"
+            detail="Sample drafts have no Gemini review."
+          />
         ),
       )}
       {panel(
@@ -394,12 +400,12 @@ function DraftDetailTabs({
       {panel(
         'validation',
         <>
-          <section aria-label="Saved draft validation">
-            <h2>Independent validation</h2>
-            <p>
-              Passed: the complete saved assignments satisfy the input snapshot. No solver
-              regeneration was performed.
-            </p>
+          <section className="draft-validation" aria-label="Saved draft validation">
+            <CheckCircle2 size={20} aria-hidden="true" />
+            <div>
+              <h2>Independent validation</h2>
+              <p>Passed · saved assignments satisfy the input snapshot.</p>
+            </div>
           </section>
           <MetaDetails summary="Saved draft provenance">
             <p>
@@ -408,8 +414,7 @@ function DraftDetailTabs({
                 : draft.source === 'development-entered'
                   ? 'Development-entered academic data'
                   : 'Institutional data'}{' '}
-              · Immutable draft snapshot. Publication creates a separate version; saving or
-              reopening this draft never publishes it.
+              · Immutable snapshot
             </p>
             <p>Draft reference: {draft.id}</p>
             <p>

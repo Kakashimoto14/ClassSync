@@ -105,7 +105,7 @@ export function TeacherRequestsPanel({
               </Link>
             }
           >
-            Open any class in your schedule and choose Request room change. Decisions appear here.
+            Decisions appear here.
           </EmptyPanel>
         ) : (
           <ul className="ws-queue" aria-label="Pending requests and recent decisions">

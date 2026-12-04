@@ -154,7 +154,7 @@ it.each([
   expect(screen.queryByText('Invented reason OTHER1')).not.toBeInTheDocument();
 });
 
-it('merges class changes with only this audience announcements, newest first', async () => {
+it("lists class changes, then only this audience's announcements, newest first", async () => {
   const notice = (id: string, audience: string[], updated_at: string) => ({
     id,
     title: id,
@@ -189,8 +189,8 @@ it('merges class changes with only this audience announcements, newest first', a
   );
   await screen.findByText('Newer notice');
   expect(screen.getAllByRole('heading', { level: 3 }).map((item) => item.textContent)).toEqual([
-    'Newer notice',
     'Moved seminar',
+    'Newer notice',
     'Older notice',
   ]);
   expect(screen.queryByText('Faculty only')).not.toBeInTheDocument();

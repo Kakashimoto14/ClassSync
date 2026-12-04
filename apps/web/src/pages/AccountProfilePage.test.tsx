@@ -69,7 +69,7 @@ it('shows the email as a mail link with copy on the profile, and no sign-in cont
 it('keeps sign-in and the one shared Pause motion choice in settings, not the identity details', async () => {
   localStorage.removeItem('classsync.landing-motion');
   show(true);
-  expect(await screen.findByRole('heading', { name: 'Password and sign-in' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Security & sign-in' })).toBeInTheDocument();
   expect(screen.queryByLabelText('Account name')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Send password reset email' })).toBeInTheDocument();
   const pause = screen.getByRole('checkbox', { name: 'Pause motion' });
@@ -112,7 +112,7 @@ it('waits for the confirmed account-name update and exposes no role editor', asy
 it('reports password recovery failure without pretending an email was sent', async () => {
   fixture.recover.mockRejectedValue(new Error('Offline'));
   show(true);
-  await screen.findByRole('heading', { name: 'Password and sign-in' });
+  await screen.findByRole('heading', { name: 'Security & sign-in' });
   fireEvent.click(screen.getByRole('button', { name: 'Verify challenge' }));
   fireEvent.click(screen.getByRole('button', { name: 'Send password reset email' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('could not be requested');

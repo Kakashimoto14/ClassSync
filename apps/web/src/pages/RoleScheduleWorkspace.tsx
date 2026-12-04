@@ -1,7 +1,9 @@
 import { formatTime12h } from '../lib/time-format';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarCheck, ChevronLeft, ChevronRight } from 'lucide-react';
+import { EmptyStateCard } from '../components/ui/EmptyStateCard';
+import { ReminderBanner } from '../components/scheduling/ClassReminders';
 import { TeacherRequestOverview } from '../components/scheduling/TeacherRequestOverview';
 import { Button } from '../components/ui/Button';
 import { ClassSessionDetails } from '../components/scheduling/ClassSessionDetails';
@@ -184,6 +186,7 @@ export function RoleScheduleWorkspace({
           description={calendarDateLabel(manilaToday())}
         />
       )}
+      {dashboard && teacherBoard && <ReminderBanner role="teacher" />}
       {dashboard && !teacherBoard && (
         <PageHeader
           title={
@@ -502,15 +505,19 @@ export function RoleScheduleWorkspace({
       )}
       {dashboard && data && !unpublished && !next && !loading && !error && (
         <div className="workspace-card ux-empty">
-          <h2>
-            {records.some((o) => o.date === manilaToday())
-              ? 'You’re done for today'
-              : 'No upcoming classes in this date range'}
-          </h2>
-          <p>Browse your schedule for other dates in this academic period.</p>
-          <Link className="text-action" to={base + '/schedule'}>
-            Open Schedule
-          </Link>
+          <EmptyStateCard
+            icon={CalendarCheck}
+            title={
+              records.some((o) => o.date === manilaToday())
+                ? 'You’re done for today'
+                : 'No upcoming classes'
+            }
+            action={
+              <Link className="button button--secondary" to={base + '/schedule'}>
+                Open schedule
+              </Link>
+            }
+          />
         </div>
       )}
       {lateOpen && data && (
@@ -719,7 +726,7 @@ export function RoleScheduleWorkspace({
         data &&
         !unpublished &&
         !error &&
-        (!dashboard || agenda.length > 0) && (
+        (!dashboard || agenda.length > 0 || !next) && (
         <section className="ux-agenda" aria-live="polite">
           <div className="ux-section-heading">
             <h2>{dashboard ? 'Remaining today' : calendarDateLabel(date)}</h2>
@@ -746,13 +753,16 @@ export function RoleScheduleWorkspace({
               </button>
             ))
           ) : (
-            <p className="muted">
-              {dashboard
-                ? records.some((o) => o.date === date)
-                  ? 'Nothing else today.'
-                  : 'No classes today.'
-                : 'No classes on this date.'}
-            </p>
+            <EmptyStateCard
+              icon={CalendarCheck}
+              title={
+                dashboard
+                  ? records.some((o) => o.date === date)
+                    ? 'Nothing else today'
+                    : 'No classes today'
+                  : 'No classes on this date'
+              }
+            />
           )}
         </section>
       )}

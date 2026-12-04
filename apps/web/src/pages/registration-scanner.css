@@ -140,7 +140,120 @@
 .registration-back {
   display: inline-flex;
   align-items: center;
-  min-height: var(--control-h);
+  gap: 6px;
+  min-height: 44px;
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+.registration-back:hover {
+  color: var(--ink-primary);
+}
+.registration-scanner > p.registration-trust {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--status-success-border);
+  border-radius: 10px;
+  background: var(--status-success-soft);
+  color: var(--status-success-ink);
+  font-size: 0.875rem;
+}
+.registration-trust svg {
+  flex: none;
+}
+.registration-upload {
+  justify-items: stretch;
+}
+.registration-dropzone {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 28px 16px;
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+  color: var(--ink-secondary);
+  text-align: center;
+  cursor: pointer;
+}
+.registration-dropzone strong {
+  color: var(--ink-primary);
+  font-size: 1rem;
+}
+.registration-dropzone:hover,
+.registration-dropzone.is-dragging {
+  border-color: var(--ink-muted);
+  background: var(--surface-canvas);
+}
+.registration-dropzone:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.registration-dropzone.is-busy {
+  opacity: 0.7;
+  cursor: progress;
+}
+.registration-dropzone__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 50%;
+  background: var(--surface-canvas);
+  color: var(--ink-secondary);
+}
+.registration-upload p.registration-file-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--surface-primary);
+  color: var(--ink-primary);
+  font-size: 0.875rem;
+}
+.registration-file-pill > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.registration-file-pill button {
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.registration-file-pill button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}
+.registration-upload p.registration-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink-muted);
+}
+.registration-divider::before,
+.registration-divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border-subtle);
+}
+.registration-upload > .button {
+  justify-self: center;
 }
 /* Signed-out and wrong-role gates: one narrow card, not the review workspace. */
 .system-state-page > .registration-scanner {

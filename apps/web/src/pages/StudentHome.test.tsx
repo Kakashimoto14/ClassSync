@@ -59,7 +59,7 @@ it('prioritizes a sourced next class, chronological agenda, duration and room pa
     'href',
     '/student/rooms?schedule=1',
   );
-  expect(screen.getByText(/No changes flagged/)).toBeInTheDocument();
+  expect(screen.getByText('No schedule changes.')).toBeInTheDocument();
 });
 it.each([401, 403, 503])(
   'hides previously loaded classes during HTTP %s and provides retry',
@@ -146,7 +146,7 @@ it('opens a flagged schedule change with its current room instead of a sample an
   expect(updates).toHaveTextContent('Software Engineering · Schedule changed');
   expect(updates).toHaveTextContent('Room B');
   expect(
-    screen.queryByText('No changes flagged in your current schedule.'),
+    screen.queryByText('No schedule changes.'),
   ).not.toBeInTheDocument();
   fireEvent.click(within(updates).getByRole('button', { name: 'Review class' }));
   expect(screen.getByRole('dialog')).toHaveTextContent('Room B');

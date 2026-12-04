@@ -101,3 +101,47 @@
 .notice-composer .button {
   justify-self: start;
 }
+/* Announcements: one flat card per notice, audience pills and a crisp timestamp. */
+.announcements-page {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+.announcements-page .notice-list {
+  display: grid;
+  gap: 12px;
+}
+.announcement-card {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+}
+.announcement-card h2,
+.announcement-card p {
+  margin: 0;
+}
+.announcement-card h2 {
+  font-size: 1rem;
+}
+.announcement-card small {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.announcement-audience {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.announcement-audience span {
+  padding: 2px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--surface-canvas);
+  color: var(--ink-secondary);
+  font-size: 0.75rem;
+}

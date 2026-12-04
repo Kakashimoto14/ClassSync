@@ -396,3 +396,9 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+/* On a phone the page scrolls, not the grid, so the last class clears the bottom navigation. */
+@media (max-width: 700px) {
+  .week-grid {
+    max-height: none;
+  }
+}

@@ -17,7 +17,7 @@ it('shows only supplied notices as text and gives Teachers no management control
   const { container } = render(<AnnouncementsPage role="teacher" />);
   expect(await screen.findByText(row.body)).toBeInTheDocument();
   expect(container.querySelector('script')).toBeNull();
-  expect(screen.queryByText('Create announcement')).not.toBeInTheDocument();
+  expect(screen.queryByText('New announcement')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Archive/ })).not.toBeInTheDocument();
 });
 it('clears previously visible notices when refreshing loses access', async () => {
@@ -61,7 +61,7 @@ it('keeps the revision-bound edit pending until the server confirms it', async (
 it('opens the Administrator composer from a visible button rather than a disclosure', async () => {
   request.mockResolvedValue({ announcements: [] });
   const { container } = render(<AnnouncementsPage role="administrator" />);
-  const create = await screen.findByRole('button', { name: 'Create announcement' });
+  const create = await screen.findByRole('button', { name: 'New announcement' });
   expect(create).toHaveAttribute('aria-expanded', 'false');
   expect(container.querySelector('details')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Publish announcement' })).not.toBeInTheDocument();
@@ -74,9 +74,9 @@ it('keeps Create and Refresh together in the header and explains the empty list'
   request.mockResolvedValue({ announcements: [] });
   render(<AnnouncementsPage role="administrator" />);
   const header = (await screen.findByRole('heading', { name: 'Announcements', level: 1 })).closest('header')!;
-  expect(within(header).getByRole('button', { name: 'Create announcement' })).toBeInTheDocument();
+  expect(within(header).getByRole('button', { name: 'New announcement' })).toBeInTheDocument();
   expect(within(header).getByRole('button', { name: 'Refresh announcements' })).toBeInTheDocument();
   expect(await screen.findByRole('heading', { name: 'No announcements yet' })).toBeInTheDocument();
   // One way to start: the header button, not a second one in the empty state.
-  expect(screen.getAllByRole('button', { name: 'Create announcement' })).toHaveLength(1);
+  expect(screen.getAllByRole('button', { name: 'New announcement' })).toHaveLength(1);
 });
