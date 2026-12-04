@@ -61,7 +61,8 @@ describe('Phase D shell', () => {
     ['/admin/sections', 'Academic Setup'],
     ['/admin/buildings', 'Campus'],
     ['/admin/reports', 'Insights'],
-    ['/admin/institutional-rules', 'System'],
+    ['/admin/academic/rules', 'Academic Setup'],
+    ['/admin/institutional-rules', 'Academic Setup'],
     ['/admin/schedule-manager/drafts', 'Scheduling'],
     ['/admin/schedule-manager/drafts/abc', 'Scheduling'],
   ])('opens and marks the parent group on %s', (path, title) => {
@@ -84,8 +85,9 @@ describe('Phase D shell', () => {
     view.unmount();
     shell('/admin/dashboard');
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument();
+    // Students is a tab of Academic Setup, so the trail runs through the workspace.
     expect(navigationTrail('/admin/students')).toEqual([
-      { label: 'Academic Setup' },
+      { label: 'Academic Setup', path: '/admin/academic' },
       { label: 'Students' },
     ]);
   });

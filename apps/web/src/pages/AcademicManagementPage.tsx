@@ -23,7 +23,7 @@ import {
   type AcademicRecord,
   type AcademicSnapshot,
 } from '../lib/academic-api';
-import { academicLabel, academicPath, academicTabs } from '../lib/academic-labels';
+import { academicLabel, academicTabs } from '../lib/academic-labels';
 import { appMode } from '../config/runtime-config';
 import { AcademicRecordEditor } from './AcademicRecordEditor';
 import { ReadinessSummary } from './AcademicGenerationPage';
@@ -32,11 +32,12 @@ import { periodLabel } from '../lib/workspace-context';
 import { AcademicPeriodSetup } from './AcademicPeriodSetup';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { WakingNotice } from '../components/loading/WakingNotice';
+import { AcademicSetupTabs, type SetupTab } from './AcademicSetupTabs';
 import { isDenied, useAppQueryClient, useAuthorityKey, useSlow } from '../lib/app-query';
 import { InlineError } from '../components/ui/InlineError';
 import { provisionalCdmRooms } from '../data/cdm-room-inventory';
 import { INSTITUTES, programScope, type ScopedRecord } from '../lib/program-scope';
-import { fetchPeriods, periodsKey as periodsKeyFor } from '../lib/admin-queries';
+import { fetchPeriods, periodChoices, periodsKey as periodsKeyFor } from '../lib/admin-queries';
 import { markAcademicWrite } from '../lib/app-query';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { pickPeriod, setActivePeriod } from '../lib/active-period';
@@ -66,13 +67,6 @@ export function AcademicManagementPage({
       onPeriod={changePeriod}
     />
   );
-}
-
-/** Clones share calendar dates with their source, so add the title when labels collide. */
-function periodOption(period: AcademicPeriod, periods: AcademicPeriod[]) {
-  const label = periodLabel(period);
-  const repeated = periods.filter((item) => periodLabel(item) === label).length > 1;
-  return `${label}${repeated ? ` · ${period.title}` : ''}${period.archived_at ? ' (Archived)' : ''}`;
 }
 
 function ManagementContent({
@@ -269,7 +263,7 @@ function ManagementContent({
     }
   }
   async function removeRecord(entry: AcademicSnapshot['records'][number]) {
-    if (!snapshot || active.current) return;
+    if (!snapshot || active.current || kind === 'constraints') return;
     const label = academicLabel(entry.record as AcademicRecord, snapshot);
     const confirmed = await confirm({
       title: `Delete ${label}?`,
@@ -353,10 +347,10 @@ function ManagementContent({
     <>
       <CommandField label="Academic period" wide>
         <select value={periodId} disabled={busy} onChange={(e) => onPeriod(e.target.value)}>
-          <option value="">Choose a period</option>
-          {periods.map((p) => (
-            <option value={p.id} key={p.id}>
-              {periodOption(p, periods)}
+          {!periodId && <option value="">Choose a period</option>}
+          {periodChoices(periods).map((choice) => (
+            <option value={choice.value} key={choice.value}>
+              {choice.label}
             </option>
           ))}
         </select>
@@ -447,6 +441,19 @@ function ManagementContent({
       setBusy(false);
     }
   }
+  const setupTab: SetupTab | '' = setupLanding
+    ? 'overview'
+    : kind === 'constraints'
+      ? 'rules'
+      : kind === 'resources'
+        ? ''
+        : kind;
+  const tabCounts = Object.fromEntries(
+    (['programs', 'subjects', 'sections', 'faculty', 'offerings'] as const).map((tab) => [
+      tab,
+      snapshot?.records.filter((entry) => entry.record.kind === tab).length ?? 0,
+    ]),
+  );
   const addLabel =
     kind === 'constraints'
       ? 'Edit Scheduling Constraints'
@@ -456,18 +463,7 @@ function ManagementContent({
       {confirmDialog}
       {snapshot && !setupLanding && (
         <>
-          <nav className="academic-tabs" aria-label="Academic data categories">
-            <Link to={academicPath('programs', periodId)}>Setup overview</Link>
-            {academicTabs.map((t) => (
-              <Link
-                key={t.kind}
-                to={academicPath(t.kind, periodId)}
-                aria-current={kind === t.kind ? 'page' : undefined}
-              >
-                {t.label}
-              </Link>
-            ))}
-          </nav>
+          <AcademicSetupTabs current={setupTab} period={periodId} counts={tabCounts} />
           <PageHeader
             title={current.label}
             meta={<span>{periodLabel(snapshot.period)}</span>}
@@ -493,7 +489,12 @@ function ManagementContent({
           />
         </>
       )}
-      {!snapshot && <PageHeader title={setupLanding ? 'Academic setup' : current.label} />}
+      {!snapshot && (
+        <>
+          <PageHeader title={setupLanding ? 'Academic setup' : current.label} />
+          <AcademicSetupTabs current={setupTab} period={periodId} />
+        </>
+      )}
       {loadError && (
         <InlineError
           title="Couldn't load academic data"
@@ -530,9 +531,9 @@ function ManagementContent({
                   <option value="">
                     {periods.length ? 'Choose a period' : 'No periods saved yet'}
                   </option>
-                  {periods.map((p) => (
-                    <option value={p.id} key={p.id}>
-                      {periodOption(p, periods)}
+                  {periodChoices(periods).map((choice) => (
+                    <option value={choice.value} key={choice.value}>
+                      {choice.label}
                     </option>
                   ))}
                 </select>

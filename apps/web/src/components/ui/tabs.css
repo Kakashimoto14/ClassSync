@@ -29,7 +29,11 @@
   color: var(--ink-primary);
   background: var(--surface-subtle);
 }
-.ui-tab[aria-selected='true'] {
+.ui-tab {
+  text-decoration: none;
+}
+.ui-tab[aria-selected='true'],
+.ui-tab[aria-current='page'] {
   color: var(--ink-primary);
   font-weight: 600;
   border-bottom-color: var(--brand-crimson);
@@ -50,7 +54,8 @@
   line-height: 20px;
   text-align: center;
 }
-.ui-tab[aria-selected='true'] .ui-tab__badge {
+.ui-tab[aria-selected='true'] .ui-tab__badge,
+.ui-tab[aria-current='page'] .ui-tab__badge {
   background: var(--brand-crimson-soft);
   color: var(--brand-crimson);
 }

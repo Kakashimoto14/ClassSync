@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import './tabs.css';
 
 export interface TabItem {
@@ -98,5 +99,42 @@ export function TabPanel({
     >
       {active ? children : null}
     </div>
+  );
+}
+
+export interface LinkTabItem {
+  id: string;
+  label: string;
+  to: string;
+  badge?: ReactNode;
+}
+
+/**
+ * Tab-styled navigation between pages that each have their own address. These are links, not an
+ * ARIA tablist: the current page is announced with aria-current, and every tab is a tab stop.
+ */
+export function LinkTabs({
+  label,
+  items,
+  current,
+}: {
+  label: string;
+  items: LinkTabItem[];
+  current: string;
+}) {
+  return (
+    <nav className="ui-tabs ui-tabs--links" aria-label={label}>
+      {items.map((item) => (
+        <Link
+          key={item.id}
+          to={item.to}
+          className="ui-tab"
+          aria-current={item.id === current ? 'page' : undefined}
+        >
+          {item.label}
+          {item.badge !== undefined && <span className="ui-tab__badge">{item.badge}</span>}
+        </Link>
+      ))}
+    </nav>
   );
 }

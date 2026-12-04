@@ -4765,3 +4765,39 @@ Administrator header (PhaseF2). Files run alone: `Pass3`, `PhaseD2`, `Scheduling
 
 **Not verified.** No rendered-browser check yet (visual QA at 1440x900, 1280x720 and 390x844 follows
 M5c); manual screen-reader testing is open.
+
+## 2026-12-04 — M5b: tabbed Academic Setup, active-period defaults, Rules & Constraints
+
+On top of M5a (`c5d5df6`). Frontend only: no API, schema or migration change.
+
+- **One tab row** (`pages/AcademicSetupTabs.tsx`, `LinkTabs` in `components/ui/Tabs.tsx`): Overview &
+  Stages | Programs | Subjects | Sections | Faculty | Subject Offerings | Student Roster | Rules &
+  Constraints, with saved-record counts and the chosen `?period=` carried across. Each tab keeps its
+  own address (deep links and the existing record pages are unchanged), so this is navigation with
+  `aria-current`, not an ARIA tablist. The overview's card grid and jump buttons were removed; its
+  "New program / subject / offering" actions remain. The sidebar shows only "Academic Setup"
+  (Students left the sidebar; every tab stays reachable from the palette and the tab row).
+- **Rules & Constraints** is `/admin/academic/rules`. `/admin/institutional-rules` redirects there
+  (existing `CONNECTED_DUPLICATES` map, query kept); stage and readiness links point at the new
+  address. The period picker opens on the Active Academic Period with no blank "Choose a period".
+  The two presets are secondary chips; the Sunday window banner and the single `Save rules` button are
+  unchanged. The weekly operating rules record has no Delete button (UI guard only; the API itself was
+  not changed).
+- **Period defaults.** `defaultAdminPeriod()` (active period, else newest open published, else first
+  open) now starts Student Roster, Rules and the management pages; this fixes the roster opening on
+  an empty first period ("0 of 439"). `periodChoices()` lists each period once and tells clones with
+  equal labels apart; the active period is remembered when chosen on any of them.
+- **Neutral loading.** The stage rail shows `Checking…` and the header "Checking setup…" until
+  readiness, drafts and publication have each answered; no false "5 of 8", "Locked" or "AI Advisor
+  opens after readiness" flash.
+
+**Evidence.** `npm run lint`, `typecheck` clean. Build main entry **97,833 bytes** (limit 98,000, so
+167 bytes of headroom: the new route and its tests fit by reusing the existing duplicate-redirect map
+rather than adding code). Tests: new tab order/count/aria-current, neutral stage loading,
+delete-guard, active-period start for Rules and Roster, `admin-queries` helpers, redirect; updated:
+stage rail waits for `Checking…`, card-grid assertions replaced by tab assertions, nav ownership and
+breadcrumbs. The AppShell palette test now allows 8 s for its first lazy load (it timed out under
+load). 31 related files run together: 391/392 passed before that fix, and the file passes alone.
+
+**Not verified.** Rendered-browser check pending (after M5c). Gateway/API delete of the operating
+rules record is still allowed by the server.

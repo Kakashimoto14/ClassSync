@@ -53,6 +53,7 @@ describe('duplicate routes', () => {
     ['/teacher/room-availability', '/teacher/find-room'],
     ['/admin/schedule-manager/create', '/admin/ai-scheduling'],
     ['/admin/schedule-manager', '/admin/calendar'],
+    ['/admin/institutional-rules', '/admin/academic/rules'],
   ])('%s redirects to %s and keeps the query', async (from, to) => {
     visit(`${from}?period=p1&date=2026-09-01`);
 

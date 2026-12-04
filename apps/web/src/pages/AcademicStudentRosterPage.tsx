@@ -13,7 +13,9 @@ import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { appMode } from '../config/runtime-config';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
-import { fetchPeriods } from '../lib/admin-queries';
+import { defaultAdminPeriod, fetchPeriods, periodChoices } from '../lib/admin-queries';
+import { setActivePeriod } from '../lib/active-period';
+import { AcademicSetupTabs } from './AcademicSetupTabs';
 import { useAppQueryClient, useAuthorityKey } from '../lib/app-query';
 import { useFieldErrors } from '../lib/field-errors';
 import { useConfirm } from '../components/ui/ConfirmDialog';
@@ -64,7 +66,7 @@ export function AcademicStudentRosterPage() {
     fetchPeriods(client, authority).then((result) => {
       if (ignore) return;
       setPeriods(result.periods);
-      setPeriodId((current) => current || result.periods[0]?.id || '');
+      setPeriodId((current) => current || defaultAdminPeriod(result.periods));
     }).catch((cause: unknown) => {
       if (!ignore) setLoadError(cause instanceof Error ? cause.message : 'Roster periods could not be loaded.');
     }).finally(() => { if (!ignore) setLoading(false); });
@@ -259,10 +261,11 @@ export function AcademicStudentRosterPage() {
     {confirmDialog}
     <PageHeader title="Student roster" titleId="student-roster-title"
       meta={page && <span>{page.total} {statusFilter === 'all' ? 'roster' : statusFilter} records · 20 per page</span>}/>
+    <AcademicSetupTabs current="roster" period={periodId}/>
     <CommandBar label="Roster filters">
       <CommandField label="Search roster" wide><input type="search" value={search} placeholder="Name, student ID, or email" onChange={(event) => { setSearch(event.target.value); setOffset(0); }}/></CommandField>
-      <CommandField label="Academic period"><select value={periodId} onChange={(event) => { setPeriodId(event.target.value); setOffset(0); setFormOpen(false); setSelected([]); }}>
-        <option value="">Choose a period</option>{periods.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+      <CommandField label="Academic period"><select value={periodId} onChange={(event) => { if (event.target.value) setActivePeriod(event.target.value); setPeriodId(event.target.value); setOffset(0); setFormOpen(false); setSelected([]); }}>
+        {!periodId && <option value="">Choose a period</option>}{periodChoices(periods).map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
       </select></CommandField>
       <CommandField label="Year level"><select value={year} onChange={(event) => { setYear(event.target.value); setOffset(0); }}>
         <option value="all">All years</option>{[1, 2, 3, 4].map((value) => <option key={value} value={value}>{value}{value === 1 ? 'st' : value === 2 ? 'nd' : value === 3 ? 'rd' : 'th'} Year</option>)}

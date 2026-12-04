@@ -66,7 +66,8 @@ describe('workspace navigation', () => {
     renderShell('administrator', '/admin/dashboard');
     expect(screen.queryByRole('textbox', { name: 'Search ClassSync' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Search pages' }));
-    const palette = within(await screen.findByRole('dialog', { name: 'Jump to a page' }));
+    // The palette is a lazy chunk; its first load can be slow on a busy machine.
+    const palette = within(await screen.findByRole('dialog', { name: 'Jump to a page' }, { timeout: 8000 }));
     expect(palette.getByRole('option', { name: /Room Directory/ })).toBeInTheDocument();
     expect(palette.queryByRole('option', { name: /Room Details/ })).not.toBeInTheDocument();
     expect(palette.queryByRole('option', { name: /Conflict Details/ })).not.toBeInTheDocument();

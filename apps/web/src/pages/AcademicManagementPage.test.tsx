@@ -122,7 +122,7 @@ describe('persisted academic data management', () => {
     expect(api.loadAcademicPeriod).toHaveBeenCalledWith('period-a');
   });
 
-  it('keeps period setup compact with a counted category selector and opens editors in a drawer', async () => {
+  it('keeps period setup compact with one counted tab row and opens editors in a drawer', async () => {
     render(
       <MemoryRouter initialEntries={['/admin/academic?period=period-a']}>
         <AcademicManagementPage />
@@ -130,13 +130,25 @@ describe('persisted academic data management', () => {
     );
     await screen.findByRole('heading', { name: 'Set up Entered term' });
     expect(screen.getByRole('heading', { name: 'Academic year and term' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Programs 1/ })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: /Subjects 1/ })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByRole('heading', { name: 'Subjects', level: 3 })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Subjects 1/ }));
-    expect(screen.getByRole('heading', { name: 'Subjects', level: 3 })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Programs', level: 3 })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Add subject' }));
+    const tabs = within(screen.getByRole('navigation', { name: 'Academic setup sections' }));
+    expect(tabs.getAllByRole('link').map((link) => link.textContent?.replace(/\d+$/, ''))).toEqual([
+      'Overview & Stages',
+      'Programs',
+      'Subjects',
+      'Sections',
+      'Faculty',
+      'Subject Offerings',
+      'Student Roster',
+      'Rules & Constraints',
+    ]);
+    expect(tabs.getByRole('link', { name: 'Overview & Stages' })).toHaveAttribute('aria-current', 'page');
+    expect(tabs.getByRole('link', { name: /^Programs 1$/ })).toHaveAttribute('href', '/admin/programs?period=period-a');
+    expect(tabs.getByRole('link', { name: 'Student Roster' })).toHaveAttribute('href', '/admin/students?period=period-a');
+    expect(tabs.getByRole('link', { name: 'Rules & Constraints' })).toHaveAttribute(
+      'href',
+      '/admin/academic/rules?period=period-a',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'New subject' }));
     expect(screen.getByRole('form', { name: 'New subjects record' })).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save record' })).toBeInTheDocument();
@@ -173,7 +185,8 @@ describe('persisted academic data management', () => {
     expect(
       within(stages).getByText('1 program · 1 subject · 0 sections · 0 faculty'),
     ).toBeInTheDocument();
-    expect(within(stages).getByRole('link', { name: 'Subjects' })).toHaveAttribute(
+    // Links appear once the stages have been checked.
+    expect(await within(stages).findByRole('link', { name: 'Subjects' })).toHaveAttribute(
       'href',
       '/admin/subjects?period=period-a',
     );
@@ -181,6 +194,26 @@ describe('persisted academic data management', () => {
       'href',
       '/admin/scheduling-constraints?period=period-a',
     );
+  });
+
+  it('never offers to delete the single weekly operating rules record', async () => {
+    const withRules = structuredClone(snapshot);
+    withRules.records.push({
+      revision: 1,
+      updated_at: period.created_at,
+      updated_by: 'development-academic-sandbox',
+      record: { kind: 'constraints', id: 'rules', operating_windows: [{ day: 0, start: 420, end: 1260 }] },
+    } as never);
+    vi.mocked(api.loadAcademicPeriod).mockResolvedValue(withRules);
+    render(
+      <MemoryRouter initialEntries={['/admin/scheduling-constraints?period=period-a']}>
+        <AcademicManagementPage initialKind="constraints" />
+      </MemoryRouter>,
+    );
+    expect((await screen.findAllByRole('button', { name: /^Edit / })).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /^Delete / })).not.toBeInTheDocument();
+    const tabs = within(screen.getByRole('navigation', { name: 'Academic setup sections' }));
+    expect(tabs.getByRole('link', { name: 'Rules & Constraints' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('reports the roster total within the guided stages', async () => {
@@ -435,7 +468,8 @@ describe('persisted academic data management', () => {
       </MemoryRouter>,
     );
     await screen.findByRole('heading', { name: 'Set up Entered term' });
-    expect(screen.getByRole('button', { name: 'Add a custom program' })).toBeEnabled();
+    // Even with every supplied program saved, a custom program can still be added.
+    expect(screen.getByRole('button', { name: 'New program' })).toBeEnabled();
   });
 
   it('offers only activity and program compatible schedulable rooms', () => {
@@ -591,11 +625,8 @@ describe('persisted academic data management', () => {
       title: 'Entered term',
       include_cdm_catalog: true,
     });
-    const subjectsArea = screen.getByRole('button', { name: /Subjects/ });
-    expect(subjectsArea).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(subjectsArea);
-    expect(subjectsArea).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('link', { name: 'View all subjects' })).toHaveAttribute(
+    const tabs = within(screen.getByRole('navigation', { name: 'Academic setup sections' }));
+    expect(tabs.getByRole('link', { name: /^Subjects/ })).toHaveAttribute(
       'href',
       '/admin/subjects?period=period-a',
     );

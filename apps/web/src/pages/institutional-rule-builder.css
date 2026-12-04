@@ -123,3 +123,42 @@
   border-radius: 0 8px 8px 0;
   overflow-wrap: anywhere;
 }
+
+/* Quick rules are secondary chips: only "Save rules" carries the Soft Rouge accent. */
+.rule-builder__presets {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rule-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border-strong, #d6cbc8);
+  border-radius: 999px;
+  background: var(--surface-subtle, #f6f3f3);
+  color: var(--ink-primary, #18181b);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.rule-chip:hover {
+  background: var(--surface-primary, #fff);
+  border-color: var(--border-control, #8a94a6);
+}
+
+.rule-chip:focus-visible {
+  outline: 2px solid var(--status-info, #2563eb);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .rule-chip {
+    min-height: 44px;
+  }
+}
