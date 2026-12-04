@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { within, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { AnnouncementsPage } from './AnnouncementsPage';
 const request = vi.hoisted(() => vi.fn());
@@ -68,4 +68,15 @@ it('opens the Administrator composer from a visible button rather than a disclos
   fireEvent.click(create);
   expect(create).toHaveAttribute('aria-expanded', 'true');
   expect(screen.getByRole('button', { name: 'Publish announcement' })).toBeInTheDocument();
+});
+
+it('keeps Create and Refresh together in the header and explains the empty list', async () => {
+  request.mockResolvedValue({ announcements: [] });
+  render(<AnnouncementsPage role="administrator" />);
+  const header = (await screen.findByRole('heading', { name: 'Announcements', level: 1 })).closest('header')!;
+  expect(within(header).getByRole('button', { name: 'Create announcement' })).toBeInTheDocument();
+  expect(within(header).getByRole('button', { name: 'Refresh announcements' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'No announcements yet' })).toBeInTheDocument();
+  // One way to start: the header button, not a second one in the empty state.
+  expect(screen.getAllByRole('button', { name: 'Create announcement' })).toHaveLength(1);
 });

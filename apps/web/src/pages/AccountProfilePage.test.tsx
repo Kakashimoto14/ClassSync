@@ -47,24 +47,31 @@ beforeEach(() => {
   fixture.signOut.mockReset();
   fixture.onTurnstileToken.mockReset();
 });
-const show = () =>
+const show = (settings = false) =>
   render(
     <MemoryRouter>
-      <AccountProfilePage role="teacher" />
+      <AccountProfilePage role="teacher" settings={settings} />
     </MemoryRouter>,
   );
-it('shows the email as a mail link with copy, and one shared Pause motion choice in settings', async () => {
-  localStorage.removeItem('classsync.landing-motion');
-  render(
-    <MemoryRouter>
-      <AccountProfilePage role="teacher" settings />
-    </MemoryRouter>,
-  );
+it('shows the email as a mail link with copy on the profile, and no sign-in controls there', async () => {
+  show();
   expect(await screen.findByRole('link', { name: fixture.profile.email })).toHaveAttribute(
     'href',
     `mailto:${fixture.profile.email}`,
   );
   expect(screen.getByRole('button', { name: 'Copy email address' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Account name')).toBeInTheDocument();
+  // Password and display choices live in Account settings, not on the profile.
+  expect(screen.queryByRole('checkbox', { name: 'Pause motion' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Send password reset email' })).not.toBeInTheDocument();
+});
+
+it('keeps sign-in and the one shared Pause motion choice in settings, not the identity details', async () => {
+  localStorage.removeItem('classsync.landing-motion');
+  show(true);
+  expect(await screen.findByRole('heading', { name: 'Password and sign-in' })).toBeInTheDocument();
+  expect(screen.queryByLabelText('Account name')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Send password reset email' })).toBeInTheDocument();
   const pause = screen.getByRole('checkbox', { name: 'Pause motion' });
   expect(pause).not.toBeChecked();
   fireEvent.click(pause);
@@ -104,8 +111,8 @@ it('waits for the confirmed account-name update and exposes no role editor', asy
 });
 it('reports password recovery failure without pretending an email was sent', async () => {
   fixture.recover.mockRejectedValue(new Error('Offline'));
-  show();
-  await screen.findByLabelText('Account name');
+  show(true);
+  await screen.findByRole('heading', { name: 'Password and sign-in' });
   fireEvent.click(screen.getByRole('button', { name: 'Verify challenge' }));
   fireEvent.click(screen.getByRole('button', { name: 'Send password reset email' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('could not be requested');

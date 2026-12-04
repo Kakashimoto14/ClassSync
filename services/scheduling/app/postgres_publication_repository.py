@@ -124,13 +124,18 @@ class PostgresPublicationRepository(PublicationRules):
             with transaction(self.engine) as db:
                 if dataset is None:
                     db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
-                db.execute(text("SET LOCAL lock_timeout='3s'"))
-                db.execute(text("SET LOCAL statement_timeout='15s'"))
-                self.context.context(db, self.principal)
+                # One statement (one cross-region round trip) sets the timeouts, the verified
+                # identity and project, and the acting role; all are transaction-local.
                 db.execute(
-                    text("SELECT set_config('classsync.role', :role, true), "
+                    text("SELECT set_config('lock_timeout', '3s', true), "
+                         "set_config('statement_timeout', '15s', true), "
+                         "set_config('classsync.tenant_id', :tenant, true), "
+                         "set_config('classsync.uid', :owner, true), "
+                         "set_config('classsync.project_id', :project, true), "
+                         "set_config('classsync.role', :role, true), "
                          "set_config('classsync.record_id', :record, true)"),
-                    {"role": role, "record": record_id or ""},
+                    {**self.keys, "project": self.context.project_id, "role": role,
+                     "record": record_id or ""},
                 )
                 if not db.scalar(
                     text("""

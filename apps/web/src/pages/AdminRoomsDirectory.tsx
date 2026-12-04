@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react';
+import { floorLabel, roomTypeLabel } from '../lib/room-labels';
+import { provisionalCdmRooms } from '../data/cdm-room-inventory';
 import { Link } from 'react-router-dom';
 import { DoorOpen, Search } from 'lucide-react';
 import type { PublishedRoom } from '../lib/use-published-room-directory';
@@ -52,7 +54,7 @@ export function AdminRoomsDirectory({
   const shown = rooms.filter(
     (room) =>
       (!building || room.building === building) &&
-      words.every((word) => `${room.name} ${room.building} ${room.room_type ?? ''}`.toLowerCase().includes(word)),
+      words.every((word) => `${room.name} ${room.building} ${room.room_type ?? ''} ${roomTypeLabel(room.room_type, '')}`.toLowerCase().includes(word)),
   );
   const opened = rooms.find((room) => room.id === openId);
   const filters = [
@@ -64,13 +66,22 @@ export function AdminRoomsDirectory({
     onFilter('q', ALL);
   };
   const withCapacity = rooms.filter((room) => room.capacity).length;
+  const inventoryRooms = provisionalCdmRooms.filter((room) => room.schedulable).length;
 
   return (
     <>
       <MetricStrip
         label="Room directory summary"
         items={[
-          { label: 'Rooms in this term', value: rooms.length, hint: `${buildings.length} buildings` },
+          {
+            label: 'Rooms in this term',
+            value: rooms.length,
+            // The Buildings page counts the whole inventory; a term lists the rooms it publishes.
+            hint:
+              rooms.length === inventoryRooms
+                ? `${buildings.length} buildings`
+                : `${buildings.length} buildings · ${inventoryRooms} schedulable in the CdM inventory`,
+          },
           {
             label: 'In use this week',
             value: new Set(records.map((item) => item.room.id)).size,
@@ -158,10 +169,10 @@ export function AdminRoomsDirectory({
                     <td data-label="Building">
                       <div className="ws-cell-title">
                         <span>{room.building || 'Not recorded'}</span>
-                        {room.floor && <small>Floor {room.floor}</small>}
+                        {room.floor && <small>{floorLabel(room.floor)}</small>}
                       </div>
                     </td>
-                    <td data-label="Type">{room.room_type || 'Not verified'}</td>
+                    <td data-label="Type">{roomTypeLabel(room.room_type)}</td>
                     <td data-label="Seats" data-numeric className="ws-code">
                       {room.capacity ?? '—'}
                     </td>
@@ -202,13 +213,13 @@ export function AdminRoomsDirectory({
               <dt>Location</dt>
               <dd>
                 {opened.building || 'Building unavailable'}
-                {opened.floor ? ` · Floor ${opened.floor}` : ''}
+                {opened.floor ? ` · ${floorLabel(opened.floor)}` : ''}
                 {opened.location ? ` · ${opened.location}` : ''}
               </dd>
             </div>
             <div>
               <dt>Room type</dt>
-              <dd>{opened.room_type || 'Room type not verified'}</dd>
+              <dd>{roomTypeLabel(opened.room_type, 'Room type not verified')}</dd>
             </div>
             <div>
               <dt>Seats</dt>

@@ -1,0 +1,70 @@
+/* Tabs: a quiet underline row. The active tab uses the single Soft Rouge accent; focus stays
+   cobalt like every other control. Loaded only with the lazy pages that use tabs. */
+.ui-tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  border-bottom: 1px solid var(--border-subtle);
+  -webkit-overflow-scrolling: touch;
+}
+.ui-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ui-tab:hover {
+  color: var(--ink-primary);
+  background: var(--surface-subtle);
+}
+.ui-tab {
+  text-decoration: none;
+}
+.ui-tab[aria-selected='true'],
+.ui-tab[aria-current='page'] {
+  color: var(--ink-primary);
+  font-weight: 600;
+  border-bottom-color: var(--brand-crimson);
+}
+.ui-tab:focus-visible {
+  outline: 2px solid var(--status-info);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+.ui-tab__badge {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+.ui-tab[aria-selected='true'] .ui-tab__badge,
+.ui-tab[aria-current='page'] .ui-tab__badge {
+  background: var(--brand-crimson-soft);
+  color: var(--brand-crimson);
+}
+.ui-tabpanel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding-top: 16px;
+}
+.ui-tabpanel[hidden] {
+  display: none;
+}

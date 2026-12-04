@@ -3,7 +3,9 @@ import { institutionalRequest } from '../lib/institutional-api';
 import { Button } from '../components/ui/Button';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import type { UserRole } from '../types/ui';
+import { Megaphone } from 'lucide-react';
 import { PageHeader } from '../components/layout/PageHeader';
+import { EmptyPanel } from '../components/workspace/Panels';
 import './triage.css';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
@@ -111,6 +113,17 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
       Refresh announcements
     </Button>
   );
+  // Create is the page's one solid action, so it sits in the header beside Refresh.
+  const createButton = (
+    <Button
+      type="button"
+      aria-expanded={composing}
+      aria-controls="announcement-composer"
+      onClick={() => setComposing((open) => !open)}
+    >
+      Create announcement
+    </Button>
+  );
   const articles = rows?.map((row) => (
     <article className={campus ? undefined : 'workspace-card'} key={row.id}>
       <h2 style={{ overflowWrap: 'anywhere' }}>{row.title}</h2>
@@ -155,7 +168,12 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
         <PageHeader
           title="Announcements"
           meta={<span>Current notices from your university.</span>}
-          actions={refreshButton}
+          actions={
+            <>
+              {refreshButton}
+              {!editing && createButton}
+            </>
+          }
         />
       ) : (
         <>
@@ -168,18 +186,7 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
       {!campus && refreshButton}
       {campus && (
         <div className="notice-composer">
-          {editing ? (
-            <h2>Edit announcement</h2>
-          ) : (
-            <Button
-              type="button"
-              aria-expanded={composing}
-              aria-controls="announcement-composer"
-              onClick={() => setComposing((open) => !open)}
-            >
-              Create announcement
-            </Button>
-          )}
+          {editing && <h2>Edit announcement</h2>}
           <form
             id="announcement-composer"
             hidden={!composing && !editing}
@@ -245,7 +252,15 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
         </div>
       )}
       {!rows && !error && <ClassSyncSkeleton layout="table" label="Loading announcements" />}
-      {rows?.length === 0 && <p>No announcements yet.</p>}
+      {rows?.length === 0 &&
+        (campus ? (
+          <EmptyPanel icon={Megaphone} title="No announcements yet">
+            Notices you publish with Create announcement appear here, and show for the roles you
+            choose.
+          </EmptyPanel>
+        ) : (
+          <p>No announcements yet. New notices from your university appear here.</p>
+        ))}
       {campus && rows?.length ? <div className="notice-list">{articles}</div> : articles}
     </section>
   );

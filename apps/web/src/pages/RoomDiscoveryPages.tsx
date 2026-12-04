@@ -1,4 +1,5 @@
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { floorLabel } from '../lib/room-labels';
 import { useEffect, useRef } from 'react';
 import { Button } from '../components/ui/Button';
 import { RoomDirectoryCard, ResourceStatusBadge } from '../components/scheduling/RoomDirectoryCard';
@@ -259,7 +260,7 @@ function InventoryRoomDetailPage({ role }: { role: UserRole }) {
             </div>
             <div>
               <dt>Floor</dt>
-              <dd>{room.floor ?? unknown}</dd>
+              <dd>{room.floor ? floorLabel(room.floor) : unknown}</dd>
             </div>
             <div>
               <dt>Facilities</dt>

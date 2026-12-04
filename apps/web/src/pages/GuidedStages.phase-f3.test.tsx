@@ -120,11 +120,24 @@ function open(path = '/admin/dashboard?period=period-a', kind?: 'offerings') {
 }
 async function stages() {
   const list = await screen.findByRole('list', { name: 'Guided scheduling stages' });
+  // Stages stay neutral ("Checking…") until readiness, drafts and publication have answered.
+  await waitFor(() => expect(within(list).queryByText('Checking…')).not.toBeInTheDocument());
   return [...list.children] as HTMLElement[];
 }
 const stage = async (number: number) => within((await stages())[number]);
 
 describe('guided stage rail', () => {
+  it('shows a neutral checking state, never a false count or Locked, until the facts arrive', async () => {
+    server.drafts.mockReturnValue(new Promise(() => {}));
+    open();
+    const list = await screen.findByRole('list', { name: 'Guided scheduling stages' });
+    expect(within(list).getAllByText('Checking…')).toHaveLength(8);
+    expect(within(list).queryByText(/Locked|Needs attention|Done/)).not.toBeInTheDocument();
+    expect(screen.getByText('Checking setup…')).toBeInTheDocument();
+    expect(screen.queryByText(/of 8 stages done/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('progressbar', { name: 'Setup progress' })).not.toBeInTheDocument();
+  });
+
   it('lists stages 0 to 7 in order with a state for each', async () => {
     open();
     const items = await stages();

@@ -4678,3 +4678,210 @@ failure), 1 Week Grid test. Build: main entry **96,826 bytes** (limit 98,000); `
 mobile); manual screen-reader testing is open. Pre-existing and untouched:
 `scripts/tests/test_evidence_exports.py::test_examples_and_manuscript_hold_no_secret_values` fails with
 a `UnicodeDecodeError` on the user's untracked `.docx`.
+
+## 2026-12-04 — M5-Perf: perceived speed (branch `feat/perf-admin-ux-and-manual`)
+
+Base `f68e2f0` (PR #7 merged). **No migration, no schema change, no route change.**
+
+**Measured cause.** The Gateway runs in Render (Oregon) and PostgreSQL is in Singapore, about
+190 ms per round trip. Counting SQL statements, one `GET academic/periods` cost **28 round trips
+(about 5.3 s)**. Every statement, BEGIN, COMMIT and pool pre-ping is a round trip.
+
+**Backend.**
+- `classync_persistence/ttl_cache.py` (new): a small bounded TTL cache.
+- Membership lookups are cached for 30 s per tenant and uid and dropped by any membership change
+  (`memberships.py`, `membership_changes.py`, `onboarding_repository.revoke_membership`). The
+  request authorizer invalidates before it looks up on any mutating method.
+  **Revocation window:** a membership changed outside the Gateway (a maintenance script) can take up
+  to 30 s to be noticed; one changed through the Gateway is seen at once.
+- `academic_periods.py` and the Academic/Scheduling PostgreSQL repositories: the period listing is a
+  fixed number of statements however many periods exist (28 -> 4 statements in the measured case; the test asserts 3 or fewer once the first-use
+  administrator check is warm, against a PostgreSQL throwaway cluster).
+- `services/gateway/app/read_cache.py` (new): a 20 s per-tenant, per-user, per-role cache of an
+  allowlist of authorized GETs (periods, drafts, readiness, published projection and rooms). A hit
+  still passes token and membership checks first. Any POST, PUT, PATCH or DELETE drops the tenant at
+  once, and a read that overlapped a write is never stored (generation counter). Audit, history and
+  event reads are never cached. Responses carry `X-ClassSync-Cache: hit|miss`.
+- `database.py`: `pool_pre_ping` is off (a ping per checkout was one extra round trip); a
+  checkout listener validates a connection only after it has sat idle, and `DisconnectionError`
+  makes the pool retry. `DATABASE_POOL_SIZE=2` is unchanged. Two existing assertions that required
+  `pool_pre_ping=True` were deliberately changed to the new design.
+
+**Frontend.**
+- `institutional-api.ts`: identical in-flight GETs share one call; a confirmed read is reused for
+  10 s; both keyed by uid, role and path; any write, sign-out or account switch drops them.
+- `query-persist.ts` (new, lazy): React Query cache saved to `sessionStorage` per uid and painted
+  on reload, then revalidated; cleared on sign-out and on any academic write.
+- `prefetch-tabs.ts`: drafts are fetched only on intent (hover or focus of a drafts link), never
+  from idle warming.
+- `app-query.ts`/`WakingNotice.tsx`: "Waking campus server..." appears only if `/health/ping` stalls
+  for more than 3 s or answers 502/503/504; a slow read behind a fast server shows the quiet inline
+  "Loading campus data..." and never blocks cached content.
+
+**Evidence.** `ruff check services packages scripts/security` (project venv): clean. Targeted pytest: `test_read_cache` and
+the gateway authorization files, `test_read_caching`, `test_database_boundary`,
+`test_period_listing_postgres_runtime` (PostgreSQL 18 throwaway cluster): passed (full local pytest
+deliberately not run; CI runs it on PR #8). `npm run lint`, `npm run typecheck` clean. Vitest: 142
+files, 1,542 tests, 1,539 passed on the uncapped run; the 3 failures (`AcademicManagementPage`
+stale-deep-link, `RoomNavigation` 5 s timeout, `AppShell` quick-jump) are load timeouts and pass when
+those files run alone (`AppShell` twice, the other two in one combined run). The rewritten
+`PhaseF2` waking test and a new "fast server, slow data shows no banner" test pass. New tests: 8
+transport tests (`institutional-api.cache.test.ts`), persistence tests, 7 gateway cache tests.
+Build: main entry **97,365 bytes** (limit 98,000, so 635 bytes of headroom); `npm audit
+--audit-level=low`: 0 vulnerabilities.
+
+**Not verified.** Live latency on Render/Neon (needs a deploy; not done). No rendered-browser
+check of the cached paint yet. New files under `packages/` and `services/` are committed with this
+change (editable-install caveat).
+
+## 2026-12-04 — M5a: saved drafts, draft tabs, published header, conflict controls
+
+On top of M5-Perf (`260e07b`). Frontend only: no API, schema or migration change.
+
+- **Saved Drafts list.** Only the draft behind the period's published timetable shows
+  `Live · Rev N` (read from `timetables/history/{period}?limit=1`, one request for all periods on the
+  page); the "Term published · Rev N" text that every row of a published period used to carry is gone.
+  `displayDraftTitle()` (`lib/draft-title.ts`) strips identifiers and collapses stacked
+  `· revised · revised` marks into one `· vN`; it is used in the list, drawer, detail header and the
+  Conflict Center picker. The header no longer says "Unpublished".
+- **Saved Draft detail.** Tabs `Timetable | Gemini Insights | Publish & Exceptions | Validation &
+  History` (new `components/ui/Tabs.tsx`, WAI-ARIA tabs: arrow keys, Home/End, roving tabindex;
+  `?tab=` in the URL). "Run" from generation and "Find a better slot" open Gemini Insights.
+  The header badge reads `Live · Rev N` or `Saved draft`. The Timetable tab has one filter bar with a
+  new text search (subject, code, section, teacher, room, day) beside the pickers.
+- **Published timetable (Administrator).** Header: term and revision as the one meta line; `Add late
+  student`, `Review drafts` and the single solid `Generate timetable` sit in the header; the separate
+  action row and the "Manage academic inputs" link were removed (the sidebar still reaches it).
+  Phones: week arrows and Today stay on one row, the date and program pickers share the next.
+- **Conflict Center.** Draft picker, Check, Gemini Insights (links to `?tab=insights`) and Reload on one
+  row from 900 px; two-up on phones.
+
+**Evidence.** `npm run lint`, `typecheck` clean; build main entry **97,349 bytes** (limit 98,000). Tests
+added/updated: tab order and keyboard, timetable search, Live pill on one of three drafts and title
+cleanup, Gemini tab opened before the advisor search (two PhaseD2 tests), Conflict Center row and link,
+Administrator header (PhaseF2). Files run alone: `Pass3`, `PhaseD2`, `SchedulingDraftPages`, `PhaseF2`,
+`PhaseG3Reports`, `ConflictCenterPage`, `AdminSchedulingHome`, `NoDeadEnds`, `StructuredCalendarPage`,
+`LateStudentDrawer`: passed. Full Vitest is run once after M5c.
+
+**Not verified.** No rendered-browser check yet (visual QA at 1440x900, 1280x720 and 390x844 follows
+M5c); manual screen-reader testing is open.
+
+## 2026-12-04 — M5b: tabbed Academic Setup, active-period defaults, Rules & Constraints
+
+On top of M5a (`c5d5df6`). Frontend only: no API, schema or migration change.
+
+- **One tab row** (`pages/AcademicSetupTabs.tsx`, `LinkTabs` in `components/ui/Tabs.tsx`): Overview &
+  Stages | Programs | Subjects | Sections | Faculty | Subject Offerings | Student Roster | Rules &
+  Constraints, with saved-record counts and the chosen `?period=` carried across. Each tab keeps its
+  own address (deep links and the existing record pages are unchanged), so this is navigation with
+  `aria-current`, not an ARIA tablist. The overview's card grid and jump buttons were removed; its
+  "New program / subject / offering" actions remain. The sidebar shows only "Academic Setup"
+  (Students left the sidebar; every tab stays reachable from the palette and the tab row).
+- **Rules & Constraints** is `/admin/academic/rules`. `/admin/institutional-rules` redirects there
+  (existing `CONNECTED_DUPLICATES` map, query kept); stage and readiness links point at the new
+  address. The period picker opens on the Active Academic Period with no blank "Choose a period".
+  The two presets are secondary chips; the Sunday window banner and the single `Save rules` button are
+  unchanged. The weekly operating rules record has no Delete button (UI guard only; the API itself was
+  not changed).
+- **Period defaults.** `defaultAdminPeriod()` (active period, else newest open published, else first
+  open) now starts Student Roster, Rules and the management pages; this fixes the roster opening on
+  an empty first period ("0 of 439"). `periodChoices()` lists each period once and tells clones with
+  equal labels apart; the active period is remembered when chosen on any of them.
+- **Neutral loading.** The stage rail shows `Checking…` and the header "Checking setup…" until
+  readiness, drafts and publication have each answered; no false "5 of 8", "Locked" or "AI Advisor
+  opens after readiness" flash.
+
+**Evidence.** `npm run lint`, `typecheck` clean. Build main entry **97,833 bytes** (limit 98,000, so
+167 bytes of headroom: the new route and its tests fit by reusing the existing duplicate-redirect map
+rather than adding code). Tests: new tab order/count/aria-current, neutral stage loading,
+delete-guard, active-period start for Rules and Roster, `admin-queries` helpers, redirect; updated:
+stage rail waits for `Checking…`, card-grid assertions replaced by tab assertions, nav ownership and
+breadcrumbs. The AppShell palette test now allows 8 s for its first lazy load (it timed out under
+load). 31 related files run together: 391/392 passed before that fix, and the file passes alone.
+
+**Not verified.** Rendered-browser check pending (after M5c). Gateway/API delete of the operating
+rules record is still allowed by the server.
+
+
+## 2026-12-04 — M5c: campus labels, Live now tab, announcements, audit, journey and profile polish
+
+On top of M5b (`a858cef`). Frontend only: no API, schema or migration change.
+
+- **Campus.** `lib/room-labels.ts` (`roomTypeLabel`, `floorLabel`) is used by the room checker, Rooms
+  directories, Buildings and the student/teacher room pages: "Floor 1" instead of "Floor Floor 1" and
+  room types in words (`lecture_classroom` -> "Lecture Classroom"). The 40 vs 41 room difference is
+  explained, not altered: the Admin Rooms KPI hint names the supplied CdM inventory count, and
+  Buildings says a term's Room Directory lists only the rooms that term publishes.
+- **Insights.** Room Utilization is now the `Live now` tab of Reports (`?tab=live`; the old
+  Room Utilization address opens on it and no longer has its own sidebar entry). Report tables and
+  KPI values use thousands separators.
+- **Communication.** Announcements: Create and Refresh sit together in the header, with an empty
+  state for administrators.
+- **System.** Publication audit is titled "Audit Logs", opens on the active period (no blank
+  choice) and the technical PostgreSQL note was replaced by a plain-language one.
+- **Dashboard journey.** "Generate schedule" is done once a draft or publication exists; "Publish &
+  access" reads `Live · Rev N` when a timetable is published.
+- **Settings / Profile.** Profile shows the identity details and the account-name form; Settings
+  holds Password and sign-in, the display note, the schedule link and the one Pause motion choice.
+
+**Evidence.** `npm run lint` and `tsc --noEmit` clean. Build main entry **97,888 bytes** (limit
+98,000). `npm audit --audit-level=low`: 0 vulnerabilities. Tests added/updated: Reports tabs and old
+address, thousands separators, announcements header and empty state, audit default period, journey
+label, profile vs settings split (`AccountProfilePage`), Audit Logs title (`NoDeadEnds`). Targeted
+files run: `AccountProfilePage`, `AdminSchedulingHome`, `AnnouncementsPage`, `PhaseG3Reports`,
+`PublicationAuditPage`, `NoDeadEnds`, `route-config`, `StudentRooms`, `AppShell.phase-d`,
+`AdminOperations`, `PhaseG3`, `phase-f3-routes`, `SchedulingRulesPage`, `cdm-room-inventory`,
+`DraftAiReview.phase-f3`: passed. `RoomNavigation` timed out twice when run in parallel with them
+(load, first test over 5 s) and passes 28/28 alone. Full Vitest and pytest are left to CI on PR #8.
+
+**Not verified.** Rendered-browser check at 1440x900, 1280x720 and 390x844 is still to be done; the
+mobile bottom-navigation active tab on Published Timetables is unconfirmed; manual screen-reader
+testing is open.
+
+### M5c rendered QA (same day)
+
+Rendered in a real Chrome against a **stubbed** harness (the production-mode app with `firebase/auth`
+replaced and `/api/v1/**` answered by synthetic fixtures, kept in the session scratchpad, not in the
+repository). Fixture data is invented for layout checks only; it is not Registrar or Facilities data.
+
+- **Viewports.** 1440x900, 1280x720 and 390x844. At 1280 and 390 fifteen Administrator pages (Saved
+  Drafts, Published Timetables, Conflicts, Academic Setup, Rules & Constraints, Student Roster, Rooms,
+  Buildings, Reports, Room Utilization, Announcements, Audit Logs, Dashboard, Profile, Settings) report
+  no horizontal overflow. 1440 screenshots of Reports/Live now, Rooms, Buildings, Announcements, Audit
+  Logs, Dashboard, Saved Drafts, draft detail tabs, Academic Setup, Rules, Profile and Settings were
+  read by eye.
+- **Defect found and fixed.** The Academic Setup overview and the Programs/Subjects/Sections/Faculty/
+  Offerings tabs opened on a blank "Choose a period to continue" when the browser had no remembered
+  period. They now open on the default open term (`defaultAdminPeriod`), like Rules and Roster. The
+  blank prompt remains only when no period exists ("Create your first academic period"). Tests updated
+  and one added; the 13 files that render the page pass (222 tests).
+- **Mobile bottom navigation.** On Published Timetables the "Generate" tab is highlighted (the section
+  that owns Scheduling); there is no separate schedule tab for an administrator. Judged correct; not
+  changed.
+- **Final gates after the fix.** lint and `tsc` clean; build main entry **97,888 bytes** (limit 98,000).
+
+**Not verified.** Student and Teacher screens were not swept in this pass; the harness does not exercise
+real Auth, Gateway or PostgreSQL; manual screen-reader testing is open; Turnstile shows Cloudflare's
+test widget in local runs.
+
+## 2026-12-04 — M6: User Manual (untracked deliverable)
+
+`defense-kit/ClassSync-User-Manual.docx` (about 11 MB, 55 pages, 56 numbered figures). It is **not committed**:
+`defense-kit/` stays untracked by instruction.
+
+- **Content.** Cover, Contents (real Word table of contents, updated), About this manual, Getting started, Student
+  guide, Teacher guide, Administrator guide, five end-to-end workflows, Troubleshooting & FAQ, Glossary and a
+  screens-at-a-glance table. It covers the Centered Modal / Mobile 3/4 Sheet class window, Adding a Late Student,
+  Gemini Insights, "Sunday = NSTP only", the draft tabs, the eight Academic Setup tabs, Rooms, Buildings,
+  Reports with Live now, Announcements and Audit Logs. Styling follows Porcelain / Soft Rouge with callout boxes.
+- **Screenshots.** Rendered in Chrome from the current build against the stubbed harness described under
+  "M5c rendered QA", at 1280x800 (device scale 1.5) and 390x844 (scale 2). Names, rooms and counts are invented
+  sample data, and the manual says so on its cover and in a Sample data callout.
+- **Checks.** No leftover `*`, TODO, TBD, lorem or placeholder text (scanned from the file); 61 images embedded;
+  layout checked page by page from a Word PDF export. Button names, tab names and warnings were read from the
+  running UI and the source. Section 2.5 (Registration Form Scanner) describes the upload screen only.
+
+**Not verified.** The manual was not read by a Registrar or Facilities reviewer; the Gemini run, request
+approval, publish and CSV import flows are described from their buttons and source, not performed against real
+services; Profile and Account settings are reached through Search pages because institutional mode has no
+sidebar link to them.

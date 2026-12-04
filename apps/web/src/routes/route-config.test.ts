@@ -57,6 +57,20 @@ describe('role aware route registry', () => {
   });
 });
 
+describe('Rules & Constraints tab', () => {
+  it('lives in Academic Setup, and the old address is kept only as a redirect', () => {
+    const tab = routeDefinitions.find((item) => item.path === '/admin/academic/rules');
+    expect(tab).toMatchObject({ role: 'administrator', kind: 'scheduling-rules', title: 'Rules & Constraints' });
+    const old = routeDefinitions.find((item) => item.path === '/admin/institutional-rules')!;
+    expect(old.navigationGroup).toBeUndefined();
+    expect(navigationOwner('/admin/academic/rules')).toBe('administrator.academic-data');
+    expect(navigationOwner('/admin/institutional-rules')).toBe('administrator.academic-data');
+    expect(navigationOwner('/admin/students')).toBe('administrator.academic-data');
+    const sidebar = navigationForRole('administrator').find((group) => group.title === 'Academic Setup')!;
+    expect(sidebar.items.map((item) => item.id)).toEqual(['administrator.academic-data']);
+  });
+});
+
 describe('connected scheduling rules route', () => {
   it('is a real Administrator screen rather than a planned placeholder', () => {
     const route = routeDefinitions.find((item) => item.path === '/admin/institutional-rules');

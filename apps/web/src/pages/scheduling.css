@@ -147,7 +147,7 @@
 
 .published-nav {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
 }
@@ -164,9 +164,18 @@
 .command-bar:has(.published-nav) .command-field {
   flex: 0 1 148px;
 }
+/* Phones: the week arrows and Today share one row; the date and program pickers share the next. */
 @media (max-width: 599px) {
+  .command-bar:has(.published-nav) {
+    gap: 8px;
+  }
+  .command-bar:has(.published-nav) .published-nav {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
   .command-bar:has(.published-nav) .command-field {
-    flex-basis: 100%;
+    flex: 1 1 calc(50% - 8px);
+    max-width: none;
   }
 }
 .scheduling-page .draft-save > .button {
@@ -174,4 +183,29 @@
 }
 .scheduling-page .draft-editor > .button {
   justify-self: start;
+}
+
+/* Conflict center: the draft picker and its three commands stay on one row from tablet up. */
+.conflict-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.conflict-controls > .button {
+  width: auto;
+  white-space: nowrap;
+}
+@media (min-width: 900px) {
+  .conflict-controls {
+    flex-wrap: nowrap;
+  }
+}
+@media (max-width: 599px) {
+  .conflict-controls > :first-child {
+    flex: 1 1 100%;
+  }
+  .conflict-controls > .button {
+    flex: 1 1 calc(50% - 8px);
+  }
 }

@@ -94,6 +94,8 @@ const CONNECTED_DUPLICATES: Partial<Record<RouteDefinition['id'], string>> = {
   'teacher.availability': '/teacher/find-room',
   'administrator.schedule-create': '/admin/ai-scheduling',
   'administrator.schedule-manager': '/admin/calendar',
+  // The rules builder lives in Academic Setup's Rules & Constraints tab.
+  'administrator.institutional-rules': '/admin/academic/rules',
 };
 
 function ConnectedUniversityRoute({ definition }: { definition: RouteDefinition }) {

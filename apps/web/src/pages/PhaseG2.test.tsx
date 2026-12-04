@@ -108,7 +108,9 @@ describe('Stage 2 counts', () => {
       within(stages).getByText('3 programs (2 inactive) · 0 subjects · 0 sections · 0 faculty'),
     ).toBeInTheDocument();
     expect(within(stages).getByText('1 offering (1 inactive) · 0 enrolled students')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Programs 3/ })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Academic setup sections' })).getByRole('link', { name: /Programs 3/ }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -197,6 +199,7 @@ describe('Stage 7', () => {
     const stages = await screen.findByRole('list', { name: 'Guided scheduling stages' });
     const live = within(stages.children[7] as HTMLElement);
 
+    await live.findByRole('link', { name: names[0] });
     for (const name of names) {
       const link = live.getByRole('link', { name });
       expect(link).toHaveAttribute('aria-disabled', 'true');

@@ -29,6 +29,10 @@ from classync_persistence.academic_periods import (
     utc_timestamp,
 )
 from classync_persistence.database import transaction
+from classync_persistence.memberships import (
+    administrator_recently_verified,
+    remember_administrator,
+)
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError, IntegrityError, SQLAlchemyError
 
@@ -51,6 +55,20 @@ from .student_roster import enrollment_for_section
 
 ARCHIVED_MESSAGE = "This academic period is archived and read-only. Clone it to make changes."
 
+PERIOD_WITH_CALENDAR_SQL = """
+    SELECT m.id,m.title,m.revision,m.created_at,m.data_mode,m.archived_at,
+           c.payload AS calendar_payload,c.checksum AS calendar_checksum
+    FROM classsync_academic.period_metadata m
+    LEFT JOIN classsync_academic.calendars c
+      ON c.tenant_id=m.tenant_id AND c.owner_uid=m.owner_uid AND c.period_id=m.id
+    WHERE m.tenant_id=:tenant AND m.owner_uid=:owner AND m.id=:period
+"""
+PERIOD_FOR_UPDATE_SQL = """
+    SELECT m.id,m.title,m.revision,m.created_at,m.data_mode,m.archived_at
+    FROM classsync_academic.period_metadata m
+    WHERE m.tenant_id=:tenant AND m.owner_uid=:owner AND m.id=:period FOR UPDATE
+"""
+
 
 class PostgresAcademicRepository(RosterOperations):
     def __init__(self, engine, *, tenant_id, firebase_project_id, principal: VerifiedPrincipal):
@@ -64,23 +82,32 @@ class PostgresAcademicRepository(RosterOperations):
         self.keys = {"tenant": tenant_id, "owner": principal.uid}
 
     @contextmanager
-    def session(self, *, write=False):
+    def session(self, *, write=False, single_statement=False):
         try:
             with transaction(self.engine) as db:
-                if not write:
+                # One read statement is already a consistent snapshot; skip the extra round trip.
+                if not write and not single_statement:
                     db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
                 self.context.context(db, self.principal)
-                authorized = db.scalar(
-                    text("""
-                    SELECT 1 FROM classsync_identity.memberships m
-                    JOIN classsync_identity.tenants t ON t.id=m.tenant_id
-                    WHERE m.tenant_id=:tenant AND m.uid=:owner AND m.state='active'
-                      AND 'administrator'=ANY(m.roles) AND t.firebase_project_id=:project
-                """),
-                    {**self.keys, "project": self.context.project_id},
-                )
-                if not authorized:
-                    raise MembershipAuthorizationError(MembershipErrorCode.DENIED)
+                # A read may reuse an Administrator check made moments ago in this process; row
+                # level security still guards every query. A write always asks the database.
+                if write or not administrator_recently_verified(
+                    self.keys["tenant"], self.keys["owner"], self.context.project_id
+                ):
+                    authorized = db.scalar(
+                        text("""
+                        SELECT 1 FROM classsync_identity.memberships m
+                        JOIN classsync_identity.tenants t ON t.id=m.tenant_id
+                        WHERE m.tenant_id=:tenant AND m.uid=:owner AND m.state='active'
+                          AND 'administrator'=ANY(m.roles) AND t.firebase_project_id=:project
+                    """),
+                        {**self.keys, "project": self.context.project_id},
+                    )
+                    if not authorized:
+                        raise MembershipAuthorizationError(MembershipErrorCode.DENIED)
+                    remember_administrator(
+                        self.keys["tenant"], self.keys["owner"], self.context.project_id
+                    )
                 yield db
         except IntegrityError as error:
             constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
@@ -148,27 +175,19 @@ class PostgresAcademicRepository(RosterOperations):
         )
 
     def period_in(self, db, period_id, *, lock=False):
-        row = (
-            db.execute(
-                text(
-                    """
-            SELECT id,title,revision,created_at,data_mode,archived_at
-            FROM classsync_academic.period_metadata
-            WHERE tenant_id=:tenant AND owner_uid=:owner AND id=:period
-        """
-                    + (" FOR UPDATE" if lock else "")
-                ),
-                self.params(period_id),
-            )
-            .mappings()
-            .one_or_none()
-        )
+        # A plain read takes metadata and calendar in one statement. A locked read locks the
+        # metadata row first and reads the calendar afterwards, so it sees a concurrent writer's
+        # committed calendar (a joined read could pair the new row with a stale calendar).
+        statement = PERIOD_FOR_UPDATE_SQL if lock else PERIOD_WITH_CALENDAR_SQL
+        row = db.execute(text(statement), self.params(period_id)).mappings().one_or_none()
         if row is None:
             raise AcademicError(
                 404,
                 "period_not_found",
                 "This academic period does not exist in your permitted scope.",
             )
+        if not lock:
+            return self.decode_joined_period(row)
         calendar = (
             db.execute(
                 text("""
@@ -180,6 +199,21 @@ class PostgresAcademicRepository(RosterOperations):
             .mappings()
             .one_or_none()
         )
+        return self.decode_period(row, calendar)
+
+    def decode_joined_period(self, row):
+        payload = row["calendar_payload"]
+        return self.decode_period(
+            {
+                k: row[k]
+                for k in ("id", "title", "revision", "created_at", "data_mode", "archived_at")
+            },
+            None if payload is None else {"payload": payload, "checksum": row["calendar_checksum"]},
+        )
+
+    @staticmethod
+    def decode_period(row, calendar):
+        """One period from its metadata row and calendar row (or None); shared by every read."""
         try:
             value = None
             period = dict(row)
@@ -222,17 +256,26 @@ class PostgresAcademicRepository(RosterOperations):
             return self.snapshot_in(db, period_id)
 
     def periods(self):
-        with self.session() as db:
-            ids = db.scalars(
-                text("""
-                SELECT id FROM classsync_academic.period_metadata
-                WHERE tenant_id=:tenant AND owner_uid=:owner AND data_mode='institutional'
-                  AND title NOT LIKE :archived
-                ORDER BY archived_at IS NOT NULL,created_at DESC,id
+        # One joined query, not two per period: each statement is a cross-region round trip.
+        with self.session(single_statement=True) as db:
+            rows = (
+                db.execute(
+                    text("""
+                SELECT m.id,m.title,m.revision,m.created_at,m.data_mode,m.archived_at,
+                       c.payload AS calendar_payload,c.checksum AS calendar_checksum
+                FROM classsync_academic.period_metadata m
+                LEFT JOIN classsync_academic.calendars c
+                  ON c.tenant_id=m.tenant_id AND c.owner_uid=m.owner_uid AND c.period_id=m.id
+                WHERE m.tenant_id=:tenant AND m.owner_uid=:owner AND m.data_mode='institutional'
+                  AND m.title NOT LIKE :archived
+                ORDER BY m.archived_at IS NOT NULL,m.created_at DESC,m.id
             """),
-                {**self.keys, "archived": ARCHIVED_PERIOD_TITLE_PATTERN},
-            ).all()
-            return [self.period_in(db, identity) for identity in ids]
+                    {**self.keys, "archived": ARCHIVED_PERIOD_TITLE_PATTERN},
+                )
+                .mappings()
+                .all()
+            )
+            return [self.decode_joined_period(row) for row in rows]
 
     def create_period(self, body):
         validate_calendar(body.calendar)

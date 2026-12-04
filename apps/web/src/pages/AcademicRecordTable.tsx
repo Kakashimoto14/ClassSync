@@ -155,9 +155,12 @@ export function AcademicRecordTable({
                 <Button variant="secondary" aria-label={`Edit ${name}`} onClick={() => onEdit(entry.record.id!)}>
                   Edit
                 </Button>
-                <Button variant="ghost" disabled={busy} aria-label={`Delete ${name}`} onClick={() => onDelete(entry)}>
-                  Delete
-                </Button>
+                {/* A period has exactly one weekly operating rules record; edit it, never remove it. */}
+                {kind !== 'constraints' && (
+                  <Button variant="ghost" disabled={busy} aria-label={`Delete ${name}`} onClick={() => onDelete(entry)}>
+                    Delete
+                  </Button>
+                )}
               </div>
             );
           },

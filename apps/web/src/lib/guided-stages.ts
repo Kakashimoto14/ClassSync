@@ -205,7 +205,7 @@ export function buildStages({ snapshot, readiness, drafts, publication }: StageI
       blockers: blockers(4),
       links: [
         link('Scheduling rules', 'constraints'),
-        { label: 'Institutional rules', to: '/admin/institutional-rules' },
+        { label: 'Institutional rules', to: '/admin/academic/rules' },
       ],
     },
   ];

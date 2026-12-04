@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Tabs, TabPanel } from '../components/ui/Tabs';
 import type { AcademicPeriod } from '../lib/academic-api';
 import { loadSchedulingReport, type SchedulingReport } from '../lib/admin-operations-api';
 import { downloadCsv, toCsv, type CsvValue } from '../lib/csv';
@@ -15,8 +17,12 @@ import { LiveRoomStatus } from './LiveRoomStatus';
 import { fetchPeriods } from '../lib/admin-queries';
 import { useAppQueryClient, useAuthorityKey } from '../lib/app-query';
 import { pickPeriod, setActivePeriod } from '../lib/active-period';
+import '../components/ui/tabs.css';
 
 const hours = (minutes: number) => Math.round((minutes / 60) * 10) / 10;
+/** Figures read with thousands separators: 2,460, not 2460. Exports keep the raw numbers. */
+const grouped = new Intl.NumberFormat('en-US');
+const n = (value: number) => grouped.format(value);
 const share = (value: number | null) => (value === null ? 'Not available' : `${value}%`);
 /** Stored room types are identifiers: `computer_lab` reads as "Computer Lab". */
 const typeLabel = (value: string) =>
@@ -43,7 +49,7 @@ function ReportTable({
     numeric: !meterColumn(name) && rows.some((row) => typeof row[column] === 'number'),
     cell: (row) => {
       const value = row[column];
-      if (!meterColumn(name)) return <span>{value ?? '—'}</span>;
+      if (!meterColumn(name)) return <span>{typeof value === 'number' ? n(value) : (value ?? '—')}</span>;
       // Faculty load is over the limit above 100%; rooms are crowded above 90%.
       return (
         <Meter
@@ -87,12 +93,30 @@ function ReportTable({
 }
 
 export function ReportsPage({
-  utilization = false,
-  title = utilization ? 'Utilization' : 'Reports',
+  utilization: startLive = false,
+  title = 'Reports',
 }: {
+  /** The old Room Utilization address opens on the Live now tab. */
   utilization?: boolean;
   title?: string;
 }) {
+  const [search, setSearch] = useSearchParams();
+  const [tab, setTab] = useState<'reports' | 'live'>(() =>
+    startLive || search.get('tab') === 'live' ? 'live' : 'reports',
+  );
+  const utilization = tab === 'live';
+  const chooseTab = (next: string) => {
+    setTab(next as 'reports' | 'live');
+    setSearch(
+      (current) => {
+        const copy = new URLSearchParams(current);
+        if (next === 'live') copy.set('tab', 'live');
+        else copy.delete('tab');
+        return copy;
+      },
+      { replace: true },
+    );
+  };
   const [periods, setPeriods] = useState<AcademicPeriod[]>([]);
   const [periodId, setPeriodId] = useState('');
   const [report, setReport] = useState<SchedulingReport | null>(null);
@@ -186,6 +210,17 @@ export function ReportsPage({
           </>
         }
       />
+      <Tabs
+        label="Report sections"
+        idPrefix="reports"
+        value={tab}
+        onChange={chooseTab}
+        items={[
+          { id: 'reports', label: 'Reports' },
+          { id: 'live', label: 'Live now' },
+        ]}
+      />
+      <TabPanel idPrefix="reports" id={tab} active>
       {loading && <ClassSyncSkeleton label="Loading report" />}
       {error && (
         <ErrorPanel
@@ -204,14 +239,14 @@ export function ReportsPage({
           <MetricStrip
             label="Report summary"
             items={[
-              { label: 'Schedulable rooms', value: report.rooms.length, hint: `${report.buildings.length} buildings` },
+              { label: 'Schedulable rooms', value: n(report.rooms.length), hint: `${report.buildings.length} buildings` },
               {
                 label: 'Overall room utilization',
                 value: share(available ? Math.round((booked * 1000) / available) / 10 : null),
-                hint: `${hours(booked)} of ${hours(available)} hours`,
+                hint: `${n(hours(booked))} of ${n(hours(available))} hours`,
               },
-              { label: 'Instructors', value: report.faculty.length, hint: 'With a record this period' },
-              { label: 'Scheduled sections', value: report.sections.length, hint: 'With a published class' },
+              { label: 'Instructors', value: n(report.faculty.length), hint: 'With a record this period' },
+              { label: 'Scheduled sections', value: n(report.sections.length), hint: 'With a published class' },
             ]}
           />
           <MetaDetails summary="How utilization is calculated">
@@ -320,6 +355,7 @@ export function ReportsPage({
           )}
         </>
       )}
+      </TabPanel>
     </div>
   );
 }

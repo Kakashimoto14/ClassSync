@@ -44,11 +44,19 @@ function useStageFacts(snapshot: AcademicSnapshot, checked: AcademicReadiness | 
     },
     staleTime: 0,
   });
+  const readinessNow = checked ?? readiness.data ?? (readiness.isError ? null : undefined);
+  const draftsNow =
+    (drafts.data?.drafts as StageDraft[] | undefined) ?? (drafts.isError ? null : undefined);
   return {
     // A check the Administrator just ran is newer than the background one.
-    readiness: checked ?? readiness.data ?? (readiness.isError ? null : undefined),
-    drafts: (drafts.data?.drafts as StageDraft[] | undefined) ?? (drafts.isError ? null : undefined),
+    readiness: readinessNow,
+    drafts: draftsNow,
     publication: publication.data,
+    // Until each fact has answered (or failed), no stage may claim to be done or locked.
+    settled:
+      readinessNow !== undefined &&
+      draftsNow !== undefined &&
+      (publication.data !== undefined || publication.isError),
     recheck: () => void readiness.refetch(),
   };
 }
@@ -62,14 +70,19 @@ export function GuidedStageRail({
   snapshot: AcademicSnapshot;
   checked?: AcademicReadiness | null;
   onSaved: (snapshot: AcademicSnapshot) => void;
-  onProgress?: (done: number, total: number) => void;
+  /** `done` is null while the stages are still being checked. */
+  onProgress?: (done: number | null, total: number) => void;
 }) {
   const facts = useStageFacts(snapshot, checked);
   const stages = buildStages({ snapshot, ...facts });
+  const settled = facts.settled;
   const done = stages.filter((stage) => stage.state === 'done').length;
   const [editCalendar, setEditCalendar] = useState(false);
   const { hash } = useLocation();
-  useEffect(() => onProgress?.(done, stages.length), [done, stages.length, onProgress]);
+  useEffect(
+    () => onProgress?.(settled ? done : null, stages.length),
+    [done, settled, stages.length, onProgress],
+  );
   useEffect(() => {
     if (!/^#stage-\d$/.test(hash)) return;
     const target = document.getElementById(hash.slice(1));
@@ -89,15 +102,19 @@ export function GuidedStageRail({
           key={stage.number}
           id={`stage-${stage.number}`}
           tabIndex={-1}
-          className={`guided-stage guided-stage--${stage.state}`}
+          className={`guided-stage guided-stage--${settled ? stage.state : 'checking'}`}
           aria-current={stage.number === current ? 'step' : undefined}
         >
           <div className="guided-stage__head">
             <span className="guided-stage__number">Stage {stage.number}</span>
             <h3>{stage.title}</h3>
-            <StatusBadge tone={tones[stage.state]} icon={stage.state === 'locked' ? Lock : undefined}>
-              {labels[stage.state]}
-            </StatusBadge>
+            {settled ? (
+              <StatusBadge tone={tones[stage.state]} icon={stage.state === 'locked' ? Lock : undefined}>
+                {labels[stage.state]}
+              </StatusBadge>
+            ) : (
+              <StatusBadge tone="neutral">Checking…</StatusBadge>
+            )}
           </div>
           <p className="guided-stage__summary" id={`stage-${stage.number}-summary`}>
             {stage.summary}
@@ -128,18 +145,22 @@ export function GuidedStageRail({
             <p className="ai-ready">
               <Sparkles size={15} aria-hidden="true" />
               <strong>
-                {stage.state === 'locked' ? 'AI Advisor opens after readiness' : 'AI Advisor Ready'}
+                {!settled
+                  ? 'AI Advisor'
+                  : stage.state === 'locked'
+                    ? 'AI Advisor opens after readiness'
+                    : 'AI Advisor Ready'}
               </strong>
               <span>Gemini analysis and validated fixes</span>
             </p>
           )}
-          <Blockers stage={stage} />
+          {settled && <Blockers stage={stage} />}
           {stage.number === 5 && facts.readiness === null && (
             <Button variant="secondary" onClick={facts.recheck}>
               Check again
             </Button>
           )}
-          {(stage.action || stage.links.length > 0) && (
+          {settled && (stage.action || stage.links.length > 0) && (
             <div className="guided-stage__actions">
               {stage.action &&
                 (stage.action.to ? (

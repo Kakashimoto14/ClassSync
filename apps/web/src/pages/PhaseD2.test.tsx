@@ -158,6 +158,7 @@ describe('timetables and drafts', () => {
     for (const option of options) expect(option.textContent).not.toMatch(UUID);
     expect(options[0]).toHaveTextContent(`${first.subject_name}`);
     expect(options[0]).toHaveTextContent(`Mon 8:00 AM · ${room.name}`);
+    fireEvent.click(screen.getByRole('tab', { name: /Gemini Insights/ }));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find a class to move' }), {
       target: { value: first.subject_name },
     });
@@ -215,6 +216,7 @@ describe('timetables and drafts', () => {
       ],
     } as never);
     await openDraft();
+    fireEvent.click(screen.getByRole('tab', { name: /Gemini Insights/ }));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find a class to move' }), {
       target: { value: first.subject_name },
     });

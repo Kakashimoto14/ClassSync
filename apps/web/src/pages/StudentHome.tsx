@@ -202,7 +202,7 @@ export function StudentHome({
         />
       ) : w.loading && !w.data ? (
         <div className="student-panel student-loading" aria-busy="true">
-          <WakingNotice show={w.status === 'waking'} />
+          <WakingNotice show={w.status === 'waking'} pending={w.status === 'loading_initial'} />
           <ClassSyncSkeleton layout="kpis" label="Loading your timetable" />
           <div />
           <div />

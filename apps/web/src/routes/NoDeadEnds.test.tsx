@@ -140,8 +140,8 @@ describe('redesigned Administrator pages', () => {
     ['/admin/buildings', 'Buildings'],
     ['/admin/requests', 'Requests and issue reports'],
     ['/admin/announcements', 'Announcements'],
-    ['/admin/audit-logs', 'Administrator activity'],
-    ['/admin/institutional-rules', 'Institutional Scheduling Rules'],
+    ['/admin/audit-logs', 'Audit Logs'],
+    ['/admin/academic/rules', 'Rules & Constraints'],
   ])('%s has exactly one page heading while loading', async (path, name) => {
     const definition = routeDefinitions.find((item) => item.path === path)!;
     view(definition, path);
@@ -194,7 +194,7 @@ describe('failed reads offer recovery', () => {
     '/admin/schedule-manager/drafts',
     '/admin/conflicts',
     '/admin/ai-scheduling',
-    '/admin/institutional-rules',
+    '/admin/academic/rules',
     '/teacher/change-requests',
     '/teacher/report-issue',
   ])('%s says what could not load and offers Retry', async (path) => {

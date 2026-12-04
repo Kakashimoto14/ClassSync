@@ -126,6 +126,34 @@ const page = (utilization: boolean) =>
 const strip = () =>
   screen.findByRole('region', { name: 'Live Campus Room Monitoring (Asia/Manila)' });
 
+describe('Reports and Live now share one page', () => {
+  it('shows Live now as a tab of Reports, starting on the old Room Utilization address', async () => {
+    page(false);
+    const tabs = await screen.findAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Reports', 'Live now']);
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('region', { name: 'Live Campus Room Monitoring (Asia/Manila)' })).not.toBeInTheDocument();
+    fireEvent.click(tabs[1]);
+    expect(await strip()).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Live now' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('opens on Live now when reached through the Room Utilization address', async () => {
+    page(true);
+    expect(await strip()).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Live now' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('writes large figures with thousands separators', async () => {
+    vi.mocked(operations.loadSchedulingReport).mockResolvedValue({
+      ...report,
+      rooms: Array.from({ length: 1234 }, (_, index) => ({ ...(report.rooms as Record<string, unknown>[])[0], id: `r${index}`, name: `R${index}`, booked_minutes: 60 })),
+    } as never);
+    page(false);
+    expect(await screen.findByText('1,234')).toBeInTheDocument();
+  });
+});
+
 describe('live room status on Room Utilization', () => {
   it('counts each schedulable room once for the current Manila moment', async () => {
     page(true);
@@ -237,4 +265,11 @@ it('leaves the check as the Conflict Center’s only solid button', async () => 
   expect(screen.getByRole('button', { name: 'Reload draft' })).toHaveClass('button--secondary');
   expect(check).toHaveClass('button--primary');
   expect(document.querySelectorAll('.button--primary')).toHaveLength(1);
+  // The commands share one row and go straight to the draft's Gemini Insights tab.
+  const controls = document.querySelector('.conflict-controls')!;
+  expect(controls).toContainElement(check);
+  expect(await within(controls as HTMLElement).findByRole('link', { name: 'Gemini Insights' })).toHaveAttribute(
+    'href',
+    '/admin/schedule-manager/drafts/draft-1?source=academic&tab=insights',
+  );
 });

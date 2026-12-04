@@ -651,8 +651,6 @@ export const routeDefinitions = [
     title: 'Room Utilization',
     description: 'Review scheduled classroom usage patterns.',
     kind: 'reports',
-    navigationGroup: 'Insights',
-    navigationLabel: 'Room Utilization',
     icon: FileBarChart,
   }),
   make({
@@ -693,11 +691,20 @@ export const routeDefinitions = [
     id: 'administrator.institutional-rules',
     path: '/admin/institutional-rules',
     role: 'administrator',
-    title: 'Institutional Scheduling Rules',
+    title: 'Rules & Constraints',
     description: 'Set commuter-friendly day shape and subject pattern rules per period.',
     kind: 'scheduling-rules',
-    navigationGroup: 'System',
-    navigationLabel: 'Institutional Scheduling Rules',
+    icon: ClipboardCheck,
+  }),
+  make({
+    id: 'administrator.academic-rules',
+    path: '/admin/academic/rules',
+    role: 'administrator',
+    title: 'Rules & Constraints',
+    description: 'Set teaching hours and scheduling rules per period.',
+    kind: 'scheduling-rules',
+    navigationGroup: 'Academic Setup',
+    navigationLabel: 'Rules & Constraints',
     icon: ClipboardCheck,
   }),
   make({
@@ -745,7 +752,8 @@ export function navigationForRole(role: UserRole): { title: string; items: Route
       !(
         role === 'administrator' &&
         route.navigationGroup === 'Academic Setup' &&
-        !['administrator.academic-data', 'administrator.students'].includes(route.id)
+        // Programs, subjects, sections, faculty, offerings, roster and rules are tabs of Academic Setup.
+        route.id !== 'administrator.academic-data'
       ),
   );
   const groups = new Map<string, RouteDefinition[]>();
@@ -803,6 +811,9 @@ export function navigationTrail(path: string): { label: string; path?: string }[
 // Explicit ownership preserves section context without prefix-matching unrelated routes.
 const navigationParents: Partial<Record<RouteId, RouteId>> = {
   'administrator.schedule-manager': 'administrator.ai-scheduling',
+  'administrator.students': 'administrator.academic-data',
+  'administrator.institutional-rules': 'administrator.academic-data',
+  'administrator.academic-rules': 'administrator.academic-data',
   'student.room-detail': 'student.rooms',
   'teacher.room-detail': 'teacher.find-room',
   'student.calendar': 'student.schedule',

@@ -13,12 +13,13 @@ import {
   type AcademicRecord,
   type AcademicSnapshot,
 } from '../lib/academic-api';
-import { periodLabel } from '../lib/workspace-context';
 import { COMMUTER_DEFAULTS } from './commuter-rules';
 import { PatternPolicySelect, ShapeRuleFields } from './SchedulingRuleFields';
 import { AlertBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
-import { fetchPeriods } from '../lib/admin-queries';
+import { defaultAdminPeriod, fetchPeriods, periodChoices } from '../lib/admin-queries';
+import { setActivePeriod } from '../lib/active-period';
+import { AcademicSetupTabs } from './AcademicSetupTabs';
 import { useAppQueryClient, useAuthorityKey } from '../lib/app-query';
 import { useFieldErrors } from '../lib/field-errors';
 import { daysWithoutWindow, SUNDAY_WINDOW } from '../lib/institutional-rules';
@@ -50,7 +51,12 @@ export function SchedulingRulesPage() {
     let ignore = false;
     fetchPeriods(client, authority)
       .then((value) => {
-        if (!ignore) setPeriods(value.periods ?? []);
+        if (ignore) return;
+        const list = value.periods ?? [];
+        setPeriods(list);
+        // Start on the Active Academic Period instead of asking for one.
+        const chosen = defaultAdminPeriod(list);
+        if (chosen && !params.get('period')) setParams({ period: chosen }, { replace: true });
       })
       .catch((failure) => {
         if (!ignore) setError(message(failure, 'Academic periods could not be loaded.'));
@@ -58,6 +64,8 @@ export function SchedulingRulesPage() {
     return () => {
       ignore = true;
     };
+    // The address's own period is read once; later changes go through the picker.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reload, client, authority]);
 
   useEffect(() => {
@@ -80,19 +88,23 @@ export function SchedulingRulesPage() {
   return (
     <div className="page-view">
       <PageHeader
-        title="Institutional Scheduling Rules"
-        meta={<span>Commuter-friendly day shape and 180-minute subject patterns, per academic period.</span>}
+        title="Rules & Constraints"
+        meta={<span>Teaching hours, commuter-friendly day shape and subject rules, per academic period.</span>}
       />
+      <AcademicSetupTabs current="rules" period={period} />
       <CommandBar label="Rules period">
         <CommandField label="Academic period" wide>
           <select
             value={period}
-            onChange={(e) => setParams(e.target.value ? { period: e.target.value } : {})}
+            onChange={(e) => {
+              if (e.target.value) setActivePeriod(e.target.value);
+              setParams(e.target.value ? { period: e.target.value } : {});
+            }}
           >
-            <option value="">Choose a period</option>
-            {periods?.map((item) => (
-              <option key={item.id} value={item.id}>
-                {periodLabel(item)}
+            {!period && <option value="">Choose a period</option>}
+            {periodChoices(periods ?? []).map((choice) => (
+              <option key={choice.value} value={choice.value}>
+                {choice.label}
               </option>
             ))}
           </select>

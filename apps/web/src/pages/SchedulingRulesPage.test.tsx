@@ -206,3 +206,22 @@ it('says so when the Sunday window saved but the calendar did not', async () => 
   );
   expect(await screen.findByText(/could not be added as an instructional day: Calendar is locked/)).toBeInTheDocument();
 });
+
+it('starts on the active period instead of asking for one, and offers no blank choice', async () => {
+  const second = { id: 'p2', title: 'Term two', revision: 1, source: 'institutional' };
+  api.list.mockResolvedValue({ periods: [period, second] });
+  api.load.mockImplementation(async (id: string) => ({ ...snapshot, period: id === 'p2' ? second : period }));
+  sessionStorage.setItem('classsync.active-period', 'p2');
+  render(
+    <MemoryRouter initialEntries={['/admin/academic/rules']}>
+      <SchedulingRulesPage />
+    </MemoryRouter>,
+  );
+  const picker = await screen.findByRole('combobox', { name: 'Academic period' });
+  await waitFor(() => expect(picker).toHaveValue('p2'));
+  expect(within(picker).queryByRole('option', { name: 'Choose a period' })).not.toBeInTheDocument();
+  expect(api.load).toHaveBeenCalledWith('p2');
+  expect(screen.getByRole('heading', { name: 'Rules & Constraints', level: 1 })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Overview & Stages' })).toHaveAttribute('href', expect.stringContaining('/admin/academic'));
+  sessionStorage.removeItem('classsync.active-period');
+});

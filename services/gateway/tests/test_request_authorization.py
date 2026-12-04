@@ -268,6 +268,9 @@ def test_gateway_preserves_absent_role_and_downstream_rechecks_membership(
     client = TestClient(gateway.app)
     assert client.get("/api/v1/academic/periods", headers=HEADERS).status_code == 200
     downstream_repository.membership = None
+    # A read the Gateway authorized moments ago may be served from its short cache; once that
+    # entry is gone (a mutation, or the 20 second TTL) the service re-checks membership itself.
+    gateway.read_cache.invalidate("synthetic-tenant")
     assert client.get("/api/v1/academic/periods", headers=HEADERS).status_code == 403
 
 

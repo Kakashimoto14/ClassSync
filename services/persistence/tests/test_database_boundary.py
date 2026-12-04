@@ -31,13 +31,15 @@ def test_shared_engine_hides_parameters_and_does_not_connect_on_creation():
         engine.dispose()
 
 
-def test_shared_engine_preserves_pre_ping_and_passes_only_explicit_connect_args(monkeypatch):
+def test_shared_engine_pings_only_idle_connections_and_passes_only_explicit_connect_args(
+    monkeypatch,
+):
     observed = {}
-    sentinel = object()
+    real_create_engine = database.create_engine
 
     def capture(url, **kwargs):
         observed.update(url=url, **kwargs)
-        return sentinel
+        return real_create_engine(url, **kwargs)
 
     monkeypatch.setattr(database, "create_engine", capture)
     connect_args = {
@@ -50,8 +52,9 @@ def test_shared_engine_preserves_pre_ping_and_passes_only_explicit_connect_args(
     engine = postgres_engine(URL.create("postgresql+psycopg", database="identity"),
                              connect_args=connect_args)
 
-    assert engine is sentinel
-    assert observed["pool_pre_ping"] is True
+    assert observed["pool_pre_ping"] is False
+    assert observed["pool_recycle"] == database.POOL_RECYCLE_SECONDS
+    assert len(engine.pool.dispatch.checkout) >= 1 and len(engine.pool.dispatch.checkin) >= 1
     assert observed["connect_args"] == connect_args
 
 

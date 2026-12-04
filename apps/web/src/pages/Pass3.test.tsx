@@ -26,6 +26,7 @@ import { getActivePeriod, pickPeriod, setActivePeriod } from '../lib/active-peri
 import { readWorkspace, rememberWorkspace } from '../lib/workspace-context';
 import type { CalendarOccurrence } from '../lib/calendar-model';
 import { UniversitySessionContext } from '../auth/university-session-context';
+import { timetableRequest } from '../lib/publication-api';
 
 const event = {
   id: '1', assignment_id: 'a', offering_id: 'o', date: '2026-10-30',
@@ -104,6 +105,33 @@ describe('Shared Active Academic Period', () => {
     const drawer = within(screen.getByRole('dialog', { name: 'Draft a' }));
     expect(drawer.getByRole('link', { name: 'Open draft to review and publish' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Delete|Publish/ })).not.toBeInTheDocument();
+  });
+
+  it('marks only the draft behind the published timetable as Live, and cleans stacked revision marks', async () => {
+    setActivePeriod('p1');
+    fixture.periods.mockResolvedValue({ periods: [{ id: 'p1', title: 'One', revision: 2, source: 'x', created_at: '', calendar: { academic_year: '2026-2027', semester: 'first', effective_start: '', effective_end: '' } }] });
+    const draft = (id: string, title: string) => ({
+      id, title, period_id: 'p1', created_at: '2026-11-20T00:00:00Z', session_count: 5,
+      offerings_scheduled: 4, offerings_requested: 4, required_minutes: 100, allocated_minutes: 100,
+      source: 'development-entered', validated: true, hard_conflict_count: 0,
+    });
+    fixture.drafts.mockResolvedValue({
+      drafts: [draft('d3', 'Review draft · revised · revised'), draft('d2', 'Review draft · revised'), draft('d1', 'Review draft')],
+      has_more: false, limit: 25, offset: 0,
+    });
+    vi.mocked(timetableRequest).mockImplementation(async (path: string) =>
+      (path.startsWith('history/') ? { versions: [{ draft_id: 'd2', revision: 2 }] } : { periods: [{ id: 'p1', revision: 2 }] }) as never,
+    );
+    render(<MemoryRouter><DraftListContent source="academic" onSource={vi.fn()} /></MemoryRouter>);
+    const table = await screen.findByRole('table', { name: 'Saved scheduling drafts' });
+    expect(await within(table).findAllByText('Live · Rev 2')).toHaveLength(1);
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(within(rows[1]).getByText('Live · Rev 2')).toBeInTheDocument();
+    expect(within(rows[0]).queryByText(/Live/)).not.toBeInTheDocument();
+    expect(within(rows[0]).getByText('Review draft · v3')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('Review draft · v2')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('Review draft')).toBeInTheDocument();
+    expect(screen.queryByText(/Term published/)).not.toBeInTheDocument();
   });
 
   it('gives a first-time admin one clear way to start and no competing header button', async () => {

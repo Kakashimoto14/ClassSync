@@ -38,6 +38,21 @@ beforeEach(() => {
 });
 
 describe('connected academic student roster', () => {
+  it('starts on the active period, not the first one listed, so the roster is not empty', async () => {
+    const row = (id: string, revision: number) => ({
+      id, title: `Term ${id}`, revision, created_at: '2026-01-01T00:00:00Z', source: 'institutional',
+    });
+    vi.mocked(listAcademicPeriods).mockResolvedValue({ periods: [row('empty-term', 0), row('live-term', 2)] } as never);
+    sessionStorage.setItem('classsync.active-period', 'live-term');
+    render(<MemoryRouter><AcademicStudentRosterPage /></MemoryRouter>);
+    expect(await screen.findByText('Aira Santos')).toBeInTheDocument();
+    expect(loadAcademicRoster).toHaveBeenCalledWith('live-term', expect.anything());
+    expect(loadAcademicRoster).not.toHaveBeenCalledWith('empty-term', expect.anything());
+    expect(screen.getByRole('combobox', { name: 'Academic period' })).toHaveValue('live-term');
+    expect(screen.getByRole('link', { name: 'Student Roster' })).toHaveAttribute('aria-current', 'page');
+    sessionStorage.removeItem('classsync.active-period');
+  });
+
   it('loads paginated tenant roster records and applies year filters', async () => {
     render(<MemoryRouter><AcademicStudentRosterPage /></MemoryRouter>);
     expect(await screen.findByText('Aira Santos')).toBeInTheDocument();

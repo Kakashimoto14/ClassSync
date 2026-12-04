@@ -143,6 +143,8 @@ export function AccountProfilePage({
         )
       ) : (
         <div className="account-surface">
+          {!settings && (
+            <>
           <dl className="detail-list">
             <dt>Email</dt>
             <dd>
@@ -180,6 +182,10 @@ export function AccountProfilePage({
             <p>Your account name does not change your university record or permissions.</p>
             <Button loading={busy} disabled={busy}>{busy ? 'Saving…' : 'Save account name'}</Button>
           </form>
+            </>
+          )}
+          {settings && (
+            <>
           <div className="account-section">
             <h2>Password and sign-in</h2>
             <TurnstileWidget ref={turnstileRef} onToken={setTurnstileToken} />
@@ -203,11 +209,13 @@ export function AccountProfilePage({
           </p>
           <nav className="draft-actions" aria-label="Account navigation">
             <Link to={base + (role === 'administrator' ? '/schedule-manager' : '/schedule')}>
-              Open schedule options
+              Open my schedule
             </Link>
           </nav>
           </div>
-          {settings && <MotionSetting />}
+          <MotionSetting />
+            </>
+          )}
         </div>
       )}
     </section>

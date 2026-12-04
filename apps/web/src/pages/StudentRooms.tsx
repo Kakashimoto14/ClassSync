@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { floorLabel } from '../lib/room-labels';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowUpRight, Building2, MapPin, Search, X } from 'lucide-react';
 import { useScheduleWorkspace } from '../lib/use-schedule-workspace';
@@ -101,7 +102,7 @@ export function StudentRooms({ detail = false }: { detail?: boolean }) {
     </div>
   ) : w.loading ? (
     <div className="student-rooms-state" aria-busy="true">
-      <WakingNotice show={w.status === 'waking'} />
+      <WakingNotice show={w.status === 'waking'} pending={w.status === 'loading_initial'} />
       <ClassSyncSkeleton label="Loading your rooms" />
     </div>
   ) : null;
@@ -174,7 +175,7 @@ export function StudentRooms({ detail = false }: { detail?: boolean }) {
                   </span>
                   <h2>Location</h2>
                   <p>{room.building || 'Building details unavailable'}</p>
-                  {room.floor && <p>Floor {room.floor}</p>}
+                  {room.floor && <p>{floorLabel(room.floor)}</p>}
                   {room.location && <p>{room.location}</p>}
                   {room.alias && (
                     <p>

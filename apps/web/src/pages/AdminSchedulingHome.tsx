@@ -277,8 +277,15 @@ function ConnectedOverview() {
         (currentReadiness.assigned_faculty ?? 0) > 0 &&
         currentReadiness.eligible_resources > 0,
     },
-    { title: 'Generate schedule', to: '/admin/ai-scheduling', done: !!currentDraft },
-    { title: 'Publish & access', to: '/admin/calendar', done: !!publication },
+    // A published timetable came from a saved draft, so generating is done even when the term's
+    // records have changed since (which makes the newest draft look out of date).
+    { title: 'Generate schedule', to: '/admin/ai-scheduling', done: !!currentDraft || !!publication },
+    {
+      title: 'Publish & access',
+      to: '/admin/calendar',
+      done: !!publication,
+      doneLabel: publication ? `Live · Rev ${publication.revision}` : undefined,
+    },
   ];
   const nextSetupStep = setupSteps.findIndex((step) => !step.done);
   const periodOptions = periods.map((item) => ({ value: item.id, label: periodLabel(item) }));
@@ -325,7 +332,7 @@ function ConnectedOverview() {
         }
       />
 
-      <WakingNotice show={waking} />
+      <WakingNotice show={waking} pending={loading} />
       {loading && <ClassSyncSkeleton layout="kpis" label="Loading scheduling data" />}
 
       {error && (
@@ -490,13 +497,13 @@ function ConnectedOverview() {
                 <h2 id="admin-journey-title">Setup journey</h2>
                 <ol className="ws-journey" aria-label="Administrator setup journey">
                   {setupSteps.map((step, index) => {
-                    const state = step.done ? 'Done' : index === nextSetupStep ? 'Next' : 'Later';
+                    const state = step.done ? (step.doneLabel ?? 'Done') : index === nextSetupStep ? 'Next' : 'Later';
                     return (
                       <li key={step.title}>
                         <Link
                           to={step.to}
                           aria-current={index === nextSetupStep ? 'step' : undefined}
-                          data-state={state.toLowerCase()}
+                          data-state={step.done ? 'done' : index === nextSetupStep ? 'next' : 'later'}
                         >
                           <span>{step.title}</span>
                           <StatusPill

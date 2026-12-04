@@ -142,6 +142,11 @@ def request_identity(
     tenant = getattr(settings, "institutional_tenant_id", None)
     if not isinstance(tenant, str) or not tenant.strip():
         raise _unavailable()
+    # A short-lived cache may answer reads; a mutating request always re-reads the database.
+    if request.method not in {"GET", "HEAD", "OPTIONS"} and hasattr(
+        adapters.memberships, "invalidate"
+    ):
+        adapters.memberships.invalidate(tenant, principal.uid)
     try:
         membership = current_membership(principal, tenant, adapters.memberships)
     except MembershipAuthorizationError as error:

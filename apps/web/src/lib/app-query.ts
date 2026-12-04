@@ -53,23 +53,76 @@ export const membershipKey = (member: {
 export const isDenied = (error: unknown) =>
   [401, 403].includes((error as { status?: number } | null)?.status ?? 0);
 
-export const WAKING_AFTER_MS = 4000;
+/** A load must last this long before the server is asked whether it is awake. */
+export const WAKING_AFTER_MS = 1500;
+/** The health probe counts as stalled after this long. */
+export const PING_STALL_MS = 3000;
+const REPROBE_MS = 4000;
 
-/** True once `active` has stayed true long enough to look like a cold start. */
+let probing: Promise<boolean> | undefined;
+
+/**
+ * True only when the Gateway itself looks asleep or down: its constant health route stalls or
+ * answers 502/503/504. A fast answer means slow reads are the database waking, not the server.
+ * One probe at a time is shared by every screen.
+ */
+export function serverLooksAsleep(): Promise<boolean> {
+  probing ??= (async () => {
+    const controller = new AbortController();
+    const stall = window.setTimeout(() => controller.abort(), PING_STALL_MS);
+    try {
+      const { identityEndpoint } = await import('../auth/university-session-driver');
+      const response = await fetch(identityEndpoint('/health/ping'), {
+        cache: 'no-store',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+        signal: controller.signal,
+      });
+      return [502, 503, 504].includes(response.status);
+    } catch {
+      // A stall or a refused connection while online is a cold start; offline is not.
+      return navigator.onLine;
+    } finally {
+      window.clearTimeout(stall);
+      probing = undefined;
+    }
+  })();
+  return probing;
+}
+
+/** True once `active` has stayed true long enough and the server really looks asleep. */
 export function useSlow(active: boolean) {
-  const [slow, setSlow] = useState(false);
+  const [asleep, setAsleep] = useState(false);
   useEffect(() => {
-    if (!active) return setSlow(false);
-    const timer = window.setTimeout(() => setSlow(true), WAKING_AFTER_MS);
-    return () => window.clearTimeout(timer);
+    if (!active) return setAsleep(false);
+    let live = true;
+    const check = () =>
+      void serverLooksAsleep().then((value) => {
+        if (live) setAsleep(value);
+      });
+    const first = window.setTimeout(() => {
+      check();
+    }, WAKING_AFTER_MS);
+    const repeat = window.setInterval(check, WAKING_AFTER_MS + REPROBE_MS);
+    return () => {
+      live = false;
+      window.clearTimeout(first);
+      window.clearInterval(repeat);
+    };
   }, [active]);
-  return active && slow;
+  return active && asleep;
 }
 
 /** When this browser last changed academic or publication data; older cached lists are stale. */
 let writtenAt = 0;
 export const markAcademicWrite = () => {
   writtenAt = Date.now();
+  // Reads kept for a reload are older than this write now.
+  try {
+    sessionStorage.removeItem('classsync.rq');
+  } catch {
+    // Storage can be blocked; there is then nothing kept.
+  }
 };
 export const academicWrittenAt = () => writtenAt;
 

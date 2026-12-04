@@ -1,5 +1,6 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { Plus } from 'lucide-react';
 import type {
   ActivityType,
   CustomRule,
@@ -242,18 +243,22 @@ export default function InstitutionalRuleBuilder({
           <Button type="button" variant="secondary" onClick={() => setDraft(blank())}>
             Add a rule
           </Button>
-          {RULE_PRESETS.map((preset) => (
-            <Button
-              key={preset.id}
-              type="button"
-              variant="ghost"
-              onClick={() =>
-                onChange([...rules, { ...preset.rule, id: nextRuleId(rules, preset.id) }])
-              }
-            >
-              Preset: {preset.label}
-            </Button>
-          ))}
+          <span className="rule-builder__presets" role="group" aria-label="Quick rules">
+            {RULE_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="rule-chip"
+                onClick={() =>
+                  onChange([...rules, { ...preset.rule, id: nextRuleId(rules, preset.id) }])
+                }
+              >
+                <Plus size={14} aria-hidden="true" />
+                <span className="visually-hidden">Preset: </span>
+                {preset.label}
+              </button>
+            ))}
+          </span>
         </div>
       )}
 

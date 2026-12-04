@@ -3,6 +3,8 @@ import type { QueryClient } from '@tanstack/react-query';
 import { listAcademicPeriods, loadCurriculumCatalog } from './academic-api';
 import { listSchedulingDrafts } from './scheduling-api';
 import { academicWrittenAt, markAcademicWrite, periodsStaleTime } from './app-query';
+import { pickPeriod } from './active-period';
+import { periodLabel } from './workspace-context';
 
 type PeriodList = Awaited<ReturnType<typeof listAcademicPeriods>>;
 
@@ -21,6 +23,37 @@ export function selectablePeriods(list: PeriodList, includeArchived = false): Pe
   // A response without a list is passed through, never turned into "no periods".
   if (includeArchived || !list?.periods) return list;
   return { ...list, periods: list.periods.filter((period) => !period.archived_at) };
+}
+
+type PeriodRow = NonNullable<PeriodList['periods']>[number];
+
+/**
+ * The period every Administrator screen starts on: the Active Academic Period when it is
+ * offered, else the newest open period that has been published, else the first open one.
+ */
+export function defaultAdminPeriod(periods: PeriodRow[]): string {
+  const open = periods.filter((period) => !period.archived_at);
+  const pool = open.length ? open : periods;
+  return pickPeriod(
+    pool.map((period) => period.id),
+    '',
+    (pool.find((period) => (period.revision ?? 0) > 0) ?? pool[0])?.id ?? '',
+  );
+}
+
+/** One picker entry per period: no repeats, and cloned terms with equal labels stay tellable apart. */
+export function periodChoices(periods: PeriodRow[]): { value: string; label: string }[] {
+  const unique = periods.filter((period, index) => periods.findIndex((p) => p.id === period.id) === index);
+  const count = (text: (period: PeriodRow) => string, period: PeriodRow) =>
+    unique.filter((other) => text(other) === text(period)).length;
+  const byLabel = (period: PeriodRow) => periodLabel(period);
+  const byTitle = (period: PeriodRow) => `${periodLabel(period)} · ${period.title}`;
+  return unique.map((period) => {
+    let label = byLabel(period);
+    if (count(byLabel, period) > 1) label = byTitle(period);
+    if (count(byTitle, period) > 1 && count(byLabel, period) > 1) label = `${label} · ${period.id.slice(-4)}`;
+    return { value: period.id, label: `${label}${period.archived_at ? ' (Archived)' : ''}` };
+  });
 }
 
 /** `expected` names a period that must be listed; a cached list without it is read again once. */
