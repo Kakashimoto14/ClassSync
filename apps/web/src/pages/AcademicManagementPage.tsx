@@ -582,7 +582,7 @@ function ManagementContent({
             </section>
           </div>
         )}
-        <WakingNotice show={waking} />
+        <WakingNotice show={waking} pending={loading} />
         {loading && <ClassSyncSkeleton label="Loading academic records" />}
       </section>
       )}

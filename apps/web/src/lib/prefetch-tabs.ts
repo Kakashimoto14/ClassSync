@@ -52,12 +52,15 @@ function tasks(
   authority: string,
   role: UserRole,
   tab: string,
+  intent: boolean,
 ): Promise<unknown>[] {
   const week = (dashboard: boolean, rooms = false) =>
     timetable(client, authority, role, dashboard, rooms);
   if (role === 'administrator') {
     const periods = () => client.prefetchQuery(periodsQuery(authority));
-    const drafts = () => client.prefetchQuery(draftsQuery(authority));
+    // Drafts are read only when the Administrator aims at a page that shows them; the idle
+    // warm-up of every sibling tab never costs a draft read.
+    const drafts = () => (intent ? client.prefetchQuery(draftsQuery(authority)) : Promise.resolve());
     if (tab === 'conflicts') return [import('../pages/ConflictCenterPage'), drafts()];
     if (tab === 'ai-scheduling')
       return [import('../pages/AcademicGenerationPage'), periods(), drafts()];
@@ -105,5 +108,5 @@ export async function prefetchTabs(client: QueryClient, member: Member, path?: s
   const tabs = path
     ? [path.split(/[?#]/)[0].split('/').filter(Boolean).pop() ?? '']
     : SIBLINGS[member.role];
-  await Promise.allSettled(tabs.flatMap((tab) => tasks(client, authority, member.role, tab)));
+  await Promise.allSettled(tabs.flatMap((tab) => tasks(client, authority, member.role, tab, !!path)));
 }

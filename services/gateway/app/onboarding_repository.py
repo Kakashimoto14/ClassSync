@@ -15,7 +15,7 @@ from classync_contracts.email_address import normalize_email
 from classync_contracts.identity import VerifiedPrincipal
 from classync_persistence.database import transaction
 from classync_persistence.membership_changes import audit_actor
-from classync_persistence.memberships import identity_context
+from classync_persistence.memberships import identity_context, invalidate_membership
 from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -676,4 +676,5 @@ class OnboardingRepository:
             )
             if not result.rowcount:
                 raise HTTPException(409, "Membership changed; refresh before retrying")
+        invalidate_membership(self.tenant, uid)
         return {"status": "revoked"}

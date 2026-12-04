@@ -325,7 +325,7 @@ function ConnectedOverview() {
         }
       />
 
-      <WakingNotice show={waking} />
+      <WakingNotice show={waking} pending={loading} />
       {loading && <ClassSyncSkeleton layout="kpis" label="Loading scheduling data" />}
 
       {error && (

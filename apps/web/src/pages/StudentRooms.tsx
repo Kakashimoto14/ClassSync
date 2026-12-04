@@ -101,7 +101,7 @@ export function StudentRooms({ detail = false }: { detail?: boolean }) {
     </div>
   ) : w.loading ? (
     <div className="student-rooms-state" aria-busy="true">
-      <WakingNotice show={w.status === 'waking'} />
+      <WakingNotice show={w.status === 'waking'} pending={w.status === 'loading_initial'} />
       <ClassSyncSkeleton label="Loading your rooms" />
     </div>
   ) : null;

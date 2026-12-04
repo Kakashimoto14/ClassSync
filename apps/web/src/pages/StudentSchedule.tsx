@@ -263,7 +263,7 @@ export function StudentSchedule() {
         </section>
       ) : w.loading ? (
         <div aria-busy="true">
-          <WakingNotice show={w.status === 'waking'} />
+          <WakingNotice show={w.status === 'waking'} pending={w.status === 'loading_initial'} />
           <ClassSyncSkeleton layout="timetable" label="Loading your schedule" />
         </div>
       ) : !w.data || w.data.status === 'not-published' ? (

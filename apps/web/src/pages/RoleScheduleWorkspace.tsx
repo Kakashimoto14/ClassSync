@@ -389,7 +389,7 @@ export function RoleScheduleWorkspace({
           </details>
         </div>
       )}
-      <WakingNotice show={w.status === 'waking'} />
+      <WakingNotice show={w.status === 'waking'} pending={w.status === 'loading_initial'} />
       {loading && !data && <ClassSyncSkeleton layout="timetable" label="Loading your timetable" />}
       {!loading && !error && (unpublished || !data) && (
         <div className="workspace-card ux-empty">

@@ -4678,3 +4678,58 @@ failure), 1 Week Grid test. Build: main entry **96,826 bytes** (limit 98,000); `
 mobile); manual screen-reader testing is open. Pre-existing and untouched:
 `scripts/tests/test_evidence_exports.py::test_examples_and_manuscript_hold_no_secret_values` fails with
 a `UnicodeDecodeError` on the user's untracked `.docx`.
+
+## 2026-12-04 — M5-Perf: perceived speed (branch `feat/perf-admin-ux-and-manual`)
+
+Base `f68e2f0` (PR #7 merged). **No migration, no schema change, no route change.**
+
+**Measured cause.** The Gateway runs in Render (Oregon) and PostgreSQL is in Singapore, about
+190 ms per round trip. Counting SQL statements, one `GET academic/periods` cost **28 round trips
+(about 5.3 s)**. Every statement, BEGIN, COMMIT and pool pre-ping is a round trip.
+
+**Backend.**
+- `classync_persistence/ttl_cache.py` (new): a small bounded TTL cache.
+- Membership lookups are cached for 30 s per tenant and uid and dropped by any membership change
+  (`memberships.py`, `membership_changes.py`, `onboarding_repository.revoke_membership`). The
+  request authorizer invalidates before it looks up on any mutating method.
+  **Revocation window:** a membership changed outside the Gateway (a maintenance script) can take up
+  to 30 s to be noticed; one changed through the Gateway is seen at once.
+- `academic_periods.py` and the Academic/Scheduling PostgreSQL repositories: the period listing is a
+  fixed number of statements however many periods exist (28 -> 4 statements in the measured case; the test asserts 3 or fewer once the first-use
+  administrator check is warm, against a PostgreSQL throwaway cluster).
+- `services/gateway/app/read_cache.py` (new): a 20 s per-tenant, per-user, per-role cache of an
+  allowlist of authorized GETs (periods, drafts, readiness, published projection and rooms). A hit
+  still passes token and membership checks first. Any POST, PUT, PATCH or DELETE drops the tenant at
+  once, and a read that overlapped a write is never stored (generation counter). Audit, history and
+  event reads are never cached. Responses carry `X-ClassSync-Cache: hit|miss`.
+- `database.py`: `pool_pre_ping` is off (a ping per checkout was one extra round trip); a
+  checkout listener validates a connection only after it has sat idle, and `DisconnectionError`
+  makes the pool retry. `DATABASE_POOL_SIZE=2` is unchanged. Two existing assertions that required
+  `pool_pre_ping=True` were deliberately changed to the new design.
+
+**Frontend.**
+- `institutional-api.ts`: identical in-flight GETs share one call; a confirmed read is reused for
+  10 s; both keyed by uid, role and path; any write, sign-out or account switch drops them.
+- `query-persist.ts` (new, lazy): React Query cache saved to `sessionStorage` per uid and painted
+  on reload, then revalidated; cleared on sign-out and on any academic write.
+- `prefetch-tabs.ts`: drafts are fetched only on intent (hover or focus of a drafts link), never
+  from idle warming.
+- `app-query.ts`/`WakingNotice.tsx`: "Waking campus server..." appears only if `/health/ping` stalls
+  for more than 3 s or answers 502/503/504; a slow read behind a fast server shows the quiet inline
+  "Loading campus data..." and never blocks cached content.
+
+**Evidence.** `ruff check services packages scripts/security` (project venv): clean. Targeted pytest: `test_read_cache` and
+the gateway authorization files, `test_read_caching`, `test_database_boundary`,
+`test_period_listing_postgres_runtime` (PostgreSQL 18 throwaway cluster): passed (full local pytest
+deliberately not run; CI runs it on PR #8). `npm run lint`, `npm run typecheck` clean. Vitest: 142
+files, 1,542 tests, 1,539 passed on the uncapped run; the 3 failures (`AcademicManagementPage`
+stale-deep-link, `RoomNavigation` 5 s timeout, `AppShell` quick-jump) are load timeouts and pass when
+those files run alone (`AppShell` twice, the other two in one combined run). The rewritten
+`PhaseF2` waking test and a new "fast server, slow data shows no banner" test pass. New tests: 8
+transport tests (`institutional-api.cache.test.ts`), persistence tests, 7 gateway cache tests.
+Build: main entry **97,365 bytes** (limit 98,000, so 635 bytes of headroom); `npm audit
+--audit-level=low`: 0 vulnerabilities.
+
+**Not verified.** Live latency on Render/Neon (needs a deploy; not done). No rendered-browser
+check of the cached paint yet. New files under `packages/` and `services/` are committed with this
+change (editable-install caveat).

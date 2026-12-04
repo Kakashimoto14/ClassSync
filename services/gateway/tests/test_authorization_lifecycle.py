@@ -169,7 +169,8 @@ def test_verified_identity_engine_initializes_without_opening_a_connection():
     with providers.configured_authorization(app, value):
         engine = app.state.authorization_adapters.memberships.engine
         assert engine.url.drivername == "postgresql+psycopg"
-        assert engine.pool._pre_ping is True
+        assert engine.pool._pre_ping is False
+        assert len(engine.pool.dispatch.checkout) >= 1
         assert engine.pool.checkedout() == 0
 
 

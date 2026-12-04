@@ -6,7 +6,9 @@ readers lack UPDATE permission; no service endpoint exposes this operation yet.
 
 from classync_contracts.identity import MembershipState, VerifiedPrincipal
 from classync_contracts.models import UserRole
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, event, text
+
+from .memberships import invalidate_membership
 
 
 class MembershipRevisionConflict(Exception):
@@ -38,9 +40,16 @@ def _parameters(connection, tenant_id, uid, expected_revision, actor):
     return {"tenant": tenant_id, "uid": uid, "expected": expected_revision}
 
 
-def _revision(revision):
+def _revision(revision, connection=None, tenant_id=None, uid=None):
     if revision is None:
         raise MembershipRevisionConflict()
+    if connection is not None:
+        # Drop cached reads now and again once the change is committed, so a read that raced
+        # the transaction cannot keep the old role for the rest of its TTL.
+        invalidate_membership(tenant_id, uid)
+        event.listen(
+            connection, "commit", lambda _c: invalidate_membership(tenant_id, uid), once=True
+        )
     return revision
 
 
@@ -56,7 +65,7 @@ def change_membership_state(
         WHERE tenant_id=:tenant AND uid=:uid AND revision=:expected
         RETURNING revision
     """), parameters | {"state": state.value})
-    return _revision(revision)
+    return _revision(revision, connection, tenant_id, uid)
 
 
 def change_membership_grants(
@@ -74,4 +83,4 @@ def change_membership_grants(
         WHERE tenant_id=:tenant AND uid=:uid AND revision=:expected
         RETURNING revision
     """), parameters | {"roles": sorted(role.value for role in roles)})
-    return _revision(revision)
+    return _revision(revision, connection, tenant_id, uid)

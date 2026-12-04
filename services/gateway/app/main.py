@@ -39,10 +39,12 @@ from .authorization import configured_authorization
 from .coursework import coursework_router
 from .onboarding import limit_student_login, onboarding_router
 from .openapi import install_openapi
+from .read_cache import CachedRead, GatewayReadCache
 from .registration import registration_router
 from .turnstile import verify_turnstile_token
 
 ROOT_DIRECTORY = Path(__file__).resolve().parents[3]
+read_cache = GatewayReadCache()
 configure_logging()
 logger = logging.getLogger(__name__)
 
@@ -329,11 +331,13 @@ ADVISOR_TIMEOUT = 90.0
 
 
 async def scheduling_proxy(operation: str, request: Request, sandbox: bool):
+    claims = None
     if sandbox:
         require_sandbox(settings)
     else:
         # The general development bypass never authorizes production scheduling.
-        await run_in_threadpool(require_administrator, request, settings)
+        claims = await run_in_threadpool(require_administrator, request, settings)
+        request.state.verified_claims = claims
     allowed = (
         ({"scenario", "catalogs", "drafts"} if sandbox else {"drafts"})
         if request.method == "GET"
@@ -372,6 +376,28 @@ async def service_proxy(service_name, path, request, timeout=45.0):
     body = await request.body()
     if len(body) > 2_000_000:
         raise HTTPException(413, "Input exceeds the 2 MB request limit")
+    mutating = request.method not in {"GET", "HEAD", "OPTIONS"}
+    # Set only by a route that has already verified this caller's token, membership and role.
+    claims = getattr(request.state, "verified_claims", None)
+    tenant = (claims or {}).get("tenant_id") or getattr(settings, "institutional_tenant_id", "")
+    tenant = tenant or ""
+    uid = (claims or {}).get("uid")
+    cache_key, generation = None, 0
+    if claims and uid and tenant and read_cache.cacheable(request.method, path):
+        cache_key = read_cache.key(
+            tenant, uid, claims.get("role", ""), path, request.url.query
+        )
+        hit = read_cache.get(cache_key)
+        if hit is not None:
+            return JSONResponse(
+                status_code=hit.status,
+                content={"data": hit.payload},
+                headers={"X-ClassSync-Cache": "hit"},
+            )
+        generation = read_cache.generation(tenant)
+    if mutating:
+        # Before the call, so nothing stale is served while it runs.
+        read_cache.invalidate(tenant)
     try:
         target = getattr(settings, f"{service_name}_service_url")
         headers = await run_in_threadpool(
@@ -404,11 +430,23 @@ async def service_proxy(service_name, path, request, timeout=45.0):
                     }
                 },
             )
-        return JSONResponse(status_code=response.status_code, content={"data": payload})
+        if cache_key is not None and response.status_code == 200:
+            read_cache.put(
+                cache_key, generation, CachedRead(200, payload), len(response.content)
+            )
+        return JSONResponse(
+            status_code=response.status_code,
+            content={"data": payload},
+            headers={"X-ClassSync-Cache": "miss"} if cache_key is not None else None,
+        )
     except (httpx.HTTPError, ValueError) as error:
         raise HTTPException(
             503, f"{service_name.capitalize()} service unavailable; no server confirmation received"
         ) from error
+    finally:
+        if mutating:
+            # Also after it, even when it failed or timed out: it may still have been applied.
+            read_cache.invalidate(tenant)
 
 
 def downstream_error(payload: object) -> tuple[str, str]:
@@ -500,10 +538,12 @@ async def revise_scheduling_draft(draft_id: UUID, request: Request):
 
 
 async def academic_proxy(path, request, sandbox):
+    claims = None
     if sandbox:
         require_sandbox(settings)
     else:
-        await run_in_threadpool(require_administrator, request, settings)
+        claims = await run_in_threadpool(require_administrator, request, settings)
+        request.state.verified_claims = claims
     return await service_proxy(
         "academic", f"/api/v1/academic/{'sandbox/' if sandbox else ''}{path}", request
     )
@@ -750,19 +790,21 @@ async def timetable_proxy(operation: str, request: Request):
     from classync_contracts.scheduling_security import require_identity
     from fastapi.responses import StreamingResponse
 
+    claims = None
     if operation.startswith("sandbox/"):
         require_sandbox(settings)
         if request.method != "GET":
             raise HTTPException(404, "No anonymous publication operation exists")
     else:
         if operation in {"requests", "issues"} and request.method == "POST":
-            await run_in_threadpool(request_identity, request, settings, UserRole.TEACHER)
+            claims = await run_in_threadpool(request_identity, request, settings, UserRole.TEACHER)
         elif request.method != "GET" or operation.startswith(
             ("history/", "audit/", "reports/", "restrictions")
         ):
-            await run_in_threadpool(require_administrator, request, settings)
+            claims = await run_in_threadpool(require_administrator, request, settings)
         else:
-            await run_in_threadpool(require_identity, request, settings)
+            claims = await run_in_threadpool(require_identity, request, settings)
+        request.state.verified_claims = claims
     if "/events/" not in "/" + operation:
         return await service_proxy("scheduling", "/api/v1/timetables/" + operation, request)
     client = httpx.AsyncClient(timeout=httpx.Timeout(30, read=None), trust_env=False)

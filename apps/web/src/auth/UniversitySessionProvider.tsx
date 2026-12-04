@@ -6,6 +6,12 @@ import { createUniversitySession, type UniversitySession } from './university-se
 import { UniversitySessionContext } from './university-session-context';
 import { loadUniversitySessionDriver } from './university-session-driver';
 
+/** Saved and shared reads are dropped at sign-out; both modules load only when needed. */
+function forgetSession() {
+  void import('../lib/query-persist').then((saved) => saved.forget());
+  void import('../lib/institutional-api').then((api) => api.clearReadCache(true));
+}
+
 function ConnectedSessionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [state, setState] = useState<UniversitySession>({ status: 'checking' });
@@ -42,6 +48,10 @@ function ConnectedSessionProvider({ children }: { children: ReactNode }) {
             ? [member.uid, member.tenant_id, member.role, member.membership_revision].join(':')
             : '';
           if (!key || (scope && scope !== key)) queryClient.clear();
+          if (next.status === 'signed-out') forgetSession();
+          // This tab's saved reads come back only for the very same verified membership.
+          else if (key && key !== scope)
+            void import('../lib/query-persist').then((saved) => saved.restore(queryClient, key));
           scope = key;
           setState(next);
         });
@@ -83,6 +93,7 @@ function ConnectedSessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => {
     // Shared campus computers: drop every cached record before anything else happens.
     queryClient.clear();
+    forgetSession();
     void current.current?.signOut();
   }, [queryClient]);
   const value = useMemo(

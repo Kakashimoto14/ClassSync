@@ -69,6 +69,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe('cached navigation', () => {
@@ -123,21 +124,32 @@ describe('loading states', () => {
     expect(await screen.findByText('No timetable is published for this term yet')).toBeInTheDocument();
   });
 
-  it('announces a waking server after four seconds, then reports the failure', async () => {
+  it('announces a waking server only when the health probe says it is asleep, then reports the failure', async () => {
     vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 503 })));
     const list = deferred<unknown>();
     request.mockImplementation(() => list.promise as Promise<never>);
     render(app(new QueryClient(), <StudentHome />));
-    await act(async () => vi.advanceTimersByTimeAsync(3900));
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
     expect(screen.queryByText(/Waking campus server/)).not.toBeInTheDocument();
-    await act(async () => vi.advanceTimersByTimeAsync(200));
-    expect(screen.getByText(/Waking campus server…/)).toBeInTheDocument();
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    // The probe imports the session driver, which settles in real time even under fake timers.
+    await vi.waitFor(() => expect(screen.getByText(/Waking campus server…/)).toBeInTheDocument());
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await act(async () => {
       list.reject(new Error('The timetable request timed out. Please retry.'));
       await vi.advanceTimersByTimeAsync(1);
     });
     expect(screen.getByRole('alert')).toHaveTextContent('We couldn’t load your timetable');
+    expect(screen.queryByText(/Waking campus server/)).not.toBeInTheDocument();
+  });
+
+  it('shows a quiet inline note, never the waking banner, when the server answers fast but data is slow', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('ok', { status: 200 })));
+    request.mockImplementation(() => deferred<unknown>().promise as Promise<never>);
+    render(app(new QueryClient(), <StudentHome />));
+    await act(async () => vi.advanceTimersByTimeAsync(9000));
     expect(screen.queryByText(/Waking campus server/)).not.toBeInTheDocument();
   });
 

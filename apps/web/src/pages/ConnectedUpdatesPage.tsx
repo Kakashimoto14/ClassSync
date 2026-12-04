@@ -130,7 +130,7 @@ export function ConnectedUpdatesPage({ role }: { role: UserRole }) {
         </div>
       ) : w.loading ? (
         <>
-          <WakingNotice show={w.status === 'waking'} />
+          <WakingNotice show={w.status === 'waking'} pending={w.status === 'loading_initial'} />
           <ClassSyncSkeleton layout="rows" label="Loading schedule updates" />
         </>
       ) : (

@@ -18,6 +18,10 @@ from classync_contracts.scheduling import (
 )
 from classync_persistence.academic_periods import PostgresAcademicPeriods, utc_timestamp
 from classync_persistence.database import transaction
+from classync_persistence.memberships import (
+    administrator_recently_verified,
+    remember_administrator,
+)
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -35,22 +39,31 @@ class PostgresDraftRepository(DraftSnapshot):
         self.keys = {"tenant": tenant_id, "owner": principal.uid}
 
     @contextmanager
-    def session(self, *, write=False):
+    def session(self, *, write=False, single_statement=False):
         try:
             with transaction(self.engine) as db:
-                if not write:
+                # One read statement is already a consistent snapshot; skip the extra round trip.
+                if not write and not single_statement:
                     db.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ"))
                 self.context.context(db, self.principal)
-                if not db.scalar(
-                    text("""
-                    SELECT 1 FROM classsync_identity.memberships m
-                    JOIN classsync_identity.tenants t ON t.id=m.tenant_id
-                    WHERE m.tenant_id=:tenant AND m.uid=:owner AND m.state='active'
-                        AND 'administrator'=ANY(m.roles) AND t.firebase_project_id=:project
-                """),
-                    {**self.keys, "project": self.context.project_id},
+                # A read may reuse an Administrator check made moments ago in this process; row
+                # level security still guards every query. A write always asks the database.
+                if write or not administrator_recently_verified(
+                    self.keys["tenant"], self.keys["owner"], self.context.project_id
                 ):
-                    raise MembershipAuthorizationError(MembershipErrorCode.DENIED)
+                    if not db.scalar(
+                        text("""
+                        SELECT 1 FROM classsync_identity.memberships m
+                        JOIN classsync_identity.tenants t ON t.id=m.tenant_id
+                        WHERE m.tenant_id=:tenant AND m.uid=:owner AND m.state='active'
+                            AND 'administrator'=ANY(m.roles) AND t.firebase_project_id=:project
+                    """),
+                        {**self.keys, "project": self.context.project_id},
+                    ):
+                        raise MembershipAuthorizationError(MembershipErrorCode.DENIED)
+                    remember_administrator(
+                        self.keys["tenant"], self.keys["owner"], self.context.project_id
+                    )
                 yield db
         except IntegrityError as error:
             constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
@@ -240,7 +253,7 @@ class PostgresDraftRepository(DraftSnapshot):
             raise DraftError(
                 422, "pagination", "Use a page size from 1 to 100 and a nonnegative offset."
             )
-        with self.session() as db:
+        with self.session(single_statement=True) as db:
             rows = (
                 db.execute(
                     text("""

@@ -117,7 +117,7 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
         </div>
       ) : w.loading || directory.loading ? (
         <>
-          <WakingNotice show={waking} />
+          <WakingNotice show={waking} pending={w.loading || directory.loading} />
           <ClassSyncSkeleton layout="rows" label="Loading rooms" />
         </>
       ) : !w.data || w.data.status === 'not-published' ? (

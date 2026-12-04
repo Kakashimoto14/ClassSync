@@ -46,9 +46,9 @@ class PostgresAcademicPeriods:
             raise ValueError("Trusted verified principal required")
 
     def context(self, connection, principal):
-        identity_context(connection, tenant_id=self.tenant_id, uid=principal.uid)
-        connection.execute(text("SELECT set_config('classsync.project_id', :project, true)"),
-                           {"project": self.project_id})
+        identity_context(
+            connection, tenant_id=self.tenant_id, uid=principal.uid, project=self.project_id
+        )
 
     @staticmethod
     def decode(row):
