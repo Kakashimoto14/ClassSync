@@ -43,10 +43,10 @@ it('announces an unloaded month as pending instead of an empty schedule', async 
   await waitFor(() => expect(document.querySelectorAll('.ux-agenda-row')).toHaveLength(3));
   fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
   expect(await screen.findByRole('status')).toHaveTextContent('Loading your schedule');
-  expect(screen.queryByText('No classes on this day.')).not.toBeInTheDocument();
+  expect(screen.queryByText('No classes on this day')).not.toBeInTheDocument();
   expect(screen.queryByRole('grid')).not.toBeInTheDocument();
   release({ ...sample.calendar, occurrences: [] });
-  expect(await screen.findByText('No classes on this day.')).toBeInTheDocument();
+  expect(await screen.findByText('No classes on this day')).toBeInTheDocument();
 });
 
 it('opens saved samples deliberately from a fresh workspace', async () => {
@@ -107,7 +107,7 @@ it('opens the requested day with three classes, details, stable room IDs, week n
   );
   fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
   fireEvent.click(screen.getByRole('link', { name: 'Sat, Oct 31' }));
-  expect(await screen.findByText('No classes on this day.')).toBeInTheDocument();
+  expect(await screen.findByText('No classes on this day')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
   expect(screen.getByRole('link', { name: 'Sat, Nov 7' })).toHaveAttribute('aria-current', 'date');
   fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
@@ -120,7 +120,7 @@ it('does not render a calendar or empty-success state when the backend is unavai
   show();
   expect(await screen.findByRole('alert')).toHaveTextContent('Your schedule is unavailable');
   expect(screen.queryByRole('grid')).not.toBeInTheDocument();
-  expect(screen.queryByText('No classes on this day.')).not.toBeInTheDocument();
+  expect(screen.queryByText('No classes on this day')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
 });
 

@@ -18,6 +18,8 @@ import {
 } from '../lib/facility-issues';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
+import { EmptyStateCard } from '../components/ui/EmptyStateCard';
+import { Wrench } from 'lucide-react';
 
 const issueTone = {
   open: 'warning',
@@ -119,7 +121,7 @@ export function IssueTriagePanel() {
         />
       )}
       {!issues && !loadError && <ClassSyncSkeleton layout="rows" label="Loading issue reports" />}
-      {issues?.length === 0 && <p className="workspace-card admin-empty">No issue reports yet.</p>}
+      {issues?.length === 0 && <div className="workspace-card admin-empty"><EmptyStateCard icon={Wrench} title="No issue reports yet" /></div>}
       {issues?.map((issue) => {
         const room = issueRoom(issue.room_id)?.name ?? issue.room_id;
         const open = issue.status === 'open' || issue.status === 'in_progress';

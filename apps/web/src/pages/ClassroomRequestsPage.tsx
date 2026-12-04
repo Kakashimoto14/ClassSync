@@ -24,6 +24,7 @@ import { EmptyPanel, ErrorPanel, WorkspaceHeader } from '../components/workspace
 import { useToast } from '../components/workspace/Toast';
 import { useFailure } from '../lib/failure';
 import { useFieldErrors } from '../lib/field-errors';
+import { EmptyStateCard } from '../components/ui/EmptyStateCard';
 
 export interface ClassroomRequest {
   id: string;
@@ -411,8 +412,8 @@ export function ClassroomRequestsPage({
       {notice && <p role="status">{notice}</p>}
       {!requests && !loadError && !missing && <ClassSyncSkeleton layout="rows" label="Loading classroom requests" />}
       {unavailable && <p className="workspace-card admin-empty" role="status">{NOT_FOUND}</p>}
-      {!detail && requests?.length === 0 && <p className="workspace-card admin-empty">No classroom requests yet.</p>}
-      {!detail && requests?.length && !shown?.length ? <p className="workspace-card admin-empty">No requests match this status.</p> : null}
+      {!detail && requests?.length === 0 && <div className="workspace-card admin-empty"><EmptyStateCard icon={Inbox} title="No classroom requests yet" /></div>}
+      {!detail && requests?.length && !shown?.length ? <div className="workspace-card admin-empty"><EmptyStateCard icon={Inbox} title="No requests match this status" /></div> : null}
       {!missing && shown?.map((request) => {
         const pendingIndex = (requests ?? []).filter((item) => item.status === 'pending').indexOf(request);
         const blocked = ['conflict', 'stale'].includes(preflight[request.id]?.state ?? '');

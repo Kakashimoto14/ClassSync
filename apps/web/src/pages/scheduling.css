@@ -209,3 +209,26 @@
     flex: 1 1 calc(50% - 8px);
   }
 }
+/* Saved draft tabs: flat validation row and room above the mobile bottom navigation. */
+.draft-validation {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--status-success-border);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+  color: var(--status-success-ink);
+}
+.draft-validation h2,
+.draft-validation p {
+  margin: 0;
+}
+.draft-validation h2 {
+  color: var(--ink-primary);
+  font-size: 1rem;
+}
+.draft-validation p {
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+}

@@ -1,4 +1,10 @@
 import { Link } from 'react-router-dom';
+import { AlertTriangle, CheckCircle2, Inbox, Wrench } from 'lucide-react';
+import { AlertsHeader } from '../components/scheduling/AlertsHeader';
+import { ReminderAlertsToggle, UpcomingRemindersCard } from '../components/scheduling/ClassReminders';
+import { EmptyStateCard } from '../components/ui/EmptyStateCard';
+import { termLabel } from '../lib/student-presentation';
+import '../components/scheduling/alerts-feed.css';
 import {
   issueUpdatesQuery,
   requestDecisionsQuery,
@@ -11,8 +17,6 @@ import { Button } from '../components/ui/Button';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import type { UserRole } from '../types/ui';
 import { WakingNotice } from '../components/loading/WakingNotice';
-import { PageHeader } from '../components/layout/PageHeader';
-import { CommandBar, CommandField } from '../components/layout/CommandBar';
 import './teacher-workspace.css';
 import { AlertsFeed } from '../components/scheduling/AlertsFeed';
 import {
@@ -23,7 +27,7 @@ import {
 } from '../lib/facility-issues';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { describeFailure } from '../lib/failure';
-import { isDenied, useAppQuery, useAuthorityKey } from '../lib/app-query';
+import { isDenied, useAppQuery, useAppQueryClient, useAuthorityKey } from '../lib/app-query';
 
 const decisionLabel = {
   approved: 'Approved · awaiting publication',
@@ -41,7 +45,7 @@ function RequestDecisions() {
       : null;
   const decided = query.data;
   return (
-    <section className="teacher-section" aria-labelledby="request-decisions-heading">
+    <section className="teacher-section alerts-card" aria-labelledby="request-decisions-heading">
       <h2 id="request-decisions-heading">Classroom request decisions</h2>
       {error ? (
         <FailureBanner
@@ -63,7 +67,7 @@ function RequestDecisions() {
           ))}
         </ul>
       ) : (
-        <p>No decided classroom requests yet.</p>
+        <EmptyStateCard icon={Inbox} title="No decided requests yet" />
       )}
       <Link to="/teacher/change-requests">All classroom requests</Link>
     </section>
@@ -80,7 +84,7 @@ function IssueUpdates() {
       : null;
   const issues = query.data;
   return (
-    <section className="teacher-section" aria-labelledby="issue-updates-heading">
+    <section className="teacher-section alerts-card" aria-labelledby="issue-updates-heading">
       <h2 id="issue-updates-heading">Issue report updates</h2>
       {error ? (
         <FailureBanner
@@ -101,7 +105,7 @@ function IssueUpdates() {
           ))}
         </ul>
       ) : (
-        <p>No updates on your issue reports yet.</p>
+        <EmptyStateCard icon={Wrench} title="No updates on your issue reports" />
       )}
       <Link to="/teacher/report-issue">Report a classroom issue</Link>
     </section>
@@ -110,78 +114,42 @@ function IssueUpdates() {
 
 export function ConnectedUpdatesPage({ role }: { role: UserRole }) {
   const w = useScheduleWorkspace(role, true);
+  const client = useAppQueryClient();
   const base = role === 'administrator' ? '/admin' : `/${role}`;
   const changes = w.records.filter((item) => item.changed);
+  const teacher = role === 'teacher';
+  const refresh = () => {
+    w.retry();
+    void client.invalidateQueries({ queryKey: ['alerts'] });
+  };
   return (
-    <section className="updates-page page-view">
-      <PageHeader
-        title="Schedule updates"
-        meta={<span>Changes shown here come from your current published timetable.</span>}
-        actions={
+    <section className="updates-page page-view alerts-page">
+      <AlertsHeader
+        title={teacher ? 'Alerts & Reminders' : 'Notifications'}
+        pill={termLabel(w.data?.calendar)}
+        onRefresh={refresh}
+        refreshing={w.loading && !!w.data}
+      >
+        {!teacher && (
           <Link className="button button--secondary" to={base + '/announcements'}>
-            University announcements
+            Announcements
           </Link>
-        }
-      />
+        )}
+      </AlertsHeader>
       {w.error ? (
         <div role="alert" className="workspace-card">
           <p>{w.error}</p>
           <Button onClick={w.retry}>Try again</Button>
         </div>
-      ) : w.loading ? (
+      ) : w.loading && !w.data ? (
         <>
           <WakingNotice show={w.status === 'waking'} pending={w.status === 'loading_initial'} />
           <ClassSyncSkeleton layout="rows" label="Loading schedule updates" />
         </>
-      ) : (
-        <>
-          <CommandBar label="Update filters">
-            <CommandField label="Academic period">
-              <select value={w.context.period} onChange={(e) => w.change({ period: e.target.value })}>
-                {!w.periods.length && <option value="">No published term</option>}
-                {w.periods.map((period) => (
-                  <option value={period.id} key={period.id}>
-                    {period.title}
-                  </option>
-                ))}
-              </select>
-            </CommandField>
-            {/* A bare date needs its meaning on screen, not only to assistive technology. */}
-            <label className="updates-since">
-              Show changes from
-              <input
-                type="date"
-                value={w.date}
-                onChange={(e) => w.change({ date: e.target.value })}
-              />
-            </label>
-          </CommandBar>
-          {role === 'teacher' ? null : changes.length ? (
-            changes.map((item) => (
-              <article className="workspace-card" key={item.id}>
-                <h2>{item.subject.name}</h2>
-                <p>
-                  {calendarDateLabel(item.date)} · {timeRange(item.starts_at, item.ends_at)}
-                </p>
-                <p>
-                  Current classroom: {item.room.name} · {item.section.name}
-                </p>
-                <Link
-                  to={`${base}/${role === 'administrator' ? 'calendar' : 'schedule'}?${new URLSearchParams({ period: w.context.period, date: item.date })}`}
-                >
-                  View updated class
-                </Link>
-              </article>
-            ))
-          ) : (
-            <p>
-              No changed classes in your selected date range. Open your schedule to review all
-              current classes.
-            </p>
-          )}
-        </>
-      )}
-      {role === 'teacher' && (
+      ) : null}
+      {teacher && <UpcomingRemindersCard role="teacher" />}
+      {teacher && <ReminderAlertsToggle role="teacher" />}
+      {teacher ? (
         <>
           <AlertsFeed
             role="teacher"
@@ -198,12 +166,36 @@ export function ConnectedUpdatesPage({ role }: { role: UserRole }) {
           <RequestDecisions />
           <IssueUpdates />
         </>
+      ) : (
+        !w.error &&
+        !(w.loading && !w.data) && (
+          <section className="alerts-card" aria-labelledby="admin-changes-heading">
+            <h2 id="admin-changes-heading">
+              <AlertTriangle size={18} aria-hidden="true" /> Schedule changes
+            </h2>
+            {changes.length ? (
+              changes.map((item) => (
+                <article className="alert-entry alert-entry--urgent" key={item.id}>
+                  <h3>{item.subject.name}</h3>
+                  <p>
+                    {calendarDateLabel(item.date)} · {timeRange(item.starts_at, item.ends_at)}
+                  </p>
+                  <p>
+                    Current classroom: {item.room.name} · {item.section.name}
+                  </p>
+                  <Link
+                    to={`${base}/calendar?${new URLSearchParams({ period: w.context.period, date: item.date })}`}
+                  >
+                    View updated class
+                  </Link>
+                </article>
+              ))
+            ) : (
+              <EmptyStateCard icon={CheckCircle2} title="All caught up — no schedule changes" />
+            )}
+          </section>
+        )
       )}
-      <p className="muted">
-        {role === 'teacher'
-          ? 'Published room changes appear here. Classroom request decisions are also emailed to you when email delivery is configured.'
-          : 'Published room changes appear here as soon as they take effect.'}
-      </p>
     </section>
   );
 }

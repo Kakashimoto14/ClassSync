@@ -2,6 +2,7 @@ import { useContext, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { AlertCircle } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { EmptyStateCard } from '../ui/EmptyStateCard';
 import { NestedPageHeading } from '../layout/page-heading-context';
 import './workspace.css';
 
@@ -47,10 +48,7 @@ export function EmptyPanel({
 }) {
   return (
     <div className="ws-empty">
-      <Icon size={28} aria-hidden="true" />
-      <h3>{title}</h3>
-      <p>{children}</p>
-      {actions && <div className="ws-empty__actions">{actions}</div>}
+      <EmptyStateCard icon={Icon} title={title} detail={children} action={actions} heading="h3" />
     </div>
   );
 }

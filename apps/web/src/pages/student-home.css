@@ -271,3 +271,20 @@
     display: none;
   }
 }
+/* Trailing summary cards and clearance above the fixed mobile bottom navigation. */
+.student-home-secondary .student-panel.student-summary {
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+}
+.student-summary > h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+.student-home .reminder-banner {
+  margin-bottom: 12px;
+}

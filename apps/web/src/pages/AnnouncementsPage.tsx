@@ -3,9 +3,9 @@ import { institutionalRequest } from '../lib/institutional-api';
 import { Button } from '../components/ui/Button';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import type { UserRole } from '../types/ui';
-import { Megaphone } from 'lucide-react';
-import { PageHeader } from '../components/layout/PageHeader';
-import { EmptyPanel } from '../components/workspace/Panels';
+import { Megaphone, Plus, RefreshCw } from 'lucide-react';
+import { EmptyStateCard } from '../components/ui/EmptyStateCard';
+import '../components/scheduling/alerts-header.css';
 import './triage.css';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
@@ -109,9 +109,16 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
   }
   const campus = role === 'administrator';
   const refreshButton = (
-    <Button variant="secondary" disabled={busy} onClick={() => reload((value) => value + 1)}>
-      Refresh announcements
-    </Button>
+    <button
+      type="button"
+      className="icon-refresh"
+      aria-label="Refresh announcements"
+      title="Refresh"
+      disabled={busy}
+      onClick={() => reload((value) => value + 1)}
+    >
+      <RefreshCw size={18} aria-hidden="true" />
+    </button>
   );
   // Create is the page's one solid action, so it sits in the header beside Refresh.
   const createButton = (
@@ -121,18 +128,28 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
       aria-controls="announcement-composer"
       onClick={() => setComposing((open) => !open)}
     >
-      Create announcement
+      <Plus size={16} aria-hidden="true" /> New announcement
     </Button>
   );
   const articles = rows?.map((row) => (
-    <article className={campus ? undefined : 'workspace-card'} key={row.id}>
+    <article className="announcement-card" key={row.id}>
       <h2 style={{ overflowWrap: 'anywhere' }}>{row.title}</h2>
       <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{row.body}</p>
-      <small>
+      {campus && (
+        <p className="announcement-audience" aria-label="Audience">
+          {row.audience.map((item) => (
+            <span key={item}>
+              {item === 'administrator' ? 'Administrators' : item === 'teacher' ? 'Teachers' : 'Students'}
+            </span>
+          ))}
+        </p>
+      )}
+      <small data-numeric="">
         Updated{' '}
         {new Intl.DateTimeFormat('en-PH', {
           dateStyle: 'medium',
           timeStyle: 'short',
+          hour12: true,
           timeZone: 'Asia/Manila',
         }).format(new Date(row.updated_at))}
       </small>
@@ -163,27 +180,16 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
     </article>
   ));
   return (
-    <section className={campus ? 'triage' : 'workspace-card'} aria-busy={busy}>
-      {campus ? (
-        <PageHeader
-          title="Announcements"
-          meta={<span>Current notices from your university.</span>}
-          actions={
-            <>
-              {refreshButton}
-              {!editing && createButton}
-            </>
-          }
-        />
-      ) : (
-        <>
-          <h1>Announcements</h1>
-          <p>Current notices from your university.</p>
-        </>
-      )}
+    <section className={`announcements-page${campus ? ' triage' : ''}`} aria-busy={busy}>
+      <header className="alerts-header">
+        <h1>Announcements</h1>
+        <div className="alerts-header__tools">
+          {refreshButton}
+          {campus && !editing && createButton}
+        </div>
+      </header>
       <FailureBanner failure={error} />
       {notice && <p role="status">{notice}</p>}
-      {!campus && refreshButton}
       {campus && (
         <div className="notice-composer">
           {editing && <h2>Edit announcement</h2>}
@@ -252,16 +258,15 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
         </div>
       )}
       {!rows && !error && <ClassSyncSkeleton layout="table" label="Loading announcements" />}
-      {rows?.length === 0 &&
-        (campus ? (
-          <EmptyPanel icon={Megaphone} title="No announcements yet">
-            Notices you publish with Create announcement appear here, and show for the roles you
-            choose.
-          </EmptyPanel>
-        ) : (
-          <p>No announcements yet. New notices from your university appear here.</p>
-        ))}
-      {campus && rows?.length ? <div className="notice-list">{articles}</div> : articles}
+      {rows?.length === 0 && (
+        <EmptyStateCard
+          icon={Megaphone}
+          heading="h2"
+          title="No announcements yet"
+          detail={campus ? 'Published notices appear here.' : 'New notices appear here.'}
+        />
+      )}
+      {rows?.length ? <div className="notice-list">{articles}</div> : null}
     </section>
   );
 }

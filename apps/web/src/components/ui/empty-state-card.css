@@ -1,0 +1,46 @@
+/* Icon empty state. Porcelain badge, flat white surface, no shadow. Lazy chunks only. */
+.empty-card {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 24px 16px;
+  text-align: center;
+}
+.empty-card__badge {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 50%;
+  background: var(--surface-canvas);
+  color: var(--ink-secondary);
+}
+.empty-card__title,
+.empty-card__detail {
+  margin: 0;
+  max-width: 44ch;
+  overflow-wrap: anywhere;
+}
+.empty-card__title {
+  color: var(--ink-primary);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.empty-card__detail {
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+}
+.empty-card__action {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.empty-state:has(> .empty-card) {
+  gap: 0;
+  padding: 0;
+}

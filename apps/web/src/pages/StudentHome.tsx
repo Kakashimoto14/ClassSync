@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, CalendarDays, MapPin } from 'lucide-react';
+import {
+  ArrowRight,
+  BellRing,
+  CalendarDays,
+  CheckCircle2,
+  DoorOpen,
+  MapPin,
+} from 'lucide-react';
 import { ScheduleStatePanel } from '../components/workspace/ScheduleStatePanel';
 import { useUniversitySession } from '../auth/university-session-context';
 import { periodLabel } from '../lib/workspace-context';
@@ -26,6 +33,14 @@ import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import './student-home.css';
 import { WakingNotice } from '../components/loading/WakingNotice';
 import { AlertsFeed } from '../components/scheduling/AlertsFeed';
+import { AlertsHeader } from '../components/scheduling/AlertsHeader';
+import {
+  ReminderAlertsToggle,
+  ReminderBanner,
+  UpcomingRemindersCard,
+} from '../components/scheduling/ClassReminders';
+import { EmptyStateCard } from '../components/ui/EmptyStateCard';
+import { useAppQueryClient } from '../lib/app-query';
 import { appMode } from '../config/runtime-config';
 import { ExportIcsButton } from '../components/scheduling/ExportIcsButton';
 
@@ -40,6 +55,7 @@ export function StudentHome({
 }) {
   const [params] = useSearchParams();
   const w = useScheduleWorkspace('student', !roomDetail);
+  const queryClient = useAppQueryClient();
   const university = useUniversitySession();
   const studentNumber =
     university.state.status === 'authorized' ? university.state.membership.student_id : undefined;
@@ -121,16 +137,18 @@ export function StudentHome({
   // University alerts stay readable even when no timetable can be shown.
   if (alerts && appMode === 'institutional')
     return (
-      <section className="student-home" data-published-version={w.data?.version ?? ''}>
-        <StudentPageHeader
-          title="Schedule updates"
-          context={calendarDateLabel(w.date)}
-          term={termLabel(w.data?.calendar)}
-          action={
-            <Link className="button button--secondary" to={`${schedulePath}&date=${w.date}`}>
-              View full schedule
-            </Link>
-          }
+      <section
+        className="student-home alerts-page"
+        data-published-version={w.data?.version ?? ''}
+      >
+        <AlertsHeader
+          title="Alerts & Reminders"
+          pill={termLabel(w.data?.calendar)}
+          onRefresh={() => {
+            w.retry();
+            void queryClient.invalidateQueries({ queryKey: ['alerts'] });
+          }}
+          refreshing={w.loading && !!w.data}
         />
         {w.error && (
           <div className="student-panel" role="alert">
@@ -142,6 +160,8 @@ export function StudentHome({
             <Button onClick={w.retry}>Try again</Button>
           </div>
         )}
+        <UpcomingRemindersCard role="student" />
+        <ReminderAlertsToggle role="student" />
         <AlertsFeed
           role="student"
           changes={w.error ? [] : changes}
@@ -243,9 +263,8 @@ export function StudentHome({
           {changes.length ? (
             changes.map(session)
           ) : (
-            <p>No changes flagged in your current schedule.</p>
+            <EmptyStateCard icon={CheckCircle2} title="All caught up" detail="No schedule changes." />
           )}
-          <p className="muted">Approved room changes appear here as soon as they are published.</p>
           {source === 'Sample schedule' && (
             <Link to="/student/announcements">Sample announcements</Link>
           )}
@@ -311,6 +330,7 @@ export function StudentHome({
         </>
       ) : (
         <>
+          <ReminderBanner role="student" />
             <UpNextHero
             status={next && Date.parse(next.starts_at) <= now ? 'In progress' : 'Next class'}
             next={
@@ -376,9 +396,11 @@ export function StudentHome({
                 {today.length ? (
                   today.map(session)
                 ) : (
-                  <p className="student-empty">
-                    No classes today. Choose Week to see what is ahead.
-                  </p>
+                  <EmptyStateCard
+                    icon={CalendarDays}
+                    title="No classes today"
+                    detail="Choose Week to see what is ahead."
+                  />
                 )}
               </section>
             ) : (
@@ -427,14 +449,16 @@ export function StudentHome({
                   clock={clockLabel12}
                 />
                 {!weekRecords(records, w.date).length && (
-                  <p className="student-empty">No classes this week.</p>
+                  <EmptyStateCard icon={CalendarDays} title="No classes this week" />
                 )}
               </section>
             )}
           </div>
           <aside className="student-home-secondary">
-            <section className="student-panel">
-              <h2>Schedule updates</h2>
+            <section className="student-panel student-summary" aria-labelledby="home-updates-heading">
+              <h2 id="home-updates-heading">
+                <BellRing size={18} aria-hidden="true" /> Schedule updates
+              </h2>
               {changes.length ? (
                 changes.map((item) => (
                   <div className="student-change" key={item.id}>
@@ -448,17 +472,16 @@ export function StudentHome({
                   </div>
                 ))
               ) : (
-                <p>No changes flagged in your current schedule.</p>
+                <EmptyStateCard icon={CheckCircle2} title="All caught up" detail="No schedule changes." />
               )}
             </section>
-            <section className="student-panel student-discovery">
-              <MapPin size={24} aria-hidden="true" />
-              <h2>Find your room</h2>
-              <p>Check room and building details before you head out.</p>
-              <Link to={roomsPath}>
+            <section className="student-panel student-summary student-discovery">
+              <h2>
+                <DoorOpen size={18} aria-hidden="true" /> Find your room
+              </h2>
+              <Link className="text-action" to={roomsPath}>
                 Browse rooms <ArrowRight size={17} aria-hidden="true" />
               </Link>
-              <small>Room availability is not confirmed.</small>
             </section>
           </aside>
         </div>

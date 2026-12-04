@@ -1,0 +1,89 @@
+.alerts-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.alerts-header h1 {
+  margin: 0;
+  min-width: 0;
+  color: var(--ink-primary);
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.alerts-header__tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.alerts-header__pill {
+  max-width: 11rem;
+  padding: 4px 10px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--surface-primary);
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.icon-refresh {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-primary);
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+.icon-refresh:hover:not(:disabled) {
+  background: var(--surface-canvas);
+}
+.icon-refresh:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.icon-refresh:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.is-spinning {
+  animation: alerts-spin 0.9s linear infinite;
+}
+@keyframes alerts-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-spinning {
+    animation: none;
+  }
+}
+@media (max-width: 420px) {
+  .alerts-header__pill {
+    display: none;
+  }
+}
+.alerts-page {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.alerts-page > * {
+  min-width: 0;
+}
+.alerts-card .teacher-section,
+.alerts-card ul {
+  margin: 0;
+}
+.alerts-page .alerts-card > h2 {
+  font-size: 1rem;
+}

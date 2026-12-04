@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarX, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useScheduleWorkspace } from '../lib/use-schedule-workspace';
 import {
   addDays,
@@ -21,6 +21,7 @@ import { StudentPageHeader } from '../components/ui/StudentPageHeader';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import './student-schedule.css';
 import { WakingNotice } from '../components/loading/WakingNotice';
+import { EmptyStateCard } from '../components/ui/EmptyStateCard';
 
 export function StudentSchedule() {
   const w = useScheduleWorkspace('student');
@@ -316,7 +317,7 @@ export function StudentSchedule() {
                 dayLabels={weekDayLabels(monday)}
                 clock={clockLabel12}
               />
-              {!week.length && <p className="student-empty">No classes this week.</p>}
+              {!week.length && <EmptyStateCard icon={CalendarX} title="No classes this week" />}
             </>
           )}
           <section className="student-panel student-calendar-agenda">
@@ -326,7 +327,7 @@ export function StudentSchedule() {
                 · {agenda.length} {agenda.length === 1 ? 'class' : 'classes'}
               </span>
             </h2>
-            {agenda.length ? agenda.map((item) => event(item)) : <p>No classes on this day.</p>}
+            {agenda.length ? agenda.map((item) => event(item)) : <EmptyStateCard icon={CalendarX} title="No classes on this day" />}
           </section>
         </>
       )}

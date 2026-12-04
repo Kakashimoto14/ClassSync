@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { LogOut, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react';
+import { ReminderAlertsToggle } from '../components/scheduling/ClassReminders';
 import {
   observeAccountProfile,
   updateAccountName,
@@ -14,6 +16,7 @@ import type { TurnstileWidgetHandle } from '../auth/TurnstileWidget';
 import type { UserRole } from '../types/ui';
 import { PageHeader } from '../components/layout/PageHeader';
 import './account-profile.css';
+import '../components/scheduling/class-reminders.css';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
 import { EmailLink } from '../components/ui/CopyValue';
@@ -24,15 +27,14 @@ function MotionSetting() {
   const { reduced, paused, toggle } = useMotionPreference();
   return (
     <div className="account-section">
-      <h2>Motion</h2>
       <label className="account-check">
         <input type="checkbox" checked={paused} onChange={toggle} />
         <span>Pause motion</span>
       </label>
       <p className="muted">
         {reduced
-          ? 'Your device already asks apps to reduce motion, so ClassSync stays still either way.'
-          : 'Stops transitions and animations across ClassSync. Remembered on this device.'}
+          ? 'Your device already asks apps to reduce motion.'
+          : 'Stops animations across ClassSync on this device.'}
       </p>
     </div>
   );
@@ -144,76 +146,87 @@ export function AccountProfilePage({
       ) : (
         <div className="account-surface">
           {!settings && (
-            <>
-          <dl className="detail-list">
-            <dt>Email</dt>
-            <dd>
-              <EmailLink address={profile.email} />
-            </dd>
-            <dt>Email status</dt>
-            <dd>{profile.emailVerified ? 'Verified' : 'Verification required'}</dd>
-            <dt>University access</dt>
-            <dd>
-              {role === 'administrator'
-                ? 'Administrator'
-                : role === 'teacher'
-                  ? 'Teacher'
-                  : 'Student'}{' '}
-              · Active
-            </dd>
-            {role === 'student' && university.state.status === 'authorized' && (
-              <>
-                <dt>Linked student record</dt>
-                <dd>{university.state.membership.student_id}</dd>
-              </>
-            )}
-          </dl>
-          <form onSubmit={save} className="account-form">
-            <label htmlFor="account-display-name">Account name</label>
-            <input
-              id="account-display-name"
-              autoComplete="name"
-              maxLength={100}
-              required
-              disabled={busy}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <p>Your account name does not change your university record or permissions.</p>
-            <Button loading={busy} disabled={busy}>{busy ? 'Saving…' : 'Save account name'}</Button>
-          </form>
-            </>
+            <section className="account-card" aria-labelledby="account-identity-heading">
+              <h2 id="account-identity-heading">
+                <UserRound size={18} aria-hidden="true" /> Account identity
+              </h2>
+              <dl className="detail-list">
+                <dt>Email</dt>
+                <dd>
+                  <EmailLink address={profile.email} />
+                </dd>
+                <dt>Email status</dt>
+                <dd>{profile.emailVerified ? 'Verified' : 'Verification required'}</dd>
+                <dt>University access</dt>
+                <dd>
+                  {role === 'administrator'
+                    ? 'Administrator'
+                    : role === 'teacher'
+                      ? 'Teacher'
+                      : 'Student'}{' '}
+                  · Active
+                </dd>
+                {role === 'student' && university.state.status === 'authorized' && (
+                  <>
+                    <dt>Linked student record</dt>
+                    <dd>{university.state.membership.student_id}</dd>
+                  </>
+                )}
+              </dl>
+              <form onSubmit={save} className="account-form">
+                <label htmlFor="account-display-name">Account name</label>
+                <input
+                  id="account-display-name"
+                  autoComplete="name"
+                  maxLength={100}
+                  required
+                  disabled={busy}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+                <Button loading={busy} disabled={busy}>
+                  {busy ? 'Saving…' : 'Save account name'}
+                </Button>
+              </form>
+            </section>
           )}
           {settings && (
             <>
-          <div className="account-section">
-            <h2>Password and sign-in</h2>
-            <TurnstileWidget ref={turnstileRef} onToken={setTurnstileToken} />
-            <div className="draft-actions">
-            <Button
-              disabled={busy || !profile.email || !turnstileToken}
-              variant="secondary"
-              onClick={() => void reset()}
-            >
-              Send password reset email
-            </Button>
-            <Button disabled={busy} variant="secondary" onClick={university.signOut}>
-              Sign out securely
-            </Button>
-          </div>
-          </div>
-          <div className="account-section">
-          <p>
-            Schedule dates use Asia/Manila. Choose a term, date and view from your schedule; these
-            display choices are remembered on this device. Email and push alerts are not enabled.
-          </p>
-          <nav className="draft-actions" aria-label="Account navigation">
-            <Link to={base + (role === 'administrator' ? '/schedule-manager' : '/schedule')}>
-              Open my schedule
-            </Link>
-          </nav>
-          </div>
-          <MotionSetting />
+              <section className="account-card" aria-labelledby="account-security-heading">
+                <h2 id="account-security-heading">
+                  <ShieldCheck size={18} aria-hidden="true" /> Security &amp; sign-in
+                </h2>
+                <TurnstileWidget ref={turnstileRef} onToken={setTurnstileToken} />
+                <div className="draft-actions">
+                  <Button
+                    disabled={busy || !profile.email || !turnstileToken}
+                    variant="secondary"
+                    onClick={() => void reset()}
+                  >
+                    Send password reset email
+                  </Button>
+                  <Button
+                    disabled={busy}
+                    variant="secondary"
+                    className="quiet-danger"
+                    onClick={university.signOut}
+                  >
+                    <LogOut size={16} aria-hidden="true" /> Sign out
+                  </Button>
+                </div>
+              </section>
+              <section className="account-card" aria-labelledby="account-preferences-heading">
+                <h2 id="account-preferences-heading">
+                  <SlidersHorizontal size={18} aria-hidden="true" /> Preferences &amp; reminders
+                </h2>
+                <MotionSetting />
+                {role !== 'administrator' && <ReminderAlertsToggle role={role} />}
+                <nav className="draft-actions" aria-label="Account navigation">
+                  <Link to={base + (role === 'administrator' ? '/schedule-manager' : '/schedule')}>
+                    Open my schedule
+                  </Link>
+                </nav>
+              </section>
             </>
           )}
         </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, FileText, ShieldCheck, UploadCloud, X } from 'lucide-react';
 import { accountRequest, observeAccount, type OnboardingStatus } from '../auth/account-actions';
 import { useUniversitySession } from '../auth/university-session-context';
 import { appMode } from '../config/runtime-config';
@@ -155,6 +156,8 @@ function PrivateScanner() {
   const [notice, setNotice] = useState('');
   const [load, setLoad] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [chosen, setChosen] = useState('');
+  const [dragging, setDragging] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -336,15 +339,14 @@ function PrivateScanner() {
         className="registration-back"
         to={session.state.status === 'authorized' ? '/student/dashboard' : '/auth/login'}
       >
-        Back to your account
+        <ArrowLeft size={16} aria-hidden="true" /> Back
       </Link>
       <h1>Scan your registration form</h1>
-      <p>
-        Review your courses, then find the published classes linked to your verified enrollment.
-      </p>
-      <p className="muted">
-        Private processing · Your original file is deleted after reading. Temporary extracted fields
-        expire within 15 minutes.
+      <p className="registration-trust">
+        <ShieldCheck size={18} aria-hidden="true" />
+        <span>
+          Private scan · Original file deleted immediately after reading · Fields expire in 15 min
+        </span>
       </p>
       {error && (
         <div role="alert" className="registration-error">
@@ -372,21 +374,73 @@ function PrivateScanner() {
         <>
           {!scan ? (
             <div className="registration-upload">
-              <label htmlFor="registration-file">Choose a PDF or clear photo</label>
-              <input
-                ref={fileInput}
-                id="registration-file"
-                type="file"
-                accept="application/pdf,image/jpeg,image/png"
-                disabled={busy}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) void begin(file);
+              <label
+                className={`registration-dropzone${dragging ? ' is-dragging' : ''}${busy ? ' is-busy' : ''}`}
+                htmlFor="registration-file"
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setDragging(true);
                 }}
-              />
-              <p>
-                PDF, JPEG or PNG. File size and page limits apply. Use a clear, complete view of the
-                academic section.
+                onDragLeave={() => setDragging(false)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDragging(false);
+                  const file = event.dataTransfer.files?.[0];
+                  if (file && !busy) {
+                    setChosen(file.name);
+                    void begin(file);
+                  }
+                }}
+              >
+                <span className="registration-dropzone__icon" aria-hidden="true">
+                  <UploadCloud size={22} />
+                </span>
+                <strong>Upload registration form</strong>
+                <span>Tap to choose a PDF, JPG, or PNG</span>
+                <input
+                  ref={fileInput}
+                  id="registration-file"
+                  className="visually-hidden"
+                  aria-label="Choose a PDF or clear photo"
+                  type="file"
+                  accept="application/pdf,image/jpeg,image/png"
+                  disabled={busy}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) {
+                      setChosen(file.name);
+                      void begin(file);
+                    }
+                  }}
+                />
+              </label>
+              {chosen && (
+                <p className="registration-file-pill">
+                  <FileText size={16} aria-hidden="true" />
+                  <span>{chosen}</span>
+                  {busy ? (
+                    <small role="status">Reading…</small>
+                  ) : (
+                    <>
+                      <button type="button" onClick={() => fileInput.current?.click()}>
+                        Replace
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Remove selected file"
+                        onClick={() => {
+                          setChosen('');
+                          if (fileInput.current) fileInput.current.value = '';
+                        }}
+                      >
+                        <X size={16} aria-hidden="true" />
+                      </button>
+                    </>
+                  )}
+                </p>
+              )}
+              <p className="registration-divider" aria-hidden="true">
+                <span>or</span>
               </p>
               <Button disabled={busy} variant="secondary" onClick={() => void begin()}>
                 Enter courses manually

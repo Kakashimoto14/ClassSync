@@ -309,3 +309,35 @@ it('discards an in-flight match across authorization loss and restoration', asyn
   expect(screen.queryByRole('link', { name: 'View verified schedule' })).not.toBeInTheDocument();
   expect(screen.queryByText('Matched using verified enrollment.')).not.toBeInTheDocument();
 });
+
+it('offers an accessible dropzone, a trust strip and a separated manual option', async () => {
+  render(page());
+  const upload = await screen.findByLabelText('Choose a PDF or clear photo');
+  expect(upload).toHaveAttribute('type', 'file');
+  expect(upload).toHaveAttribute('accept', 'application/pdf,image/jpeg,image/png');
+  // The input stays in the accessibility tree and is the dropzone's own control.
+  expect(upload.closest('label')).toHaveTextContent('Upload registration form');
+  expect(upload.closest('label')).toHaveTextContent('Tap to choose a PDF, JPG, or PNG');
+  expect(screen.getByText(/Original file deleted immediately after reading/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Back' })).toBeInTheDocument();
+  expect(screen.getByText('or')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Enter courses manually' })).toBeEnabled();
+});
+
+it('shows the chosen file with Replace and Remove after a failed read', async () => {
+  source.request.mockImplementation(async (path, method) => {
+    if (path === 'onboarding')
+      return { email_verified: true, membership_state: null, claim_state: null, status: 'unlinked' };
+    if (method === 'POST' && path === 'registration-documents')
+      throw new Error('This file could not be safely read.');
+    return undefined;
+  });
+  render(page());
+  fireEvent.change(await screen.findByLabelText('Choose a PDF or clear photo'), {
+    target: { files: [new File(['x'], 'bad.pdf', { type: 'application/pdf' })] },
+  });
+  expect(await screen.findByText('bad.pdf')).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Replace' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove selected file' }));
+  expect(screen.queryByText('bad.pdf')).not.toBeInTheDocument();
+});

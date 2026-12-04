@@ -78,3 +78,37 @@
   margin: 0;
   accent-color: var(--brand-crimson);
 }
+/* Scannable cards: one flat surface per group, no nested boxes. */
+.account-surface {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.account-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+}
+.account-card > h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1rem;
+}
+.account-card .account-section,
+.account-card .detail-list,
+.account-card .account-form {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.account-card .reminder-toggle {
+  border: 0;
+  padding: 0;
+}
