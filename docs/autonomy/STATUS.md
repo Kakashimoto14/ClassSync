@@ -4863,3 +4863,25 @@ repository). Fixture data is invented for layout checks only; it is not Registra
 **Not verified.** Student and Teacher screens were not swept in this pass; the harness does not exercise
 real Auth, Gateway or PostgreSQL; manual screen-reader testing is open; Turnstile shows Cloudflare's
 test widget in local runs.
+
+## 2026-12-04 — M6: User Manual (untracked deliverable)
+
+`defense-kit/ClassSync-User-Manual.docx` (about 11 MB, 55 pages, 56 numbered figures). It is **not committed**:
+`defense-kit/` stays untracked by instruction.
+
+- **Content.** Cover, Contents (real Word table of contents, updated), About this manual, Getting started, Student
+  guide, Teacher guide, Administrator guide, five end-to-end workflows, Troubleshooting & FAQ, Glossary and a
+  screens-at-a-glance table. It covers the Centered Modal / Mobile 3/4 Sheet class window, Adding a Late Student,
+  Gemini Insights, "Sunday = NSTP only", the draft tabs, the eight Academic Setup tabs, Rooms, Buildings,
+  Reports with Live now, Announcements and Audit Logs. Styling follows Porcelain / Soft Rouge with callout boxes.
+- **Screenshots.** Rendered in Chrome from the current build against the stubbed harness described under
+  "M5c rendered QA", at 1280x800 (device scale 1.5) and 390x844 (scale 2). Names, rooms and counts are invented
+  sample data, and the manual says so on its cover and in a Sample data callout.
+- **Checks.** No leftover `*`, TODO, TBD, lorem or placeholder text (scanned from the file); 61 images embedded;
+  layout checked page by page from a Word PDF export. Button names, tab names and warnings were read from the
+  running UI and the source. Section 2.5 (Registration Form Scanner) describes the upload screen only.
+
+**Not verified.** The manual was not read by a Registrar or Facilities reviewer; the Gemini run, request
+approval, publish and CSV import flows are described from their buttons and source, not performed against real
+services; Profile and Account settings are reached through Search pages because institutional mode has no
+sidebar link to them.
