@@ -4552,3 +4552,40 @@ raises UnicodeDecodeError on the owner's untracked binary `docs/manuscript/Class
 Pre-existing; the file was not touched.
 
 **Next:** M2 plain-English advisor.
+
+## 4 December 2026 — Batch 1, M2: plain-English Gemini advisor
+
+Branch `feat/admin-ux-rules-gemini-and-manual`, on top of M1 (`3aec75c`).
+
+**Backend:** `ConflictPrompt.addresses` (`conflict`/`room`/`faculty`/`gap`, optional, anything else
+is a 422) says which finding a move is meant to fix. Moves are searched and ranked for that goal: a
+busy-room finding tries other rooms first, a faculty finding tries other instructors and days first.
+Gemini is now briefed for a non-technical dean, is told the goal, and is shown readable `when` text
+(`Wednesday 10:00 AM`) instead of day numbers and minutes after midnight; no faculty or section names
+are sent (still asserted by `assert_private`). `advisor.plain_text` replaces any id Gemini quotes
+with the finding title (or "this option") and cuts long advice at a sentence, never mid-word. Finding
+titles use plain names ("2 room double-bookings"). Deterministic reasons are issue-aware ("Moves the
+class to PRRC 304, so PRRC 302 has one class fewer"). Gemini remains an explainer and ranker only;
+every move still passes `_passes_validator`.
+
+**Web:** headline ("3 quick improvements found" / "All N classes are balanced" / "N conflicts need
+fixing before you publish"); one source chip (header pill for the analysis, a chip in the moves
+drawer) plus one sentence when Gemini was not used; "Why this helps" for both AI and built-in
+moves; one before → after pill (`Wed 11:30 AM · PRRC 302` becoming `Tue 11:30 AM · PRRC 304`);
+"Verified · 0 conflicts"; the "Saves a new draft" note sits once above the options instead of as a
+tail under each card; every click clears the old answer and starts a fresh attempt, with progress
+wording that changes at 8 s and 25 s (the seconds counter is `aria-hidden`). New shared
+`components/scheduling/AdviceParts.tsx` and `lib/advice-summary.ts` live in lazy chunks only;
+`ConflictDrawer` uses the same parts.
+
+**Evidence:** `ruff check services packages scripts --exclude scripts/build_manuscript_docx.py`
+clean; pytest `test_ai_review`, `test_advisor`, `test_drafts`, draft cache, gateway advisor timeout:
+76 passed (13 new advisor cases); `npm run typecheck` and `npm run lint` clean; Vitest: new
+`advice-summary.test.ts` (5) plus updated `DraftAiReview.phase-f3` (8, incl. the progress/fresh
+attempt test), `PhaseG3`, `PhaseD2`, `AdminWorkspaceV2`, `ConflictCenterPage`, `PhaseG3Reports`,
+`AdminSchedulingHome`, `GuidedStages.phase-f3`: 52 passed in the affected set. Build: main entry
+**96,676 bytes** (limit 98,000; +64 bytes vs M1, advisor strings confirmed to be in the lazy
+`SchedulingTimetable` chunk).
+
+**Not verified:** no rendered-browser check of the new cards yet (done together with M3's dialog);
+no live Gemini call; screen-reader behaviour of the progress text is untested manually.

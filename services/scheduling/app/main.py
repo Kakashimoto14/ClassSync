@@ -342,7 +342,9 @@ async def conflict_advice(draft_id: str, body: ConflictPrompt, request: Request)
         raise HTTPException(404, "Assignment is not part of this draft")
     if not any(item.id == target.offering_id for item in inputs.offerings):
         raise HTTPException(409, "Assignment offering is unavailable")
-    advice = await ai_review.conflict_review(settings, inputs, assignments, target)
+    advice = await ai_review.conflict_review(
+        settings, inputs, assignments, target, body.addresses
+    )
     log_advisor_timing("conflict", started, loaded, advice.ai)
     return advice
 

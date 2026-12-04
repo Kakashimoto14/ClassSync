@@ -264,7 +264,7 @@ describe('Gemini AI spotlight', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Run Gemini AI Campus Analysis' }));
     expect(screen.getByRole('status')).toHaveTextContent(
-      `Analyzing the campus summary of ${input.offerings!.length} offerings`,
+      `campus summary of ${input.offerings!.length} offerings`,
     );
 
     const hotspots = await screen.findByRole('article', { name: 'Conflict Hotspots' });
@@ -286,10 +286,12 @@ describe('Gemini AI spotlight', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Get AI Conflict Fixes' }));
 
     const card = await screen.findByRole('article', { name: 'Validated move 1' });
-    expect(card).toHaveTextContent('Addresses 1 × room overlap');
-    expect(card).toHaveTextContent('before → after');
-    expect(card).toHaveTextContent('AI rationale');
-    expect(card).toHaveTextContent('Deterministically Verified · 0 New Conflicts');
+    expect(card).toHaveTextContent('Fixes 1 × room overlap');
+    expect(card).toHaveTextContent('Before: ');
+    expect(card).toHaveTextContent('After: ');
+    expect(card).toHaveTextContent('Why this helps');
+    expect(card).toHaveTextContent('Verified · 0 conflicts');
+    expect(card).not.toHaveTextContent('Deterministically');
     expect(within(card).getByRole('button', { name: 'Apply AI Suggestion' })).toBeEnabled();
   });
 
@@ -311,7 +313,8 @@ describe('Gemini AI spotlight', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Suggest validated moves' }));
     const card = await screen.findByRole('article', { name: 'Validated move 1' });
-    expect(card).toHaveTextContent('Validator note');
+    expect(card).toHaveTextContent('Why this helps');
+    expect(card).not.toHaveTextContent('AI rationale');
     expect(within(card).queryByRole('button', { name: 'Apply AI Suggestion' })).toBeNull();
     expect(within(card).getByRole('button', { name: 'Apply validated move' })).toBeEnabled();
   });

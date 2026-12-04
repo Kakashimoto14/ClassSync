@@ -36,6 +36,8 @@ class Advice(BaseModel):
 
 class ConflictPrompt(BaseModel):
     assignment_id: str = Field(min_length=1, max_length=100)
+    # The kind of finding the Administrator is fixing; it decides which moves are tried first.
+    addresses: Literal["conflict", "room", "faculty", "gap"] | None = None
 
 
 class ConflictSuggestion(BaseModel):
@@ -94,6 +96,30 @@ class ProviderRejected(Exception):
 
 def fallback(reason_code: str) -> AIRun:
     return AIRun(source="deterministic", reason_code=reason_code)
+
+
+INTERNAL_ID = re.compile(r"\b(?:option|conflict|room|faculty|gap)-\d+\b", re.IGNORECASE)
+SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
+
+
+def plain_text(text: str, replacements: dict[str, str] | None = None, limit: int = 300) -> str:
+    """Advice text for a dean: no internal ids, whole sentences, bounded length.
+
+    `replacements` maps an id Gemini may have quoted to the title the Administrator sees.
+    """
+    value = " ".join(text.split())
+    for key, title in (replacements or {}).items():
+        value = re.sub(rf"\b{re.escape(key)}\b", title, value, flags=re.IGNORECASE)
+    value = INTERNAL_ID.sub("this option", value)
+    value = re.sub(r"\(\s*\)|\[\s*\]", "", value)
+    value = " ".join(value.split())
+    if len(value) <= limit:
+        return value
+    ends = [m.end() for m in SENTENCE_END.finditer(value) if m.end() <= limit]
+    if ends:
+        return value[: ends[-1]]
+    cut = value[:limit].rsplit(" ", 1)[0].rstrip(",;:- ")
+    return cut + "…"
 
 
 class _Observation(BaseModel):
@@ -178,6 +204,7 @@ async def _advise(
     shape: Literal["conflict", "health"],
     option_assignments: dict[str, Assignment] | None = None,
     finding_ids: set[str] | None = None,
+    finding_titles: dict[str, str] | None = None,
 ) -> Advice | ConflictAdvice:
     response_model = ConflictAdvice if shape == "conflict" else Advice
 
@@ -205,9 +232,12 @@ async def _advise(
         " with 1 to 5 items"
     )
     system = (
-        "You advise a university scheduling administrator. The administrator makes every decision. "
-        "Use only supplied facts and do not invent availability. Days are 0=Monday and times are "
-        "minutes after midnight. Reply with one JSON object and nothing else: no markdown and no "
+        "You advise a university dean who is not technical. The dean makes every decision. "
+        "Use only supplied facts and do not invent availability. Write one or two short, plain "
+        "sentences per item that say why it helps, for example 'Moves the class to a quieter "
+        "room, so the busy room frees up'. Never quote an id such as option-1 or room-2, never "
+        "write minutes after midnight or day numbers: say 'Wednesday 10:00 AM' using the "
+        "supplied 'when' text. Reply with one JSON object and nothing else: no markdown and no "
         "code fence. The object must match " + schema
     )
     payload = {
@@ -253,7 +283,7 @@ async def _advise(
                 if option is None or not item.reason.strip():
                     raise ValueError("unknown conflict option")
                 selected[item.option_id] = ConflictSuggestion(
-                    assignment=option, reason=item.reason.strip()[:240]
+                    assignment=option, reason=plain_text(item.reason, limit=240)
                 )
             return ConflictAdvice(
                 available=True,
@@ -267,7 +297,9 @@ async def _advise(
                 raise ValueError("unknown finding")
             if not item.rationale.strip():
                 raise ValueError("invalid rationale")
-            observations[item.finding_id] = item.rationale.strip()[:300]
+            observations[item.finding_id] = plain_text(
+                item.rationale, finding_titles, limit=300
+            )
         return Advice(
             available=True,
             message="Gemini notes are advisory; verify each change before saving.",

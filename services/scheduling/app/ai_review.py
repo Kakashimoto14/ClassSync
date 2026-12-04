@@ -42,6 +42,31 @@ class HealthAdvice(BaseModel):
     findings: list[Finding] = Field(default_factory=list)
 
 
+CONFLICT_NAMES = {
+    "room_overlap": ("room double-booking", "room double-bookings"),
+    "teacher_overlap": ("instructor double-booking", "instructor double-bookings"),
+    "section_overlap": ("section clash", "section clashes"),
+    "student_overlap": ("student clash", "student clashes"),
+    "unsatisfied_requirement": ("unmet requirement", "unmet requirements"),
+}
+GOALS = {
+    "room": "Free up a heavily booked room: prefer moving the class to a quieter room.",
+    "faculty": "Ease an instructor's week: prefer a different day or a lighter day for the class.",
+    "gap": "Cut the idle time between this section's classes on the same day.",
+    "conflict": "Resolve the clash with the smallest change to the week.",
+}
+
+
+def conflict_name(code, count):
+    one, many = CONFLICT_NAMES.get(code, (code.replace("_", " "),) * 2)
+    return one if count == 1 else many
+
+
+def when(day, start):
+    """`Wednesday 10:00 AM`: the only form of a time Gemini is shown or asked to use."""
+    return f"{DAYS[day]} {clock(start)}"
+
+
 def clock(minutes):
     """12-hour wall clock, e.g. 7:30 AM; ClassSync shows no 24-hour times."""
     hour = minutes // 60 % 24
@@ -129,7 +154,7 @@ def diagnostics(inputs, assignments, validation):
         add(
             "conflict",
             number,
-            f"{len(found)} × {code.replace('_', ' ')}",
+            f"{len(found)} {conflict_name(code, len(found))}",
             f"{len(set(affected))} sessions affected. Resolve before publishing.",
             affected[0] if affected else None,
             {"code": code, "count": len(found)},
@@ -149,6 +174,7 @@ def diagnostics(inputs, assignments, validation):
                 "booked_percent": percent,
                 "sessions": len(sessions),
                 "room_type": room.room_type if room else None,
+                "example_class_when": when(sessions[0].day, sessions[0].start),
             },
         )
 
@@ -168,6 +194,7 @@ def diagnostics(inputs, assignments, validation):
                 "weekly_hours": hours,
                 "median_hours": metrics["faculty_load_median_hours"],
                 "teaching_days": days,
+                "example_class_when": when(sessions[0].day, sessions[0].start),
             },
         )
 
@@ -183,7 +210,14 @@ def diagnostics(inputs, assignments, validation):
             f"{len(sessions)} classes from {clock(sessions[0].start)} to "
             f"{clock(sessions[-1].end)}.",
             sessions[-1].id,
-            {"gap_minutes": gaps[key], "span_minutes": span, "sessions": len(sessions)},
+            {
+                "gap_minutes": gaps[key],
+                "span_minutes": span,
+                "sessions": len(sessions),
+                "day": DAYS[key[1]],
+                "first_class_starts": clock(sessions[0].start),
+                "last_class_ends": clock(sessions[-1].end),
+            },
         )
     return metrics, items
 
@@ -204,6 +238,7 @@ async def health_review(settings, inputs, assignments) -> HealthAdvice:
         summary_prompt(metrics, items),
         shape="health",
         finding_ids={finding.id for finding, _ in items},
+        finding_titles={finding.id: finding.title for finding, _ in items},
     )
     for finding, _ in items:
         finding.rationale = advice.observations.get(finding.id)
@@ -232,13 +267,23 @@ def _slots(inputs, target, section_days):
                 yield day, queues[day].pop(0)
 
 
-def neighbourhood_options(inputs, assignments, target):
-    """Validated single moves of one session, spread across days, rooms and instructors."""
+def neighbourhood_options(inputs, assignments, target, addresses=None):
+    """Validated single moves of one session, spread across days, rooms and instructors.
+
+    `addresses` is the kind of finding being fixed. Fixing a busy room tries other rooms first,
+    and easing an instructor tries other instructors first; otherwise the smallest change leads.
+    """
     repair = Repair(inputs, assignments)
     offering = repair.offerings[target.offering_id]
-    # The current instructor and room come first: the smallest change is listed first.
-    teachers = sorted(offering.eligible_teacher_ids, key=lambda t: (t != target.teacher_id, t))
-    rooms = sorted(offering.eligible_room_ids, key=lambda r: (r != target.room_id, r))
+    leave_room, leave_teacher = addresses == "room", addresses == "faculty"
+    teachers = sorted(
+        offering.eligible_teacher_ids,
+        key=lambda t: ((t == target.teacher_id) if leave_teacher else (t != target.teacher_id), t),
+    )
+    rooms = sorted(
+        offering.eligible_room_ids,
+        key=lambda r: ((r == target.room_id) if leave_room else (r != target.room_id), r),
+    )
     section_days = Counter(a.day for a in assignments if a.section_id == target.section_id)
     duration = target.end - target.start
     options, per_day = [], Counter()
@@ -281,6 +326,18 @@ def neighbourhood_options(inputs, assignments, target):
                 per_day[day] += 1
         if screened >= SCREEN_LIMIT:
             break
+    return rank_options(options, target, addresses)
+
+
+def rank_options(options, target, addresses):
+    """Moves that actually fix the stated problem first; the rest keep their search order."""
+    if addresses == "room":
+        return sorted(options, key=lambda move: move.room_id == target.room_id)
+    if addresses == "faculty":
+        return sorted(
+            options,
+            key=lambda move: (move.teacher_id == target.teacher_id, move.day == target.day),
+        )
     return options
 
 
@@ -294,8 +351,7 @@ def _option_facts(inputs, assignments, target, move, option_id):
     room = next((r for r in inputs.rooms if r.id == move.room_id), None)
     return {
         "option_id": option_id,
-        "day": move.day,
-        "start": move.start,
+        "when": when(move.day, move.start),
         "minutes": move.end - move.start,
         "room_type": room.room_type if room else None,
         "same_room": move.room_id == target.room_id,
@@ -311,15 +367,14 @@ def _option_facts(inputs, assignments, target, move, option_id):
     }
 
 
-def neighbourhood_prompt(inputs, assignments, target, facts):
+def neighbourhood_prompt(inputs, assignments, target, facts, addresses=None):
     offering = next(o for o in inputs.offerings if o.id == target.offering_id)
     section = [a for a in assignments if a.section_id == target.section_id]
     return {
-        "task": "Rank these already validated moves of one class for fewer idle gaps and a "
-        "balanced week.",
+        "task": "Rank these already validated moves of one class. "
+        + GOALS.get(addresses, "Aim for fewer idle gaps and a balanced week."),
         "target": {
-            "day": target.day,
-            "start": target.start,
+            "when": when(target.day, target.start),
             "minutes": target.end - target.start,
             "section_classes_that_day": sum(1 for a in section if a.day == target.day),
         },
@@ -345,16 +400,39 @@ def _passes_validator(inputs, assignments, target, suggestion: ConflictSuggestio
     return validate_timetable(inputs, [moves.get(a.id, a) for a in assignments]).valid
 
 
-def deterministic_repair(inputs, assignments, target, moves: list[Assignment], reason_code):
+def plain_reason(inputs, assignments, target, move, addresses):
+    """Why a validated move helps, in words a dean can read (no ids, no raw numbers)."""
+    rooms = {r.id: r.name for r in inputs.rooms}
+    teachers = {t.id for t in inputs.teachers}
+    new_slot = (move.day, move.start) != (target.day, target.start)
+    place = f"{DAYS[move.day]} {clock(move.start)}"
+    if addresses == "room" and move.room_id != target.room_id:
+        return (
+            f"Moves the class to {rooms.get(move.room_id, 'another room')}, so "
+            f"{rooms.get(target.room_id, 'the busy room')} has one class fewer"
+            + (f" ({place})." if new_slot else ".")
+        )
+    if addresses == "faculty" and (move.teacher_id != target.teacher_id or move.day != target.day):
+        if move.teacher_id != target.teacher_id and move.teacher_id in teachers:
+            return "Gives the class to another eligible instructor and lightens this week."
+        return f"Moves the class to {DAYS[move.day]}, which spreads the instructor's week."
+    if addresses == "gap" and new_slot:
+        change = _option_facts(inputs, assignments, target, move, "x")["section_gap_change_minutes"]
+        if change < 0:
+            return f"Moves to {place} and cuts {-change} minutes of waiting for the section."
+    if new_slot:
+        return f"Moves to {place} with no conflicts."
+    return "Keeps the time and changes the room or instructor, with no conflicts."
+
+
+def deterministic_repair(
+    inputs, assignments, target, moves: list[Assignment], reason_code, addresses=None
+):
     """Validated options without the AI: single moves first, otherwise a two-step swap."""
     suggestions = [
         ConflictSuggestion(
             assignment=move,
-            reason=(
-                f"Moves to {DAYS[move.day]} {clock(move.start)} with no hard conflicts."
-                if (move.day, move.start) != (target.day, target.start)
-                else "Keeps the time and changes the room or instructor, with no hard conflicts."
-            ),
+            reason=plain_reason(inputs, assignments, target, move, addresses),
         )
         for move in moves[:3]
     ]
@@ -388,11 +466,15 @@ def deterministic_repair(inputs, assignments, target, moves: list[Assignment], r
     )
 
 
-async def conflict_review(settings, inputs, assignments, target) -> ConflictAdvice:
-    moves = await run_in_threadpool(neighbourhood_options, inputs, assignments, target)
+async def conflict_review(
+    settings, inputs, assignments, target, addresses=None
+) -> ConflictAdvice:
+    moves = await run_in_threadpool(
+        neighbourhood_options, inputs, assignments, target, addresses
+    )
     if not moves:
         return await run_in_threadpool(
-            deterministic_repair, inputs, assignments, target, [], "no_single_move"
+            deterministic_repair, inputs, assignments, target, [], "no_single_move", addresses
         )
     option_assignments = {f"option-{index}": move for index, move in enumerate(moves, 1)}
     facts = [
@@ -401,7 +483,7 @@ async def conflict_review(settings, inputs, assignments, target) -> ConflictAdvi
     ]
     advice = await _advise(
         settings,
-        neighbourhood_prompt(inputs, assignments, target, facts),
+        neighbourhood_prompt(inputs, assignments, target, facts, addresses),
         shape="conflict",
         option_assignments=option_assignments,
     )
@@ -416,5 +498,5 @@ async def conflict_review(settings, inputs, assignments, target) -> ConflictAdvi
             return advice
         reason_code = "failed_validation"
     return await run_in_threadpool(
-        deterministic_repair, inputs, assignments, target, moves, reason_code
+        deterministic_repair, inputs, assignments, target, moves, reason_code, addresses
     )

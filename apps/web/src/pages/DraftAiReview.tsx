@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, ShieldCheck } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { MetricStrip } from '../components/workspace/MetricStrip';
 import { SlideOverDrawer } from '../components/workspace/SlideOverDrawer';
 import { Button } from '../components/ui/Button';
-import { StatusBadge } from '../components/ui/StatusBadge';
 import { FailureBanner } from '../components/ui/AlertBanner';
+import { BeforeAfter, SourceChip, VerifiedBadge } from '../components/scheduling/AdviceParts';
 import { useFailure } from '../lib/failure';
+import { useElapsedSeconds } from '../lib/use-elapsed';
+import { analysisHeadline, moveRows, progressText } from '../lib/advice-summary';
 import {
   requestDraftAdvice,
   saveDraftRevision,
+  type AdviceIssue,
   type AiRun,
   type Assignment,
   type DraftDetail,
@@ -22,8 +25,6 @@ import {
   draftPath,
   nextRevisionTitle,
   readableText,
-  roomLabel,
-  slotLabel,
 } from '../lib/scheduling-labels';
 import { AiSpotlight } from './AiSpotlight';
 
@@ -61,47 +62,6 @@ const INSIGHTS = [
   },
 ];
 
-const REASONS: Record<string, string> = {
-  not_configured: 'Gemini is not configured on the server.',
-  invalid_model: 'The configured Gemini model name is not valid.',
-  provider_timeout: 'Gemini did not answer in time.',
-  provider_http_429: 'Gemini is rate limited right now.',
-  provider_quota_exhausted: 'The Gemini quota is exhausted for now.',
-  provider_key_invalid: 'Gemini rejected the server API key.',
-  provider_key_restricted: 'The Gemini API key is restricted from this server.',
-  provider_permission_denied: 'The Gemini API key lacks permission for this model.',
-  provider_model_not_found: 'The configured Gemini model was not found.',
-  provider_precondition_failed: 'Gemini is not available for this project or region.',
-  provider_invalid_argument: 'Gemini rejected the request format.',
-  provider_unavailable: 'Gemini could not be reached.',
-  invalid_response: 'Gemini’s answer did not match the validated options.',
-  failed_validation: 'Gemini’s move failed validation and was discarded.',
-  no_single_move: 'No single move exists, so a two-step search was used.',
-};
-function fallbackReason(code: string | null | undefined) {
-  if (code && REASONS[code]) return REASONS[code];
-  if (code?.startsWith('provider_http_'))
-    return `Gemini refused the request (HTTP ${code.slice('provider_http_'.length)}).`;
-  return 'Gemini was not used.';
-}
-
-/** Which system produced the result: the evidence shown to the Administrator. */
-function RunBadge({ run }: { run: AiRun }) {
-  const gemini = run.source === 'gemini';
-  return (
-    <p className="ai-run">
-      <StatusBadge tone={gemini ? 'info' : 'neutral'}>
-        {gemini ? 'AI-Analyzed' : 'Deterministic Fallback'}
-      </StatusBadge>
-      <span>
-        {gemini
-          ? `${run.model} · ${((run.latency_ms ?? 0) / 1000).toFixed(1)} s`
-          : fallbackReason(run.reason_code)}
-      </span>
-    </p>
-  );
-}
-
 function StatusPill({ run }: { run: AiRun | null }) {
   if (!run) return <span className="ai-pill">Gemini + Validator</span>;
   const live = run.source === 'gemini';
@@ -136,9 +96,8 @@ export function DraftAiReview({
   const [targetId, setTargetId] = useState('');
   const [error, setError] = useFailure();
   const running = useRef(false);
+  const elapsed = useElapsedSeconds(busy === 'health' || busy === 'conflict');
   const readable = (text: string) => readableText(text, assignments, input);
-  const teacherName = (id: string) =>
-    input.teachers?.find((teacher) => teacher.id === id)?.name ?? 'Unknown instructor';
 
   const searchable = useMemo(
     () =>
@@ -176,7 +135,7 @@ export function DraftAiReview({
       setBusy(null);
     }
   }
-  async function fetchMoves(id: string, issue: string) {
+  async function fetchMoves(id: string, issue: string, addresses?: AdviceIssue) {
     const found = assignments.find((item) => item.id === id);
     if (!found) return;
     setTargetId(id);
@@ -185,21 +144,27 @@ export function DraftAiReview({
     setMoves(null);
     setMoves({
       target: found,
-      advice: await requestDraftAdvice(draft.id, 'conflict', { assignment_id: id }),
+      advice: await requestDraftAdvice(
+        draft.id,
+        'conflict',
+        addresses ? { assignment_id: id, addresses } : { assignment_id: id },
+      ),
     });
   }
   const analyze = () =>
     run('health', async () => {
       setClear(false);
+      // Every click is a fresh attempt: the previous answer is cleared so it cannot pass for this one.
+      setAnalysis(null);
       const result = await requestDraftAdvice(draft.id, 'health', undefined);
       setAnalysis(result);
       if (focus !== 'conflicts') return;
       const first = result.findings.find((f) => f.kind === 'conflict' && f.assignment_id);
-      if (first) await fetchMoves(first.assignment_id!, first.title);
+      if (first) await fetchMoves(first.assignment_id!, first.title, 'conflict');
       else setClear(true);
     });
-  const suggest = (id: string, issue = 'A class you selected to move') =>
-    run('conflict', () => fetchMoves(id, issue));
+  const suggest = (id: string, issue = 'A class you selected to move', addresses?: AdviceIssue) =>
+    run('conflict', () => fetchMoves(id, issue, addresses));
   // "Run" pressed on another page arrives here and starts the analysis once.
   const requested = !!(location.state as { runAi?: boolean } | null)?.runAi;
   useEffect(() => {
@@ -225,17 +190,6 @@ export function DraftAiReview({
       navigate(draftPath(saved.id, 'academic'));
     });
 
-  function changes(move: Assignment) {
-    const before = assignments.find((item) => item.id === move.id);
-    if (!before) return [];
-    return (
-      [
-        ['Time', slotLabel(before), slotLabel(move)],
-        ['Room', roomLabel(before.room_id, input), roomLabel(move.room_id, input)],
-        ['Instructor', teacherName(before.teacher_id), teacherName(move.teacher_id)],
-      ] as const
-    ).filter(([, from, to]) => from !== to);
-  }
   const metrics = analysis
     ? [
         { label: 'Sessions', value: analysis.metrics.sessions },
@@ -262,7 +216,7 @@ export function DraftAiReview({
           variant="ghost"
           disabled={busy !== null}
           aria-label={`Find a better slot: ${finding.title}`}
-          onClick={() => void suggest(finding.assignment_id!, finding.title)}
+          onClick={() => void suggest(finding.assignment_id!, finding.title, finding.kind as AdviceIssue)}
         >
           Find a better slot <ArrowRight size={14} aria-hidden="true" />
         </Button>
@@ -293,9 +247,10 @@ export function DraftAiReview({
       {(busy === 'health' || busy === 'conflict') && (
         <div className="ai-scan" role="status">
           <span className="ai-scan__track" aria-hidden="true" />
-          {busy === 'health'
-            ? `Analyzing the campus summary of ${offerings} ${offerings === 1 ? 'offering' : 'offerings'}…`
-            : 'Checking candidate moves against every scheduling rule…'}
+          {progressText(busy, elapsed, offerings)}
+          <span className="ai-scan__time" data-numeric aria-hidden="true">
+            {elapsed} s
+          </span>
         </div>
       )}
       {clear && (
@@ -307,7 +262,8 @@ export function DraftAiReview({
 
       {analysis && (
         <section className="ai-block" aria-label="Whole-draft analysis">
-          <RunBadge run={analysis.ai} />
+          <h3 className="ai-headline">{analysisHeadline(analysis)}</h3>
+          <SourceChip run={analysis.ai} chip={false} />
           <MetricStrip label="Campus summary" items={metrics} />
           <div className="ai-insights">
             {INSIGHTS.map((group) => {
@@ -410,62 +366,62 @@ export function DraftAiReview({
             setMoves(null);
           }}
         >
-          {!moves && <p role="status">Checking candidate moves against every scheduling rule…</p>}
-      {moves && (
-        <section className="ai-block" aria-label="Suggested moves">
-          <h3>{assignmentLabel(moves.target, input)}</h3>
-          <RunBadge run={moves.advice.ai} />
-          <p role="status">{readable(moves.advice.message)}</p>
-          <div className="ai-moves">
-            {moves.advice.suggestions.map((suggestion, index) => (
-              <article
-                key={`${suggestion.assignment.id}-${index}`}
-                aria-label={`Validated move ${index + 1}`}
-              >
-                <p className="ai-moves__issue">
-                  <span>Addresses</span> {readable(addressed)}
-                </p>
-                {[
-                  suggestion.assignment,
-                  ...(suggestion.also_moves ? [suggestion.also_moves] : []),
-                ].map((move) => (
-                  <dl className="ai-diff" key={move.id}>
-                    <dt className="visually-hidden">Class</dt>
-                    <dd className="ai-diff__class">
-                      {input.offerings?.find((item) => item.id === move.offering_id)?.subject_name}
-                    </dd>
-                    {changes(move).map(([kind, from, to]) => (
-                      <div key={kind}>
-                        <dt>{kind}: before → after</dt>
-                        <dd>
-                          <span className="ai-diff__from">{from}</span>
-                          {' → '}
-                          <span className="ai-diff__to">{to}</span>
-                        </dd>
+          {!moves && (
+            <p role="status">
+              {progressText('conflict', elapsed, offerings)}
+              <span data-numeric aria-hidden="true"> {elapsed} s</span>
+            </p>
+          )}
+          {moves && (
+            <section className="ai-block" aria-label="Suggested moves">
+              <h3>{assignmentLabel(moves.target, input)}</h3>
+              <SourceChip run={moves.advice.ai} ranked />
+              {moves.advice.suggestions.length === 0 && (
+                <p role="status">{readable(moves.advice.message)}</p>
+              )}
+              {moves.advice.suggestions.length > 0 && (
+                <p className="muted">Applying a move saves a new draft. Nothing is published.</p>
+              )}
+              <div className="ai-moves">
+                {moves.advice.suggestions.map((suggestion, index) => (
+                  <article
+                    key={`${suggestion.assignment.id}-${index}`}
+                    aria-label={`Validated move ${index + 1}`}
+                  >
+                    <p className="ai-moves__issue">
+                      <span>Fixes</span> {readable(addressed)}
+                    </p>
+                    {[
+                      suggestion.assignment,
+                      ...(suggestion.also_moves ? [suggestion.also_moves] : []),
+                    ].map((move) => (
+                      <div className="ai-move" key={move.id}>
+                        <p className="ai-move__class">
+                          {input.offerings?.find((item) => item.id === move.offering_id)?.subject_name}
+                        </p>
+                        {moveRows(move, assignments, input).map((row) => (
+                          <BeforeAfter key={row.label} row={row} />
+                        ))}
                       </div>
                     ))}
-                  </dl>
+                    <p className="advice-why">
+                      <strong>Why this helps</strong>
+                      <span>{readable(suggestion.reason)}</span>
+                    </p>
+                    <VerifiedBadge />
+                    <Button
+                      variant="secondary"
+                      loading={busy === 'apply'}
+                      disabled={busy !== null}
+                      onClick={() => void apply(suggestion)}
+                    >
+                      {byGemini ? 'Apply AI Suggestion' : 'Apply validated move'}
+                    </Button>
+                  </article>
                 ))}
-                <p className="ai-diff__why">{byGemini ? 'AI rationale' : 'Validator note'}</p>
-                <p className="ai-rationale">{readable(suggestion.reason)}</p>
-                <p className="ai-valid">
-                  <ShieldCheck size={15} aria-hidden="true" />
-                  Deterministically Verified · 0 New Conflicts
-                </p>
-                <Button
-                  variant="secondary"
-                  loading={busy === 'apply'}
-                  disabled={busy !== null}
-                  onClick={() => void apply(suggestion)}
-                >
-                  {byGemini ? 'Apply AI Suggestion' : 'Apply validated move'}
-                </Button>
-                <p className="muted">Saves a new draft. Nothing is published.</p>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
+              </div>
+            </section>
+          )}
         </SlideOverDrawer>
       )}
     </section>

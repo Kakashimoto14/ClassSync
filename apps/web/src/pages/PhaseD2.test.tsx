@@ -29,6 +29,7 @@ vi.mock('../lib/calendar-ics', () => ({ exportSchedule: fixture.exportSchedule }
 
 import * as api from '../lib/scheduling-api';
 import { schedulableRooms } from '../lib/facility-issues';
+import { slotLabel } from '../lib/scheduling-labels';
 import { SavedDraftDetailPage } from './SchedulingDraftPages';
 import { SchedulingTimetable } from './SchedulingTimetable';
 import { ClassroomRequestsPage } from './ClassroomRequestsPage';
@@ -197,12 +198,14 @@ describe('timetables and drafts', () => {
       within(screen.getByRole('list', { name: 'Matching classes' })).getAllByRole('button')[0],
     );
     fireEvent.click(screen.getByRole('button', { name: 'Suggest validated moves' }));
-    // Before and after are styled apart (Pass G3) inside one definition.
-    expect(
-      await screen.findByText(
-        (_, node) => node?.tagName === 'DD' && node.textContent === `${room.name} → ${otherRoom.name}`,
-      ),
-    ).toBeInTheDocument();
+    // Before and after are one pill: `Mon 8:00 AM · Room A` becoming `Mon 8:00 AM · Room B`.
+    const pill = await screen.findByText(
+      (_, node) =>
+        node?.className === 'advice-change__pill' &&
+        !!node.textContent?.includes(`Before: ${slotLabel(assignments[0])} · ${room.name}`) &&
+        !!node.textContent?.includes(`After: ${slotLabel(assignments[0])} · ${otherRoom.name}`),
+    );
+    expect(pill).toBeInTheDocument();
     expect(document.body.textContent).not.toContain(`Move ${uuid(1)}`);
   });
 

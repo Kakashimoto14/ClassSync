@@ -123,6 +123,8 @@ export interface AiRun {
   latency_ms?: number | null;
   reason_code?: string | null;
 }
+/** The kind of finding a move is meant to fix: it decides which moves are tried first. */
+export type AdviceIssue = 'conflict' | 'room' | 'faculty' | 'gap';
 export interface MoveSuggestion {
   assignment: Assignment;
   reason: string;
@@ -157,12 +159,12 @@ export function requestDraftAdvice(
 export function requestDraftAdvice(
   id: string,
   kind: 'conflict',
-  body: { assignment_id: string },
+  body: { assignment_id: string; addresses?: AdviceIssue },
 ): Promise<MoveAdvice>;
 export function requestDraftAdvice(
   id: string,
   kind: 'health' | 'conflict',
-  body?: { assignment_id: string },
+  body?: { assignment_id: string; addresses?: AdviceIssue },
 ) {
   return request<never>(`drafts/${encodeURIComponent(id)}/advisor/${kind}`, body ?? {}, {
     timeout: ADVICE_TIMEOUT_MS,
