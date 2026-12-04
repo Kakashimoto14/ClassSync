@@ -194,3 +194,29 @@ it('re-renders from cache with no skeleton after switching away, while revalidat
   await waitFor(() => expect(academic.checkAcademicReadiness).toHaveBeenCalledTimes(2));
   expect(academic.listAcademicPeriods).not.toHaveBeenCalled();
 });
+
+it('reflects a published revision in the setup journey even when records changed since the last draft', async () => {
+  vi.mocked(timetableRequest).mockResolvedValue({ periods: [{ id: 'p', title: 'Sample period', revision: 2 }] });
+  // The newest draft was built on an older academic revision, so it no longer looks "current".
+  vi.mocked(scheduling.listSchedulingDrafts).mockResolvedValue({
+    drafts: [
+      {
+        id: 'd1', period_id: 'p', title: 'Draft', created_at: '2026-11-01T00:00:00Z',
+        data_version: 'academic:p:revision:1', validated: true,
+      },
+    ],
+    has_more: false,
+    limit: 25,
+    offset: 0,
+  } as never);
+  render(
+    <MemoryRouter>
+      <AdminSchedulingHome />
+    </MemoryRouter>,
+  );
+  const journey = await screen.findByRole('list', { name: 'Administrator setup journey' });
+  const steps = within(journey).getAllByRole('listitem');
+  expect(within(steps[2]).getByText('Done')).toBeInTheDocument();
+  expect(within(steps[3]).getByText('Live · Rev 2')).toBeInTheDocument();
+  expect(within(steps[3]).queryByText('Next')).not.toBeInTheDocument();
+});

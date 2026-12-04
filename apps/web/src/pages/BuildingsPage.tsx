@@ -1,4 +1,5 @@
 import { isoTime12h } from '../lib/time-format';
+import { floorLabel } from '../lib/room-labels';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -232,7 +233,7 @@ export function BuildingsPage({ detail = false }: { detail?: boolean }) {
         {confirmDialog}
         <PageHeader
           title="Buildings"
-          meta={<span>Supplied campus inventory. Physical condition is not verified.</span>}
+          meta={<span>Supplied campus inventory ({schedulableTotal.length} schedulable rooms). A term’s Room Directory lists only the rooms that term publishes. Physical condition is not verified.</span>}
         />
         {readFailure}
         <div className="segmented" role="group" aria-label="Space directory">
@@ -295,7 +296,7 @@ export function BuildingsPage({ detail = false }: { detail?: boolean }) {
             columns={[
               { header: 'Space', cell: (room) => <span className="cell-title">{room.name}</span> },
               { header: 'Building', cell: (room) => <span>{room.building}</span> },
-              { header: 'Floor', cell: (room) => <span>{room.floor ?? 'Not recorded'}</span> },
+              { header: 'Floor', cell: (room) => <span>{room.floor ? floorLabel(room.floor) : 'Not recorded'}</span> },
             ]}
           />
         )}
@@ -434,7 +435,7 @@ export function BuildingsPage({ detail = false }: { detail?: boolean }) {
                 scroll
                 columns={[
                   { header: 'Room', cell: (room) => <span className="cell-title">{room.name}</span> },
-                  { header: 'Floor', cell: (room) => <span>{room.floor ?? 'Not recorded'}</span> },
+                  { header: 'Floor', cell: (room) => <span>{room.floor ? floorLabel(room.floor) : 'Not recorded'}</span> },
                   {
                     header: 'Active restrictions',
                     numeric: true,

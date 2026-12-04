@@ -4801,3 +4801,39 @@ load). 31 related files run together: 391/392 passed before that fix, and the fi
 
 **Not verified.** Rendered-browser check pending (after M5c). Gateway/API delete of the operating
 rules record is still allowed by the server.
+
+
+## 2026-12-04 — M5c: campus labels, Live now tab, announcements, audit, journey and profile polish
+
+On top of M5b (`a858cef`). Frontend only: no API, schema or migration change.
+
+- **Campus.** `lib/room-labels.ts` (`roomTypeLabel`, `floorLabel`) is used by the room checker, Rooms
+  directories, Buildings and the student/teacher room pages: "Floor 1" instead of "Floor Floor 1" and
+  room types in words (`lecture_classroom` -> "Lecture Classroom"). The 40 vs 41 room difference is
+  explained, not altered: the Admin Rooms KPI hint names the supplied CdM inventory count, and
+  Buildings says a term's Room Directory lists only the rooms that term publishes.
+- **Insights.** Room Utilization is now the `Live now` tab of Reports (`?tab=live`; the old
+  Room Utilization address opens on it and no longer has its own sidebar entry). Report tables and
+  KPI values use thousands separators.
+- **Communication.** Announcements: Create and Refresh sit together in the header, with an empty
+  state for administrators.
+- **System.** Publication audit is titled "Audit Logs", opens on the active period (no blank
+  choice) and the technical PostgreSQL note was replaced by a plain-language one.
+- **Dashboard journey.** "Generate schedule" is done once a draft or publication exists; "Publish &
+  access" reads `Live · Rev N` when a timetable is published.
+- **Settings / Profile.** Profile shows the identity details and the account-name form; Settings
+  holds Password and sign-in, the display note, the schedule link and the one Pause motion choice.
+
+**Evidence.** `npm run lint` and `tsc --noEmit` clean. Build main entry **97,888 bytes** (limit
+98,000). `npm audit --audit-level=low`: 0 vulnerabilities. Tests added/updated: Reports tabs and old
+address, thousands separators, announcements header and empty state, audit default period, journey
+label, profile vs settings split (`AccountProfilePage`), Audit Logs title (`NoDeadEnds`). Targeted
+files run: `AccountProfilePage`, `AdminSchedulingHome`, `AnnouncementsPage`, `PhaseG3Reports`,
+`PublicationAuditPage`, `NoDeadEnds`, `route-config`, `StudentRooms`, `AppShell.phase-d`,
+`AdminOperations`, `PhaseG3`, `phase-f3-routes`, `SchedulingRulesPage`, `cdm-room-inventory`,
+`DraftAiReview.phase-f3`: passed. `RoomNavigation` timed out twice when run in parallel with them
+(load, first test over 5 s) and passes 28/28 alone. Full Vitest and pytest are left to CI on PR #8.
+
+**Not verified.** Rendered-browser check at 1440x900, 1280x720 and 390x844 is still to be done; the
+mobile bottom-navigation active tab on Published Timetables is unconfirmed; manual screen-reader
+testing is open.

@@ -12,6 +12,7 @@ import './admin-operations.css';
 import { useAppQueryClient, useAuthorityKey } from '../lib/app-query';
 import { publishedListQuery } from '../lib/use-schedule-workspace';
 import { periodsStaleTime } from '../lib/app-query';
+import { pickPeriod, setActivePeriod } from '../lib/active-period';
 
 const HISTORY_PAGE_SIZE = 50;
 
@@ -74,7 +75,11 @@ export function PublicationAuditPage() {
         staleTime: periodsStaleTime,
         retry: false,
       })
-      .then((v) => setPeriods(v.periods))
+      .then((v) => {
+        setPeriods(v.periods);
+        // Start on the Active Academic Period (or the first listed) instead of a blank picker.
+        setPeriod((current) => current || pickPeriod(v.periods.map((p) => p.id), '', v.periods[0]?.id ?? ''));
+      })
       .catch((e) => setPeriodsError(e.message));
     // The cache client and identity are stable for a mounted page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -138,7 +143,7 @@ export function PublicationAuditPage() {
   return (
     <div className="admin-ops">
       <PageHeader
-        title={schedulingSandboxEnabled ? 'Preview publication history' : 'Administrator activity'}
+        title={schedulingSandboxEnabled ? 'Preview publication history' : 'Audit Logs'}
       />
       <CommandBar label="Activity filters">
         <CommandField label="Academic period" wide>
@@ -147,9 +152,10 @@ export function PublicationAuditPage() {
             onChange={(e) => {
               setHistoryOffset(0);
               setPeriod(e.target.value);
+              if (e.target.value) setActivePeriod(e.target.value);
             }}
           >
-            <option value="">Choose a period</option>
+            {!period && <option value="">Choose a period</option>}
             {periods.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.title}
@@ -243,7 +249,7 @@ export function PublicationAuditPage() {
       <p className="muted">
         {schedulingSandboxEnabled
           ? 'Preview mode shows publication history only; it is not an authoritative activity audit.'
-          : 'Events are recorded by PostgreSQL and contain event metadata only, not academic record payloads.'}
+          : 'Each entry records who did what and when. It never includes the academic records themselves.'}
       </p>
     </div>
   );

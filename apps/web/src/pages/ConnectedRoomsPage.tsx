@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { floorLabel } from '../lib/room-labels';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useScheduleWorkspace } from '../lib/use-schedule-workspace';
 import { usePublishedRoomDirectory } from '../lib/use-published-room-directory';
@@ -130,7 +131,7 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
               <h2>Location and facilities</h2>
               <p>
                 {room.building || 'Building unavailable'}
-                {room.floor ? ` · Floor ${room.floor}` : ''}
+                {room.floor ? ` · ${floorLabel(room.floor)}` : ''}
               </p>
               {room.location && <p>{room.location}</p>}
               <p>

@@ -651,8 +651,6 @@ export const routeDefinitions = [
     title: 'Room Utilization',
     description: 'Review scheduled classroom usage patterns.',
     kind: 'reports',
-    navigationGroup: 'Insights',
-    navigationLabel: 'Room Utilization',
     icon: FileBarChart,
   }),
   make({

@@ -45,14 +45,15 @@ beforeEach(() => {
 
 it('loads period activity from the connected audit endpoint without exposing payloads', async () => {
   render(<PublicationAuditPage />);
-  fireEvent.change(await screen.findByLabelText('Academic period'), {
-    target: { value: 'period-1' },
-  });
+  // It opens on a period by itself: no blank "Choose a period" step.
   expect(await screen.findByText('Schedule draft saved')).toBeInTheDocument();
+  expect(screen.getByLabelText('Academic period')).toHaveValue('period-1');
+  expect(screen.getByRole('heading', { name: 'Audit Logs', level: 1 })).toBeInTheDocument();
   expect(await screen.findByText('Timetable published')).toBeInTheDocument();
   expect(source.timetable).toHaveBeenCalledWith('audit/period-1');
   expect(screen.queryByText('opaque-reference')).not.toBeInTheDocument();
-  expect(screen.getByText(/metadata only, not academic record payloads/)).toBeInTheDocument();
+  expect(screen.getByText(/who did what and when/)).toBeInTheDocument();
+  expect(screen.queryByText(/PostgreSQL/)).not.toBeInTheDocument();
 });
 
 it('paginates bounded preview publication history', async () => {

@@ -1,4 +1,5 @@
 import { formatTime12h } from '../../lib/time-format';
+import { floorLabel } from '../../lib/room-labels';
 import { useState, type FormEvent } from 'react';
 import { Button } from '../ui/Button';
 import { institutionalRequest } from '../../lib/institutional-api';
@@ -142,7 +143,7 @@ export function RoomSlotChecker({
                 <strong>{room.name}</strong>
                 <span>
                   {room.building ?? 'Building unavailable'}
-                  {room.floor ? ` · Floor ${room.floor}` : ''}
+                  {room.floor ? ` · ${floorLabel(room.floor)}` : ''}
                 </span>
                 <span className="room-slot__state">{label[room.occupancy]}</span>
               </li>
