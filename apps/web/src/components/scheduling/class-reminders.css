@@ -110,7 +110,7 @@
   background: var(--surface-canvas);
   color: var(--ink-secondary);
 }
-.reminder-toggle label {
+.reminder-toggle__title {
   font-weight: 600;
   font-size: 0.9375rem;
 }
@@ -119,15 +119,53 @@
   color: var(--ink-muted);
   font-size: 0.8125rem;
 }
-.reminder-toggle input[type='checkbox'] {
-  width: 44px;
+/* A pill switch: a button with role=switch, 44px wide hit area, state shown by position and tone. */
+.pill-switch {
+  position: relative;
+  width: 48px;
   height: 28px;
   min-height: 28px;
-  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border-control);
+  border-radius: 999px;
+  background: var(--surface-subtle);
   cursor: pointer;
-  accent-color: var(--ink-secondary);
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
-.reminder-toggle input:focus-visible {
+.pill-switch::after {
+  content: '';
+  position: absolute;
+  inset: -8px -2px;
+}
+.pill-switch__thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface-primary);
+  box-shadow: 0 1px 3px rgb(24 24 27 / 30%);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.pill-switch[aria-checked='true'] {
+  border-color: var(--status-success-ink);
+  background: var(--status-success-ink);
+}
+.pill-switch[aria-checked='true'] .pill-switch__thumb {
+  transform: translateX(20px);
+}
+.pill-switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.pill-switch:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill-switch,
+  .pill-switch__thumb {
+    transition: none;
+  }
 }

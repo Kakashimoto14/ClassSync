@@ -11,6 +11,7 @@ import {
   REMINDER_LEAD_MINUTES,
 } from '../../lib/class-reminders';
 import { schedulingSandboxEnabled } from '../../lib/scheduling-api';
+import { roomBadge } from '../../lib/teacher-load';
 import { ClassSessionDetails } from './ClassSessionDetails';
 import { EmptyStateCard } from '../ui/EmptyStateCard';
 import { ClassSyncSkeleton } from '../loading/ClassSyncLoading';
@@ -31,8 +32,7 @@ function useReminderSchedule(role: Role) {
   return { w, records };
 }
 
-const place = (room: CalendarOccurrence['room']) =>
-  [room.name, room.floor].filter(Boolean).join(' · ');
+const place = (room: CalendarOccurrence['room']) => roomBadge(room);
 
 /** A quiet pill on Home when a class starts within 30 minutes. Renders nothing otherwise. */
 export function ReminderBanner({ role }: { role: Role }) {
@@ -76,7 +76,7 @@ export function UpcomingRemindersCard({ role }: { role: Role }) {
             <li key={entry.item.id}>
               <button type="button" className="reminder-row" onClick={() => setSelected(entry.item)}>
                 <span className={`reminder-badge${entry.urgent ? ' is-soon' : ''}`} data-numeric="">
-                  {entry.label}
+                  {role === 'teacher' ? entry.label.replace(/^Starting in /, 'In ') : entry.label}
                 </span>
                 <strong>{entry.item.subject.name}</strong>
                 <span className="reminder-place">
@@ -115,7 +115,9 @@ export function ReminderAlertsToggle({ role }: { role: Role }) {
       ? 'This browser does not support alerts. The in-app reminder still shows.'
       : alerts.support === 'denied'
         ? 'Alerts are blocked for this site. Allow them in your browser settings to turn this on.'
-        : 'Works only while ClassSync is open in this tab. Nothing is sent from a server.';
+        : role === 'teacher'
+          ? 'In-browser alert while ClassSync is open.'
+          : 'Works only while ClassSync is open in this tab. Nothing is sent from a server.';
   const blocked = alerts.support === 'unsupported' || alerts.support === 'denied';
   return (
     <div className="reminder-toggle">
@@ -123,20 +125,23 @@ export function ReminderAlertsToggle({ role }: { role: Role }) {
         {alerts.enabled ? <BellRing size={18} /> : <BellOff size={18} />}
       </span>
       <div>
-        <label htmlFor={`reminder-alerts-${role}`}>
+        <span id={`reminder-alerts-label-${role}`} className="reminder-toggle__title">
           Class reminder alerts ({REMINDER_LEAD_MINUTES} min before)
-        </label>
+        </span>
         <p id={`reminder-alerts-note-${role}`}>{note}</p>
       </div>
-      <input
-        id={`reminder-alerts-${role}`}
-        type="checkbox"
+      <button
+        type="button"
         role="switch"
-        checked={alerts.enabled}
-        disabled={blocked}
+        className="pill-switch"
+        aria-checked={alerts.enabled}
+        aria-labelledby={`reminder-alerts-label-${role}`}
         aria-describedby={`reminder-alerts-note-${role}`}
-        onChange={(event) => (event.target.checked ? void alerts.turnOn() : alerts.turnOff())}
-      />
+        disabled={blocked}
+        onClick={() => (alerts.enabled ? alerts.turnOff() : void alerts.turnOn())}
+      >
+        <span className="pill-switch__thumb" aria-hidden="true" />
+      </button>
     </div>
   );
 }

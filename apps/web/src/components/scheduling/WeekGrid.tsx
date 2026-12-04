@@ -281,7 +281,12 @@ export function WeekGrid({
   actions,
   clock = clockLabel,
   showSunday = false,
+  view: controlledView,
+  hideBar = false,
 }: {
+  /** Controlled view; the page then owns the toggle and passes `hideBar`. */
+  view?: WeekView;
+  hideBar?: boolean;
   /** Time format; 24-hour by default. */
   clock?: Clock;
   entries: WeekEntry[];
@@ -297,7 +302,8 @@ export function WeekGrid({
   /** Show the Sunday column when Sunday has a teaching window. */
   showSunday?: boolean;
 }) {
-  const [view, setView] = useState<WeekView>(defaultWeekView);
+  const [ownView, setView] = useState<WeekView>(defaultWeekView);
+  const view = controlledView ?? ownView;
   const groups =
     agendaGroups ??
     DAY_NAMES.map((_, day) => ({
@@ -308,6 +314,7 @@ export function WeekGrid({
   const types = [...new Map(entries.map((entry) => [entry.type, entry.typeLabel])).entries()];
   return (
     <div className="week-view">
+      {!hideBar && (
       <div className="week-view__bar">
         <div className="segmented" role="group" aria-label="Timetable view">
           {(['week', 'agenda'] as const).map((option) => (
@@ -333,6 +340,7 @@ export function WeekGrid({
         )}
         {actions}
       </div>
+      )}
       {view === 'week' ? (
         entries.length > 0 && (
           <Matrix

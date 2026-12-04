@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { floorLabel } from '../lib/room-labels';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useScheduleWorkspace } from '../lib/use-schedule-workspace';
@@ -20,8 +20,23 @@ import { useSlow } from '../lib/app-query';
 import './student-rooms.css';
 import { EmptyStateCard } from '../components/ui/EmptyStateCard';
 import { DoorOpen, CalendarX } from 'lucide-react';
+import { teacherPeriodLabel } from '../lib/teacher-load';
 
-export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; detail?: boolean }) {
+const TeacherRoomsPage = lazy(() =>
+  import('./teacher/TeacherRoomsPage').then((module) => ({ default: module.TeacherRoomsPage })),
+);
+
+export function ConnectedRoomsPage(props: { role: UserRole; detail?: boolean }) {
+  return props.role === 'teacher' && !props.detail ? (
+    <Suspense fallback={<ClassSyncSkeleton layout="rows" label="Loading rooms" />}>
+      <TeacherRoomsPage />
+    </Suspense>
+  ) : (
+    <RoomsPage {...props} />
+  );
+}
+
+function RoomsPage({ role, detail = false }: { role: UserRole; detail?: boolean }) {
   const w = useScheduleWorkspace(role, false);
   const [params, setParams] = useSearchParams();
   const [selected, select] = useState('');
@@ -88,7 +103,7 @@ export function ConnectedRoomsPage({ role, detail = false }: { role: UserRole; d
               {!w.periods.length && <option value="">No published term</option>}
               {w.periods.map((period) => (
                 <option key={period.id} value={period.id}>
-                  {period.title}
+                  {teacherPeriodLabel(period)}
                 </option>
               ))}
             </select>

@@ -1,6 +1,5 @@
 import { lazy, Suspense } from 'react';
 import type { RouteDefinition } from '../routes/route-config';
-import { PageHeader } from '../components/layout/PageHeader';
 import { ClassSyncPageLoader } from '../components/loading/ClassSyncLoading';
 
 // Nested lazy imports keep these pages' preload lists out of the main entry.
@@ -19,13 +18,6 @@ const TeacherIssueReportPage = lazy(() =>
 export function ConnectedOperationsPage({ definition }: { definition: RouteDefinition }) {
   return (
     <>
-      {/* Administrator reports and buildings render their own page header. */}
-      {definition.kind === 'report-issue' && (
-        <PageHeader
-          title={definition.title}
-          meta={<span>Reports go to an Administrator and never change a published class.</span>}
-        />
-      )}
       <Suspense fallback={<ClassSyncPageLoader label="Loading this page…" />}>
         {definition.kind === 'report-issue' ? (
           <TeacherIssueReportPage />

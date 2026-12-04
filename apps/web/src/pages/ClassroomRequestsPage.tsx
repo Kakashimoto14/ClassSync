@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Inbox, Search } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
@@ -12,7 +12,6 @@ import { PageHeader } from '../components/layout/PageHeader';
 import { CommandBar } from '../components/layout/CommandBar';
 import './triage.css';
 import { useScheduleWorkspace } from '../lib/use-schedule-workspace';
-import { periodLabel } from '../lib/workspace-context';
 import type { CalendarOccurrence } from '../lib/calendar-model';
 import { AlertBanner, FailureBanner } from '../components/ui/AlertBanner';
 import { useConfirm } from '../components/ui/ConfirmDialog';
@@ -25,6 +24,11 @@ import { useToast } from '../components/workspace/Toast';
 import { useFailure } from '../lib/failure';
 import { useFieldErrors } from '../lib/field-errors';
 import { EmptyStateCard } from '../components/ui/EmptyStateCard';
+import { teacherPeriodLabel } from '../lib/teacher-load';
+
+const TeacherRequestsView = lazy(() =>
+  import('./teacher/TeacherRequestsView').then((module) => ({ default: module.TeacherRequestsView })),
+);
 
 export interface ClassroomRequest {
   id: string;
@@ -315,29 +319,14 @@ export function ClassroomRequestsPage({
   );
   if (role === 'teacher' && !detail)
     return (
-      <section className="ws-page admin-requests triage" aria-busy={busy}>
-        <WorkspaceHeader
-          title="Classroom requests"
-          description="Your classroom change requests and the Administrator decisions on them."
-          actions={
-            <Link className="button" to="/teacher/change-requests/new">
-              New room change request
-            </Link>
-          }
-        />
-        <AdminRequestsBoard
-          viewer="teacher"
+      <Suspense fallback={<ClassSyncSkeleton layout="rows" label="Loading classroom requests" />}>
+        <TeacherRequestsView
           requests={requests}
           loadError={loadError}
-          error={error}
           notice={notice}
-          busy={busy}
-          recheck={recheck}
-          review={params.get('review') ?? ''}
           onReload={() => setReload((value) => value + 1)}
-          decide={decide}
         />
-      </section>
+      </Suspense>
     );
   if (campus && !detail && !issuesTab)
     return (
@@ -898,6 +887,7 @@ function CreateClassroomRequest() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [selected, setSelected] = useState(params.get('occurrence') ?? '');
+  const wantedRoom = params.get('room');
   const event = workspace.records.find((item) => item.id === selected);
   const eventId = event?.id;
   const eventDate = event?.date;
@@ -933,14 +923,18 @@ function CreateClassroomRequest() {
         { role: 'teacher', signal: controller.signal },
       )
         .then((value) => {
-          if (!controller.signal.aborted) setOptions(value);
+          if (controller.signal.aborted) return;
+          setOptions(value);
+          // A room chosen on the Rooms page is preselected when it is still free for this class.
+          if (wantedRoom && value.rooms.some((item) => item.id === wantedRoom && item.occupancy !== 'occupied'))
+            setRoom(wantedRoom);
         })
         .catch((failure) => {
           if (!controller.signal.aborted) setOptionsError(failure.message);
         });
     }
     return () => controller.abort();
-  }, [eventId, eventDate, workspace.context.period, workspace.data?.version, refreshOptions, setError]);
+  }, [eventId, eventDate, workspace.context.period, workspace.data?.version, refreshOptions, setError, wantedRoom]);
   const submit = async (submitEvent: FormEvent) => {
     submitEvent.preventDefault();
     if (!event || !options || busy) return;
@@ -1010,7 +1004,7 @@ function CreateClassroomRequest() {
             <option value="">Choose a period</option>
             {workspace.periods.map((period) => (
               <option value={period.id} key={period.id}>
-                {periodLabel(period)}
+                {teacherPeriodLabel(period)}
               </option>
             ))}
           </select>

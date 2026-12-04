@@ -145,7 +145,7 @@ it('clears the previous request list when refreshed access is denied', async () 
   );
   await screen.findByText('Invented classroom request');
   fixture.request.mockRejectedValue(new Error('Current membership required'));
-  fireEvent.click(screen.getByRole('button', { name: 'Reload requests' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await screen.findByRole('alert');
   expect(screen.queryByText('Invented classroom request')).not.toBeInTheDocument();
 });

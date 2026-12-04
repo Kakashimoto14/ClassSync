@@ -90,3 +90,10 @@
   margin: 0;
   font-size: 1rem;
 }
+
+/* Touch targets: the All / Unread switch meets 44px on a phone. */
+@media (max-width: 767px) {
+  .alerts-toolbar .segmented button {
+    min-height: 44px;
+  }
+}

@@ -159,12 +159,14 @@ export function AppShell({ children }: { children: ReactNode }) {
     )
       primaryItems.splice(3, 0, requests);
   }
+  // Teachers see every destination in labelled sections, never a one-item accordion.
+  const sectioned = role === 'teacher';
   const secondaryGroups = groups
     .map((group) => ({
       ...group,
       items: group.items.filter(
         (route) =>
-          !primaryItems.some((primary) => primary.id === route.id) &&
+          (sectioned || !primaryItems.some((primary) => primary.id === route.id)) &&
           route.kind !== 'settings' &&
           availableRoute(route),
       ),
@@ -220,7 +222,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const owner = navigationOwner(location.pathname);
   // Top-level sidebar destinations need no breadcrumb; every nested page gets one.
-  const trail = primaryItems.some((item) => item.path === location.pathname)
+  const trail = (sectioned ? groups.flatMap((group) => group.items) : primaryItems).some(
+    (item) => item.path === location.pathname,
+  )
     ? []
     : navigationTrail(location.pathname);
   const mobileOwner = navigationOwner(location.pathname, true);
@@ -248,7 +252,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       </span>
     </Link>
   );
-  const secondaryNavigation = secondaryGroups.map((group) => (
+  const secondaryNavigation = secondaryGroups.map((group) =>
+    sectioned ? (
+      <div className="nav-section" role="group" aria-label={group.title} key={group.title}>
+        <p className="nav-section__title">{group.title}</p>
+        {group.items.map(destination)}
+      </div>
+    ) : (
     <details
       className={
         'nav-group' +
@@ -263,7 +273,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       </summary>
       <div>{group.items.map(destination)}</div>
     </details>
-  ));
+    ),
+  );
   const accountLinks = (
     <div className="account-links">
       {institutional && (
@@ -321,7 +332,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {rail ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
         </button>
         <nav className="sidebar-navigation" aria-label="Primary navigation">
-          <div className="primary-links">{primaryItems.map(destination)}</div>
+          <div className="primary-links">{(sectioned ? [] : primaryItems).map(destination)}</div>
           {secondaryNavigation}
         </nav>
         <div className="sidebar-user">
