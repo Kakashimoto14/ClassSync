@@ -93,3 +93,28 @@ it('explains calmly when browser alerts are unsupported or blocked', () => {
   expect(screen.getByRole('switch')).toBeDisabled();
   expect(screen.getByText(/blocked for this site/)).toBeInTheDocument();
 });
+
+it('turns Teacher reminders on and off with an accessible pill switch', async () => {
+  workspace.records = [];
+  vi.stubGlobal('Notification', { permission: 'granted', requestPermission: vi.fn() });
+  render(<ReminderAlertsToggle role="teacher" />);
+  const toggle = screen.getByRole('switch', { name: 'Class reminder alerts (15 min before)' });
+  expect(toggle.tagName).toBe('BUTTON');
+  expect(toggle).toHaveAttribute('aria-checked', 'false');
+  expect(screen.getByText('In-browser alert while ClassSync is open.')).toBeInTheDocument();
+  fireEvent.click(toggle);
+  await vi.waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'true'));
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute('aria-checked', 'false');
+});
+
+it('shows a countdown pill and a clean room badge on Teacher upcoming classes', () => {
+  workspace.records = [item('a', '2026-03-02T08:20:00+08:00', '2026-03-02T09:00:00+08:00')];
+  render(
+    <MemoryRouter>
+      <UpcomingRemindersCard role="teacher" />
+    </MemoryRouter>,
+  );
+  expect(screen.getByText('In 20 min')).toBeInTheDocument();
+  expect(screen.getByText('PRRC 308 · Floor 3')).toBeInTheDocument();
+});

@@ -4885,3 +4885,30 @@ test widget in local runs.
 approval, publish and CSV import flows are described from their buttons and source, not performed against real
 services; Profile and Account settings are reached through Search pages because institutional mode has no
 sidebar link to them.
+
+## 2026-12-05 — Teacher Workspace redesign (branch `feat/teacher-workspace-redesign`)
+
+Base `1b379e4`. Redesigned the Teacher workspace as one faculty command center: sectioned sidebar
+(Workspace / Operations / Communication), five-tab mobile bar (Home, Schedule, Rooms, Requests, Alerts),
+Dashboard (3 KPIs, spotlight with the single Soft Rouge CTA, timeline, teaching load with .ics export and
+Print Load, requests/issues card), My Schedule (unified toolbar, Day/Week/Month, Grid/Agenda, filters, print
+stylesheet), Rooms (presets, type chips, no "— Draft" label), Change Requests, Report Issue (two-tab mobile
+layout, icon chips, templates), Alerts (pill `role="switch"`, countdown pills) and Announcements.
+New code is in lazy chunks (`pages/teacher/*`, `lib/teacher-load.ts`). Existing endpoints only; no new packages.
+
+Gates (run from this tree):
+- `npx eslint . --max-warnings=0`: clean. `npx tsc --noEmit`: clean.
+- Full vitest `--pool=threads`: 1604 passed, 1 failed (`PhaseG3Reports` "thousands separators", a 5 s timeout
+  under full-suite load, Admin code not touched); the file passes alone (11/11).
+- `npm run build` OK; main entry **97,837 bytes** (soft stop 98,000; CI limit 101,376; baseline ~97,379).
+- `npm audit --audit-level=low`: 0 vulnerabilities.
+- `pytest scripts/tests/test_evidence_exports.py -k traceability`: 1 passed. No traceability test names changed.
+
+Rendered QA in Chrome against the stubbed harness (synthetic data): 390x844 on all eight Teacher routes
+(no horizontal overflow, no "Draft" text, bottom nav clear, one h1 per page) and 1440x900 on Rooms, Schedule
+and Report Issue.
+
+**Not verified.** 1280x720 and the Month/Day views were not inspected; print output was not previewed;
+no live API, Auth or screen-reader testing. The old teacher branches in `RoleScheduleWorkspace.tsx` and
+`TeacherRequestsPanel.tsx` are now unrouted dead code (left to avoid churning tests); `TeacherRequestsPanel`
+shares a latent query-key collision with tab prefetch. Alerts "All / Unread" counts render without a gap.

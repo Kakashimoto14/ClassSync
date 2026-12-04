@@ -198,6 +198,8 @@ describe('week matrix and agenda', () => {
 
 describe('room discovery', () => {
   it('filters the directory and the slot results with one set of building chips', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.parse('2026-10-30T09:10:00+08:00'));
     fixture.request.mockResolvedValue({
       restrictions_checked: true,
       rooms: [
@@ -207,17 +209,20 @@ describe('room discovery', () => {
       ],
     });
     show(<ConnectedRoomsPage role="teacher" />);
+    expect(await screen.findByRole('combobox', { name: 'Building' })).toBeInTheDocument();
     expect(screen.getAllByRole('combobox', { name: 'Building' })).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Check rooms' }));
-    expect(await screen.findByText('Reserved', { selector: '.room-slot__state' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('combobox', { name: 'Building' }));
-    fireEvent.click(screen.getByRole('option', { name: 'South' }));
-    // The workspace owns the query string; the filter state lives there and shows as a chip.
-    expect(screen.getByRole('button', { name: 'Remove filter Building: South' })).toBeInTheDocument();
+    // "Free right now" runs on its own: the rooms come back marked.
+    expect(await screen.findByText('Available')).toBeInTheDocument();
+    expect(screen.getByText('Occupied')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Request Lab 3 for a class' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('room=a'),
+    );
+    fireEvent.change(screen.getByRole('combobox', { name: 'Building' }), { target: { value: 'South' } });
     expect(screen.queryByRole('heading', { name: 'Lab 3' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('status').some((node) => /0 of 2 rooms in South/.test(node.textContent ?? ''))).toBe(true);
-    expect(screen.getByText('Occupied', { selector: '.room-slot__state' })).toBeInTheDocument();
-    expect(screen.queryByText('No class', { selector: '.room-slot__state' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Room 204' })).toBeInTheDocument();
+    expect(screen.queryByText('Available')).not.toBeInTheDocument();
+    vi.useRealTimers();
   });
 });
 

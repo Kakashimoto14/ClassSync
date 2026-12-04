@@ -87,3 +87,39 @@
 .alerts-page .alerts-card > h2 {
   font-size: 1rem;
 }
+
+/* Announcements feed: one white card holds the empty state or the notices. */
+.announcements-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+  box-shadow: var(--shadow-card);
+}
+.announcements-card .notice-list {
+  display: grid;
+  gap: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+.announcements-card .announcement-card {
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: transparent;
+}
+.announcements-card .announcement-card:first-child {
+  padding-top: 0;
+}
+.announcements-card .announcement-card:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+@media (max-width: 599px) {
+  .announcements-card {
+    padding: 12px;
+  }
+}

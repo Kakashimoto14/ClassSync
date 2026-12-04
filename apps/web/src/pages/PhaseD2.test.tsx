@@ -335,7 +335,7 @@ describe('teacher and student shortcuts', () => {
       </MemoryRouter>,
     );
     await waitFor(() =>
-      expect(screen.getByLabelText('Related class (optional)')).toHaveValue('class-1'),
+      expect(screen.getByLabelText('Link to a scheduled class (optional)')).toHaveValue('class-1'),
     );
     expect(screen.getByLabelText('Room')).toHaveValue(schedulableRooms[0].id);
   });

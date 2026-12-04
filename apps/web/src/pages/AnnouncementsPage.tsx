@@ -257,16 +257,18 @@ export function AnnouncementsPage({ role }: { role: UserRole }) {
           </form>
         </div>
       )}
-      {!rows && !error && <ClassSyncSkeleton layout="table" label="Loading announcements" />}
-      {rows?.length === 0 && (
-        <EmptyStateCard
-          icon={Megaphone}
-          heading="h2"
-          title="No announcements yet"
-          detail={campus ? 'Published notices appear here.' : 'New notices appear here.'}
-        />
-      )}
-      {rows?.length ? <div className="notice-list">{articles}</div> : null}
+      <section className="announcements-card" aria-label="Announcements feed">
+        {!rows && !error && <ClassSyncSkeleton layout="table" label="Loading announcements" />}
+        {rows?.length === 0 && (
+          <EmptyStateCard
+            icon={Megaphone}
+            heading="h2"
+            title="No announcements yet"
+            detail={campus ? 'Published notices appear here.' : 'New notices appear here.'}
+          />
+        )}
+        {rows?.length ? <div className="notice-list">{articles}</div> : null}
+      </section>
     </section>
   );
 }

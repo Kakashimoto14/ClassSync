@@ -169,7 +169,8 @@ describe('Sidebar audit', () => {
       for (const group of navigationForRole(role)) expect(group.items.length, group.title).toBeLessThanOrEqual(5);
       const first = mobileNavigationForRole(role).map((route) => route.navigationLabel);
       expect(first[0]).toMatch(/Dashboard|Home/);
-      expect(first).toHaveLength(4);
+      // Teachers also get Alerts as a fifth tab.
+      expect(first).toHaveLength(role === 'teacher' ? 5 : 4);
     },
   );
   it('leads the Administrator with generation and conflicts, the Teacher with schedule and rooms', () => {
