@@ -1,7 +1,9 @@
 """Optional, bounded Gemini explanations for administrator schedule review."""
 
+import asyncio
 import json
 import logging
+import random
 import re
 import time
 from typing import Literal
@@ -84,34 +86,89 @@ def provider_reason(status_code: int, body: bytes) -> str:
 
 
 class ProviderRejected(Exception):
-    def __init__(self, reason_code: str):
+    def __init__(self, reason_code: str, status_code: int | None = None):
         super().__init__(reason_code)
         self.reason_code = reason_code
+        self.status_code = status_code
 
 
 def fallback(reason_code: str) -> AIRun:
     return AIRun(source="deterministic", reason_code=reason_code)
 
 
-def response_schema(shape: str) -> dict:
-    """Gemini `responseSchema` (OpenAPI subset) for the two advice shapes."""
-    text = {"type": "STRING"}
-    if shape == "conflict":
-        key, fields, size = "suggestions", {"option_id": text, "reason": text}, 3
-    else:
-        key, fields, size = "observations", {"finding_id": text, "rationale": text}, 5
-    return {
-        "type": "OBJECT",
-        "properties": {
-            key: {
-                "type": "ARRAY",
-                "minItems": 1,
-                "maxItems": size,
-                "items": {"type": "OBJECT", "properties": fields, "required": list(fields)},
-            }
-        },
-        "required": [key],
-    }
+class _Observation(BaseModel):
+    finding_id: str = Field(min_length=1, max_length=120)
+    rationale: str = Field(min_length=1, max_length=2000)
+
+
+class _Observations(BaseModel):
+    observations: list[_Observation] = Field(min_length=1, max_length=5)
+
+
+class _Pick(BaseModel):
+    option_id: str = Field(min_length=1, max_length=120)
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+class _Picks(BaseModel):
+    suggestions: list[_Pick] = Field(min_length=1, max_length=3)
+
+
+# Without `responseSchema` Gemini does not run constrained decoding, which is the slow path.
+# The schema is described in the prompt and every field is validated locally instead.
+MAX_RESPONSE_BYTES = 64 * 1024
+RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+ATTEMPTS = 2
+
+
+async def _pause() -> None:
+    """A short jittered wait before the single retry (replaced in tests)."""
+    await asyncio.sleep(random.uniform(0.4, 0.9))
+
+
+def _transient(error: Exception) -> bool:
+    if isinstance(error, ProviderRejected):
+        return error.status_code in RETRYABLE_STATUS
+    return isinstance(error, httpx.TimeoutException | httpx.TransportError)
+
+
+def _json_object(raw: bytes) -> dict:
+    """The model's JSON object, tolerating a stray code fence around it."""
+    text = json.loads(raw)["candidates"][0]["content"]["parts"][0]["text"]
+    if not isinstance(text, str):
+        raise ValueError("provider text is not a string")
+    start, end = text.find("{"), text.rfind("}")
+    if start < 0 or end < start:
+        raise ValueError("provider text holds no JSON object")
+    value = json.loads(text[start : end + 1])
+    if not isinstance(value, dict):
+        raise ValueError("provider JSON is not an object")
+    return value
+
+
+async def _generate(model: str, key: str, payload: dict, timeout: float) -> bytes:
+    async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
+        async with client.stream(
+            "POST",
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            # Never in the URL: request URLs are routinely written to client and proxy logs.
+            headers={"x-goog-api-key": key},
+            json=payload,
+        ) as response:
+            chunks = bytearray()
+            async for chunk in response.aiter_bytes():
+                if len(chunks) + len(chunk) > MAX_RESPONSE_BYTES:
+                    if response.status_code >= 400:
+                        break
+                    raise ValueError("provider response exceeds size limit")
+                chunks.extend(chunk)
+            if response.status_code >= 400:
+                raise ProviderRejected(
+                    provider_reason(response.status_code, bytes(chunks)), response.status_code
+                )
+    return bytes(chunks)
+
+
 
 
 async def _advise(
@@ -150,7 +207,8 @@ async def _advise(
     system = (
         "You advise a university scheduling administrator. The administrator makes every decision. "
         "Use only supplied facts and do not invent availability. Days are 0=Monday and times are "
-        "minutes after midnight. Return JSON matching " + schema
+        "minutes after midnight. Reply with one JSON object and nothing else: no markdown and no "
+        "code fence. The object must match " + schema
     )
     payload = {
         "systemInstruction": {"parts": [{"text": system}]},
@@ -158,38 +216,30 @@ async def _advise(
             {"role": "user", "parts": [{"text": json.dumps(prompt, separators=(",", ":"))}]}
         ],
         "generationConfig": {
+            # JSON mode only. No `responseSchema` (slow constrained decoding) and no thinking
+            # budget (gemini-3.5-flash-lite rejects `thinking_budget: 0`).
             "responseMimeType": "application/json",
-            # Only schema keys Google's `Schema` object defines (no additionalProperties).
-            "responseSchema": response_schema(shape),
             "temperature": 0.2,
             # Headroom for models that spend part of the budget on internal reasoning.
-            "maxOutputTokens": 4096,
+            "maxOutputTokens": 2048,
         },
     }
+    timeout = float(getattr(settings, "gemini_timeout_seconds", 30.0))
     started = time.perf_counter()
     try:
-        async with httpx.AsyncClient(timeout=10.0, trust_env=False) as client:
-            async with client.stream(
-                "POST",
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                # Never in the URL: request URLs are routinely written to client and proxy logs.
-                headers={"x-goog-api-key": key.get_secret_value()},
-                json=payload,
-            ) as response:
-                chunks = bytearray()
-                async for chunk in response.aiter_bytes():
-                    if len(chunks) + len(chunk) > 16 * 1024:
-                        if response.status_code >= 400:
-                            break
-                        raise ValueError("provider response exceeds size limit")
-                    chunks.extend(chunk)
-                if response.status_code >= 400:
-                    raise ProviderRejected(provider_reason(response.status_code, bytes(chunks)))
-        text = json.loads(chunks)["candidates"][0]["content"]["parts"][0]["text"]
-        value = json.loads(text)
-        items = value.get("suggestions" if shape == "conflict" else "observations")
-        if not isinstance(items, list) or not 1 <= len(items) <= (3 if shape == "conflict" else 5):
-            raise ValueError("invalid response shape")
+        for attempt in range(1, ATTEMPTS + 1):
+            try:
+                raw = await _generate(model, key.get_secret_value(), payload, timeout)
+                break
+            except (ProviderRejected, httpx.HTTPError) as error:
+                if attempt == ATTEMPTS or not _transient(error):
+                    raise
+                logger.info(
+                    "scheduling_advisor_retry",
+                    extra={"failure_type": type(error).__name__, "attempt": attempt},
+                )
+                await _pause()
+        value = _json_object(raw)
         ran = AIRun(
             source="gemini",
             model=model,
@@ -198,13 +248,13 @@ async def _advise(
         if shape == "conflict":
             options = option_assignments or {}
             selected = {}
-            for item in items:
-                option_id = str(item.get("option_id"))
-                option = options.get(option_id)
-                reason = item.get("reason")
-                if option is None or not isinstance(reason, str) or not reason.strip():
+            for item in _Picks.model_validate(value).suggestions:
+                option = options.get(item.option_id)
+                if option is None or not item.reason.strip():
                     raise ValueError("unknown conflict option")
-                selected[option_id] = ConflictSuggestion(assignment=option, reason=reason[:240])
+                selected[item.option_id] = ConflictSuggestion(
+                    assignment=option, reason=item.reason.strip()[:240]
+                )
             return ConflictAdvice(
                 available=True,
                 message="Ranked by Gemini. Each move already passed deterministic validation.",
@@ -212,14 +262,12 @@ async def _advise(
                 ai=ran,
             )
         observations = {}
-        for item in items:
-            finding_id = item.get("finding_id")
-            rationale = item.get("rationale")
-            if finding_id not in (finding_ids or set()):
+        for item in _Observations.model_validate(value).observations:
+            if item.finding_id not in (finding_ids or set()):
                 raise ValueError("unknown finding")
-            if not isinstance(rationale, str) or not rationale.strip():
+            if not item.rationale.strip():
                 raise ValueError("invalid rationale")
-            observations[finding_id] = rationale.strip()[:300]
+            observations[item.finding_id] = item.rationale.strip()[:300]
         return Advice(
             available=True,
             message="Gemini notes are advisory; verify each change before saving.",

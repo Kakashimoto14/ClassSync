@@ -86,7 +86,7 @@ def test_owned_pool_and_adapters_removed_and_disposed_on_exit(monkeypatch, body_
     assert disposed == [True]
     assert not vars(app.state)
     assert options[0]["pool_size"] == pool_size and options[0]["max_overflow"] == 0
-    assert options[0]["pool_timeout"] == 3
+    assert options[0]["pool_timeout"] == 10.0
     parameters = options[0]["connect_args"]
     assert parameters["connect_timeout"] == 5
     assert "statement_timeout=5000" in parameters["options"]

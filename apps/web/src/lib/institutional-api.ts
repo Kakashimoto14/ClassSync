@@ -1,7 +1,12 @@
 import { appMode } from '../config/runtime-config';
 import { env } from './env';
 import { firebaseApp } from './firebase';
-import { READ_TIMEOUT_MS, retryTransientRead, transientFailure } from './transient';
+import {
+  READ_TIMEOUT_MS,
+  retryTransientRead,
+  serviceUnavailable,
+  transientFailure,
+} from './transient';
 import type { UserRole } from '../types/ui';
 
 interface RequestOptions {
@@ -12,6 +17,8 @@ interface RequestOptions {
   timeout?: number;
   /** Backoff before each repeated read; a long timeout should allow fewer repeats. */
   retryDelays?: readonly number[];
+  /** A read-only POST (advice) may repeat after a 503, which is answered before any work is done. */
+  retryUnavailable?: boolean;
 }
 
 /** Only reads are retried: a repeated mutation could be applied twice. */
@@ -19,7 +26,14 @@ export function institutionalRequest<T>(path: string, options: RequestOptions = 
   const read = (options.method ?? 'GET') === 'GET';
   const request = read
     ? retryTransientRead(() => send<T>(path, options), options.signal, options.retryDelays)
-    : send<T>(path, options);
+    : options.retryUnavailable
+      ? retryTransientRead(
+          () => send<T>(path, options),
+          options.signal,
+          options.retryDelays,
+          serviceUnavailable,
+        )
+      : send<T>(path, options);
   // fetch rejects with TypeError when the network drops; say what that means for the user.
   return request.catch((error: unknown) => {
     if (!(error instanceof TypeError)) throw error;

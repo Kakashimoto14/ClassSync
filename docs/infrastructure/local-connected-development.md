@@ -80,6 +80,8 @@ Names and descriptions only follow. Actual secrets belong in ignored local files
 | SCHEDULING_SERVICE_URL | Private Scheduling service endpoint |
 | CORS_ORIGINS | Exact approved frontend origins as a JSON allowlist |
 | DATABASE_POOL_SIZE | Per-service bounded database pool |
+| DATABASE_POOL_TIMEOUT_SECONDS | Seconds a request waits for a pooled connection (default 10) |
+| GEMINI_TIMEOUT_SECONDS | Scheduling advisor: seconds per Gemini attempt (default 30, one retry) |
 
 FIREBASE_AUTH_EMULATOR_HOST, test identity adapters and local SSPI transport are controlled only by the owned local launcher. Hosted production or staging settings must use real token verification and approved database TLS.
 

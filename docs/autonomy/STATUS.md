@@ -4499,3 +4499,56 @@ Supersedes the "BLOCKED on PostgreSQL" note above. Base: PR #6.
   section 0a it must be applied by the migration owner role, after a Neon branch or restore point,
   before the late-student drawer is used on the hosted backend. Until then that endpoint fails on
   Neon. No live Neon, Render or Gemini call was made.
+
+## 4 December 2026 — Batch 1, M1: Gemini and 503 reliability
+
+Branch `feat/admin-ux-rules-gemini-and-manual`, base `982ada3`. Authority: `APPROVALS.md` entry of
+the same date. Status words below follow VERIFIED / IMPLEMENTED-UNVERIFIED.
+
+**Changed (backend):**
+- `services/scheduling/app/advisor.py`: Gemini JSON mode (`responseMimeType`), no `responseSchema`
+  and no thinking budget; one retry on timeout, transport error, 429 or 5xx (jittered pause);
+  permanent rejections and invalid answers are never retried; answers validated locally (1-5
+  observations, 1-3 picks, known ids only, 64 KiB cap); code fences tolerated; timeout from the new
+  `GEMINI_TIMEOUT_SECONDS` (default 30).
+- `services/scheduling/app/draft_rules.py`: checksum-keyed LRU verification cache (64 entries). The
+  stored checksum is still verified first, a failure is never cached, changed content has a
+  different key.
+- `services/scheduling/app/validation.py`: student-overlap check uses an offering to enrollment
+  index instead of scanning every enrollment (same output and order, covered by an equivalence test).
+- `services/scheduling/app/main.py`: advisor routes run the draft load in a threadpool so the event
+  loop is not blocked; `scheduling_advisor_timing` log (load, review, Gemini milliseconds, source,
+  reason code).
+- `services/gateway/app/main.py`: advisor and revision operations get a 90 s upstream budget
+  (`ADVISOR_TIMEOUT`); everything else stays at 45 s.
+- `DATABASE_POOL_TIMEOUT_SECONDS` (default 10, was a hard-coded 3) in the shared security settings
+  and all three authorization modules, so a briefly busy pool no longer becomes
+  `membership_unavailable` (503) immediately. Both new variables are in `.env.example`, the three
+  service examples, `render.yaml` and `docs/infrastructure/local-connected-development.md`.
+
+**Changed (web):** advice POSTs get a 100 s timeout and one 503 retry (`retryUnavailable`; they are
+read-only, ordinary mutations are never repeated); `retryTransientRead` takes an `accept` rule; a
+successful draft save or revision marks the drafts list stale (`markAcademicWrite`); the drafts list
+has a 20 s stale time so a burst of mounts reads once; `lib/use-elapsed.ts` is added for M2.
+
+**Evidence (this machine, Windows, targeted runs only):**
+- `ruff check services packages scripts --exclude scripts/build_manuscript_docx.py`: clean.
+- pytest: advisor 27, draft verification cache 7, gateway advisor timeout + facility proxy 10,
+  ai_review/drafts/engine/provider lifecycle (scheduling and academic)/gateway authorization
+  lifecycle 150, config tests 39: all passed.
+- `npm run typecheck` and `npm run lint`: clean. Vitest: new `advice-requests.test.ts` (9) and
+  `institutional-api.test.ts` pass; eight affected existing files (41 tests) pass.
+- `npm run build`: main entry `index-*.js` = **96,612 bytes** (unchanged; limit 98,000).
+  `npm audit --audit-level=low`: 0 vulnerabilities.
+
+**Honest root-cause note:** profiling `validate_timetable` locally on a synthetic 250-session draft
+shows about 0.09-0.17 s at full CPU, so the 6-28 s hosted timings are probably the 0.1-CPU Render
+free instance plus repeated validation (drafts list, health twice, conflict) plus Neon latency. That
+is **not confirmed**; the new timing log shows where the time goes on the next hosted run. No live
+Render, Neon or Gemini call was made.
+
+**Known unrelated failure:** `scripts/tests/test_evidence_exports.py::test_examples_and_manuscript_hold_no_secret_values`
+raises UnicodeDecodeError on the owner's untracked binary `docs/manuscript/ClassSync_Final_Manuscript.docx`.
+Pre-existing; the file was not touched.
+
+**Next:** M2 plain-English advisor.

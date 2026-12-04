@@ -121,7 +121,12 @@ def validate_timetable(inputs: GenerationInput, assignments, *, partial=False):
                 "One offering must have one eligible instructor.",
                 [a.id for a in values],
             )
-    enrollment_sets = [set(e.offering_ids) for e in inputs.enrollments]
+    # offering -> indexes of the enrollments that include it, so a pair of overlapping classes
+    # only intersects two small sets instead of scanning every student.
+    enrolled_in = defaultdict(set)
+    for index, enrollment in enumerate(inputs.enrollments):
+        for offering_id in enrollment.offering_ids:
+            enrolled_in[offering_id].add(index)
     for teacher in inputs.teachers:
         taught = [a for a in assignments if a.teacher_id == teacher.id]
         if (
@@ -171,14 +176,13 @@ def validate_timetable(inputs: GenerationInput, assignments, *, partial=False):
                     f"Overlapping {label} assignments (including buffer).",
                     [a.id, b.id],
                 )
-        for i, enrolled in enumerate(enrollment_sets):
-            if a.offering_id in enrolled and b.offering_id in enrolled:
-                issue(
-                    "student_overlap",
-                    f"Student {inputs.enrollments[i].student_id} has "
-                    "overlapping enrolled offerings.",
-                    [a.id, b.id],
-                )
+        shared = enrolled_in[a.offering_id] & enrolled_in[b.offering_id]
+        for i in sorted(shared):
+            issue(
+                "student_overlap",
+                f"Student {inputs.enrollments[i].student_id} has overlapping enrolled offerings.",
+                [a.id, b.id],
+            )
     if not partial:
         for locked in inputs.locked_assignments:
             if not any(a.id == locked.id and same_placement(a, locked) for a in assignments):

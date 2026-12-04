@@ -46,6 +46,8 @@ services:
         value: verify-full
       - key: DATABASE_POOL_SIZE
         value: "2"
+      - key: DATABASE_POOL_TIMEOUT_SECONDS
+        value: "10"
       - key: CORS_ALLOWED_ORIGINS
         value: '["https://class-sync-bhiv.vercel.app"]'
       - key: TRUSTED_PROXY_IPS
@@ -68,3 +70,5 @@ services:
         sync: false
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite
+      - key: GEMINI_TIMEOUT_SECONDS
+        value: "30"

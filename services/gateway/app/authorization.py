@@ -43,7 +43,7 @@ def configured_authorization(application, settings):
     engine = postgres_engine(
         url,
         connect_args=parameters,
-        pool_timeout=3,
+        pool_timeout=settings.database_pool_timeout_seconds,
         pool_size=settings.database_pool_size,
         max_overflow=0,
     )

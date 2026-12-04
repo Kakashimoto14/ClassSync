@@ -323,6 +323,11 @@ async def verify_turnstile(body: TurnstileInput, request: Request, response: Res
     return response
 
 
+# Gemini advice and draft revisions get a longer wait than the 45 seconds other calls have;
+# Vercel's external rewrite allows 120 seconds.
+ADVISOR_TIMEOUT = 90.0
+
+
 async def scheduling_proxy(operation: str, request: Request, sandbox: bool):
     if sandbox:
         require_sandbox(settings)
@@ -358,10 +363,12 @@ async def scheduling_proxy(operation: str, request: Request, sandbox: bool):
     ):
         raise HTTPException(404, "Unknown scheduling operation; publication is not implemented")
     path = f"/api/v1/scheduling/{'sandbox/' if sandbox else ''}{operation}"
+    if advisor_operation:
+        return await service_proxy("scheduling", path, request, timeout=ADVISOR_TIMEOUT)
     return await service_proxy("scheduling", path, request)
 
 
-async def service_proxy(service_name, path, request):
+async def service_proxy(service_name, path, request, timeout=45.0):
     body = await request.body()
     if len(body) > 2_000_000:
         raise HTTPException(413, "Input exceeds the 2 MB request limit")
@@ -374,7 +381,7 @@ async def service_proxy(service_name, path, request):
             forwarded_headers(request)
             | {"Content-Type": "application/json", "X-Request-ID": request.state.request_id},
         )
-        async with httpx.AsyncClient(timeout=45.0, trust_env=False) as client:
+        async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
             response = await client.request(
                 request.method,
                 target + path,
