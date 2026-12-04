@@ -42,12 +42,28 @@ export function SchedulingTimetable({
     room: '',
     day: '',
   });
+  const [search, setSearch] = useState('');
   const sections = input.sections ?? [];
   const offerings = input.offerings ?? [];
   const programInstitute = new Map((input.programs ?? []).map((p) => [p.id, instituteCode(p.institute)]));
+  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const haystack = (a: Assignment) => {
+    const offering = offerings.find((o) => o.id === a.offering_id);
+    return [
+      offering?.subject_name,
+      offering?.subject_code,
+      sectionLabel(sections.find((s) => s.id === a.section_id), input),
+      input.teachers?.find((t) => t.id === a.teacher_id)?.name,
+      input.rooms?.find((r) => r.id === a.room_id)?.name,
+      days[a.day],
+    ]
+      .join(' ')
+      .toLowerCase();
+  };
   const filtered = (result?.assignments ?? []).filter((a) => {
     const section = sections.find((s) => s.id === a.section_id);
     return (
+      words.every((word) => haystack(a).includes(word)) &&
       (!filters.institute || programInstitute.get(section?.program_id ?? '') === filters.institute) &&
       (!filters.program || section?.program_id === filters.program) &&
       (!filters.section || a.section_id === filters.section) &&
@@ -92,6 +108,15 @@ export function SchedulingTimetable({
       />
       <div className="ux-timetable-filters" role="group" aria-label="Filter timetable">
         <div className="scheduler-filters" aria-label="Timetable filters">
+          <label className="scheduler-filters__search">
+            Search classes
+            <input
+              type="search"
+              value={search}
+              placeholder="Subject, teacher, room or section"
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
           {(
             [
               ['program', 'Program', (input.programs ?? [])

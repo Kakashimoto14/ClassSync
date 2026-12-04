@@ -149,13 +149,21 @@ export function RoleScheduleWorkspace({
                 ? 'Sample timetable'
                 : 'Published timetable'
           }
-          meta={<span>{scopeLabel}</span>}
+          meta={
+            <span>
+              {data && !unpublished && context.mode === 'published'
+                ? `${termLabel(data.calendar)}${data.revision ? ` · Rev ${data.revision}` : ''}`
+                : scopeLabel}
+            </span>
+          }
           actions={
             !isSample && (
               <nav aria-label="Schedule management" className="page-header__actions">
-                <Link className="button button--secondary" to="/admin/academic">
-                  Manage academic inputs
-                </Link>
+                {data && !unpublished && !error && context.mode === 'published' && (
+                  <Button variant="secondary" onClick={() => setLateOpen(true)}>
+                    Add late student
+                  </Button>
+                )}
                 <Link
                   className="button button--secondary"
                   to="/admin/schedule-manager/drafts?source=academic"
@@ -503,13 +511,6 @@ export function RoleScheduleWorkspace({
           <Link className="text-action" to={base + '/schedule'}>
             Open Schedule
           </Link>
-        </div>
-      )}
-      {campus && data && !unpublished && !error && context.mode === 'published' && (
-        <div className="published-admin-actions">
-          <Button variant="secondary" onClick={() => setLateOpen(true)}>
-            Add late student
-          </Button>
         </div>
       )}
       {lateOpen && data && (

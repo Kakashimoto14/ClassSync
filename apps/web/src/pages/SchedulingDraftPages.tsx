@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
@@ -24,6 +24,10 @@ import {
   readableText,
 } from '../lib/scheduling-labels';
 import { InlineError } from '../components/ui/InlineError';
+import { TabPanel, Tabs } from '../components/ui/Tabs';
+import { displayDraftTitle } from '../lib/draft-title';
+import { useAppQuery, useAuthorityKey } from '../lib/app-query';
+import { timetableRequest } from '../lib/publication-api';
 import '../components/workspace/workspace.css';
 import { PageHeader } from '../components/layout/PageHeader';
 import { KpiStrip } from '../components/layout/KpiStrip';
@@ -181,8 +185,6 @@ function DraftDetailContent({
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
-  const navigate = useNavigate();
-  const location = useLocation();
   const editable = source === 'academic' && appMode === 'institutional';
   useEffect(() => {
     if (!schedulingWorkspaceEnabled) return;
@@ -222,64 +224,162 @@ function DraftDetailContent({
         />
       )}
       {draft && (
+        <DraftDetailTabs
+          draft={draft}
+          source={source}
+          editable={editable}
+          back={back}
+          heading={heading}
+        />
+      )}
+    </div>
+  );
+}
+
+const DRAFT_TABS = ['timetable', 'insights', 'publish', 'validation'] as const;
+type DraftTab = (typeof DRAFT_TABS)[number];
+
+/** The live revision of the draft's period, when this draft is the one behind it. */
+function useLiveRevision(draft: DraftDetail) {
+  const authority = useAuthorityKey();
+  const history = useAppQuery({
+    queryKey: ['admin', authority, 'live-draft', draft.input_snapshot.period_id],
+    enabled: appMode === 'institutional',
+    staleTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const result = await timetableRequest<{ versions: { draft_id: string; revision: number }[] }>(
+        `history/${draft.input_snapshot.period_id}?dataset=institutional&limit=1`,
+      );
+      return result.versions?.[0] ?? null;
+    },
+  });
+  const live = history.data;
+  return live && live.draft_id === draft.id ? live.revision : null;
+}
+
+function DraftDetailTabs({
+  draft,
+  source,
+  editable,
+  back,
+  heading,
+}: {
+  draft: DraftDetail;
+  source: 'synthetic' | 'academic';
+  editable: boolean;
+  back: string;
+  heading: React.RefObject<HTMLHeadingElement | null>;
+}) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [params] = useSearchParams();
+  const arrival = location.state as { runAi?: boolean; findSlot?: string } | null;
+  const wanted = params.get('tab');
+  // Pressing Run on the generation page or "Find a better slot" arrives here for Gemini Insights.
+  const [tab, setTab] = useState<DraftTab>(() =>
+    DRAFT_TABS.includes(wanted as DraftTab)
+      ? (wanted as DraftTab)
+      : arrival?.runAi || arrival?.findSlot
+        ? 'insights'
+        : 'timetable',
+  );
+  const liveRevision = useLiveRevision(draft);
+  const choose = (next: string, state?: unknown) => {
+    const value = next as DraftTab;
+    setTab(value);
+    const search = new URLSearchParams(location.search);
+    if (value === 'timetable') search.delete('tab');
+    else search.set('tab', value);
+    const text = search.toString();
+    navigate(
+      { pathname: location.pathname, search: text ? `?${text}` : '' },
+      { replace: true, state: state ?? location.state },
+    );
+  };
+  const items = [
+    { id: 'timetable', label: 'Timetable', badge: draft.generation_result.assignments.length },
+    { id: 'insights', label: 'Gemini Insights' },
+    { id: 'publish', label: 'Publish & Exceptions' },
+    { id: 'validation', label: 'Validation & History', badge: draft.hard_conflict_count },
+  ];
+  const panel = (id: DraftTab, children: ReactNode) => (
+    <TabPanel idPrefix="draft" id={id} active={tab === id}>
+      {children}
+    </TabPanel>
+  );
+  return (
+    <>
+      <PageHeader
+        title={displayDraftTitle(draft.title)}
+        titleId="saved-draft-title"
+        titleRef={heading}
+        back={
+          <Link className="page-header__back" to={back}>
+            Back to Saved Drafts
+          </Link>
+        }
+        meta={
+          <>
+            {liveRevision ? (
+              <StatusBadge tone="success">{`Live · Rev ${liveRevision}`}</StatusBadge>
+            ) : (
+              <StatusBadge tone="neutral">Saved draft</StatusBadge>
+            )}
+            <StatusBadge tone="success">{`Validated · ${draft.solver_status}`}</StatusBadge>
+            <span>
+              Saved <time dateTime={draft.created_at}>{created(draft.created_at)}</time>
+            </span>
+          </>
+        }
+      />
+      <KpiStrip
+        label="Draft summary"
+        items={[
+          {
+            label: 'Offerings scheduled',
+            value: `${draft.offerings_scheduled}/${draft.offerings_requested}`,
+          },
+          { label: 'Weekly sessions', value: draft.session_count },
+          {
+            label: 'Instructional minutes',
+            value: `${draft.allocated_minutes}/${draft.required_minutes}`,
+          },
+          { label: 'Hard conflicts', value: draft.hard_conflict_count },
+        ]}
+      />
+      <Tabs label="Saved draft sections" idPrefix="draft" items={items} value={tab} onChange={choose} />
+      {panel(
+        'timetable',
+        <SchedulingTimetable
+          key={draft.id}
+          input={draft.input_snapshot}
+          result={draft.generation_result}
+          onFindSlot={editable ? (id) => choose('insights', { findSlot: id }) : undefined}
+          detail={
+            editable
+              ? (id) => (
+                  <DraftAssignmentEditor
+                    draft={draft}
+                    target={{ id, request: 1 }}
+                    onSaved={(value) => navigate(draftPath(value.id, 'academic'))}
+                  />
+                )
+              : undefined
+          }
+        />,
+      )}
+      {panel(
+        'insights',
+        editable ? (
+          <DraftAiReview draft={draft} />
+        ) : (
+          <p className="muted">Gemini Insights are available for institutional drafts only.</p>
+        ),
+      )}
+      {panel(
+        'publish',
         <>
-          <PageHeader
-            title={draft.title}
-            titleId="saved-draft-title"
-            titleRef={heading}
-            back={
-              <Link className="page-header__back" to={back}>
-                Back to Saved Drafts
-              </Link>
-            }
-            meta={
-              <>
-                <StatusBadge tone="neutral">Draft · Unpublished</StatusBadge>
-                <StatusBadge tone="success">{`Validated · ${draft.solver_status}`}</StatusBadge>
-                <span>
-                  Saved <time dateTime={draft.created_at}>{created(draft.created_at)}</time>
-                </span>
-              </>
-            }
-          />
-          <KpiStrip
-            label="Draft summary"
-            items={[
-              {
-                label: 'Offerings scheduled',
-                value: `${draft.offerings_scheduled}/${draft.offerings_requested}`,
-              },
-              { label: 'Weekly sessions', value: draft.session_count },
-              {
-                label: 'Instructional minutes',
-                value: `${draft.allocated_minutes}/${draft.required_minutes}`,
-              },
-              { label: 'Hard conflicts', value: draft.hard_conflict_count },
-            ]}
-          />
-          {editable && <DraftAiReview draft={draft} />}
-          <SchedulingTimetable
-            key={draft.id}
-            input={draft.input_snapshot}
-            result={draft.generation_result}
-            onFindSlot={
-              editable
-                ? (id) =>
-                    navigate(location.pathname + location.search, { state: { findSlot: id } })
-                : undefined
-            }
-            detail={
-              editable
-                ? (id) => (
-                    <DraftAssignmentEditor
-                      draft={draft}
-                      target={{ id, request: 1 }}
-                      onSaved={(value) => navigate(draftPath(value.id, 'academic'))}
-                    />
-                  )
-                : undefined
-            }
-          />
           <PublicationPanel draft={draft} source={source} />
           {source === 'academic' && draft.input_snapshot.synthetic && (
             <Link
@@ -289,6 +389,11 @@ function DraftDetailContent({
               Review generated calendar
             </Link>
           )}
+        </>,
+      )}
+      {panel(
+        'validation',
+        <>
           <section aria-label="Saved draft validation">
             <h2>Independent validation</h2>
             <p>
@@ -321,9 +426,9 @@ function DraftDetailContent({
               {draft.generation_result.metadata.best_bound ?? 'unavailable'}
             </p>
           </MetaDetails>
-        </>
+        </>,
       )}
-    </div>
+    </>
   );
 }
 

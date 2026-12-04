@@ -237,4 +237,11 @@ it('leaves the check as the Conflict Center’s only solid button', async () => 
   expect(screen.getByRole('button', { name: 'Reload draft' })).toHaveClass('button--secondary');
   expect(check).toHaveClass('button--primary');
   expect(document.querySelectorAll('.button--primary')).toHaveLength(1);
+  // The commands share one row and go straight to the draft's Gemini Insights tab.
+  const controls = document.querySelector('.conflict-controls')!;
+  expect(controls).toContainElement(check);
+  expect(await within(controls as HTMLElement).findByRole('link', { name: 'Gemini Insights' })).toHaveAttribute(
+    'href',
+    '/admin/schedule-manager/drafts/draft-1?source=academic&tab=insights',
+  );
 });

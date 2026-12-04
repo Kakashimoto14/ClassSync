@@ -217,3 +217,16 @@ it('re-renders the Teacher dashboard from cache with no skeleton after switching
   expect(screen.getByLabelText('Next teaching assignment')).toHaveTextContent('Invented Systems');
   expect(screen.queryByText('Loading your timetable')).not.toBeInTheDocument();
 });
+
+it('puts Add late student in the Administrator header beside Review drafts and Generate timetable', async () => {
+  vi.mocked(institutionalRequest).mockImplementation(async (path) =>
+    (path.endsWith('/periods') ? periods('p') : { ...calendar, revision: 2 }) as never,
+  );
+  render(app(new QueryClient(), <RoleScheduleWorkspace role="administrator" />));
+  const header = await screen.findByRole('navigation', { name: 'Schedule management' });
+  expect(await within(header).findByRole('button', { name: 'Add late student' })).toBeInTheDocument();
+  expect(within(header).getByRole('link', { name: 'Review drafts' })).toBeInTheDocument();
+  expect(within(header).getByRole('link', { name: 'Generate timetable' })).toBeInTheDocument();
+  // The old stand-alone action row is gone.
+  expect(document.querySelector('.published-admin-actions')).toBeNull();
+});

@@ -4733,3 +4733,35 @@ Build: main entry **97,365 bytes** (limit 98,000, so 635 bytes of headroom); `np
 **Not verified.** Live latency on Render/Neon (needs a deploy; not done). No rendered-browser
 check of the cached paint yet. New files under `packages/` and `services/` are committed with this
 change (editable-install caveat).
+
+## 2026-12-04 — M5a: saved drafts, draft tabs, published header, conflict controls
+
+On top of M5-Perf (`260e07b`). Frontend only: no API, schema or migration change.
+
+- **Saved Drafts list.** Only the draft behind the period's published timetable shows
+  `Live · Rev N` (read from `timetables/history/{period}?limit=1`, one request for all periods on the
+  page); the "Term published · Rev N" text that every row of a published period used to carry is gone.
+  `displayDraftTitle()` (`lib/draft-title.ts`) strips identifiers and collapses stacked
+  `· revised · revised` marks into one `· vN`; it is used in the list, drawer, detail header and the
+  Conflict Center picker. The header no longer says "Unpublished".
+- **Saved Draft detail.** Tabs `Timetable | Gemini Insights | Publish & Exceptions | Validation &
+  History` (new `components/ui/Tabs.tsx`, WAI-ARIA tabs: arrow keys, Home/End, roving tabindex;
+  `?tab=` in the URL). "Run" from generation and "Find a better slot" open Gemini Insights.
+  The header badge reads `Live · Rev N` or `Saved draft`. The Timetable tab has one filter bar with a
+  new text search (subject, code, section, teacher, room, day) beside the pickers.
+- **Published timetable (Administrator).** Header: term and revision as the one meta line; `Add late
+  student`, `Review drafts` and the single solid `Generate timetable` sit in the header; the separate
+  action row and the "Manage academic inputs" link were removed (the sidebar still reaches it).
+  Phones: week arrows and Today stay on one row, the date and program pickers share the next.
+- **Conflict Center.** Draft picker, Check, Gemini Insights (links to `?tab=insights`) and Reload on one
+  row from 900 px; two-up on phones.
+
+**Evidence.** `npm run lint`, `typecheck` clean; build main entry **97,349 bytes** (limit 98,000). Tests
+added/updated: tab order and keyboard, timetable search, Live pill on one of three drafts and title
+cleanup, Gemini tab opened before the advisor search (two PhaseD2 tests), Conflict Center row and link,
+Administrator header (PhaseF2). Files run alone: `Pass3`, `PhaseD2`, `SchedulingDraftPages`, `PhaseF2`,
+`PhaseG3Reports`, `ConflictCenterPage`, `AdminSchedulingHome`, `NoDeadEnds`, `StructuredCalendarPage`,
+`LateStudentDrawer`: passed. Full Vitest is run once after M5c.
+
+**Not verified.** No rendered-browser check yet (visual QA at 1440x900, 1280x720 and 390x844 follows
+M5c); manual screen-reader testing is open.

@@ -16,6 +16,7 @@ import { timetableRequest } from '../lib/publication-api';
 import { useAppQuery, useAuthorityKey } from '../lib/app-query';
 import { getActivePeriod, setActivePeriod } from '../lib/active-period';
 import { periodLabel, type WorkspacePeriod } from '../lib/workspace-context';
+import { displayDraftTitle } from '../lib/draft-title';
 import { appMode } from '../config/runtime-config';
 import '../components/workspace/workspace.css';
 import './scheduling.css';
@@ -73,9 +74,37 @@ export function DraftListContent({
     const found = periodList.find((item) => item.id === id);
     return found ? periodLabel(found) : 'Academic period';
   };
-  const publishedRevision = (id: string) =>
-    published.data?.periods.find((item) => item.id === id && (item.revision ?? 0) > 0)?.revision;
-  const drafts = data?.drafts ?? [];
+  const drafts = useMemo(() => data?.drafts ?? [], [data]);
+  // Only the draft behind the published timetable is live; its siblings are earlier or later work.
+  const periodIds = useMemo(
+    () =>
+      [...new Set(drafts.map((draft) => draft.period_id))].filter((id) =>
+        published.data?.periods.some((item) => item.id === id && (item.revision ?? 0) > 0),
+      ),
+    [drafts, published.data],
+  );
+  const liveByPeriod = useAppQuery({
+    queryKey: ['admin', authority, 'live-drafts', periodIds.join(',')],
+    enabled: periodIds.length > 0,
+    staleTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const found: Record<string, { draft_id: string; revision: number } | null> = {};
+      await Promise.all(
+        periodIds.map(async (id) => {
+          const result = await timetableRequest<{ versions: { draft_id: string; revision: number }[] }>(
+            `history/${id}?dataset=institutional&limit=1`,
+          );
+          found[id] = result.versions?.[0] ?? null;
+        }),
+      );
+      return found;
+    },
+  });
+  const liveDraft = (draft: Summary) => {
+    const live = liveByPeriod.data?.[draft.period_id];
+    return live && live.draft_id === draft.id ? live.revision : null;
+  };
   const shown = drafts.filter(
     (draft) =>
       (!period || draft.period_id === period) &&
@@ -114,7 +143,7 @@ export function DraftListContent({
     <div className="ws-page weekly-scheduler scheduling-page">
       <WorkspaceHeader
         title="Saved drafts"
-        description="Unpublished timetables awaiting review."
+        description="Saved timetables to review, check and publish. The one marked Live is what everyone sees now."
         actions={
           <>
             <Link className="button button--secondary" to="/admin/academic">
@@ -131,7 +160,7 @@ export function DraftListContent({
       <MetaDetails summary="About these drafts">
         <p>
           {appMode === 'institutional' ? 'University academic schedules' : 'Development sandbox'} ·{' '}
-          {source === 'academic' ? 'Saved user-entered academic drafts' : 'Saved synthetic test drafts'} · Unpublished
+          {source === 'academic' ? 'Saved user-entered academic drafts' : 'Saved synthetic test drafts'} · Review before publishing
         </p>
       </MetaDetails>
       {schedulingSandboxEnabled && (
@@ -219,12 +248,12 @@ export function DraftListContent({
                 </thead>
                 <tbody>
                   {shown.map((draft) => {
-                    const revision = publishedRevision(draft.period_id);
+                    const liveRevision = liveDraft(draft);
                     return (
                       <tr key={draft.id}>
                         <td data-label="Draft">
                           <div className="ws-cell-title">
-                            <strong>{draft.title}</strong>
+                            <strong>{displayDraftTitle(draft.title)}</strong>
                             <small>
                               {draft.session_count} sessions · {draft.offerings_scheduled}/{draft.offerings_requested} offerings
                             </small>
@@ -233,7 +262,9 @@ export function DraftListContent({
                         <td data-label="Period">
                           <div className="ws-cell-title">
                             <span>{labelFor(draft.period_id)}</span>
-                            {revision ? <small>Term published · Rev {revision}</small> : <small>Term not published</small>}
+                            {liveRevision ? (
+                              <StatusPill tone="success">{`Live · Rev ${liveRevision}`}</StatusPill>
+                            ) : null}
                           </div>
                         </td>
                         <td data-label="Status">
@@ -252,7 +283,7 @@ export function DraftListContent({
                             <Button
                               variant="secondary"
                               className="ws-row-action"
-                              aria-label={`Inspect: ${draft.title}`}
+                              aria-label={`Inspect: ${displayDraftTitle(draft.title)}`}
                               onClick={() => setOpenId(draft.id)}
                             >
                               Inspect
@@ -260,7 +291,7 @@ export function DraftListContent({
                             <Link
                               className="button button--secondary ws-row-action"
                               to={draftPath(draft.id, source)}
-                              aria-label={`Open Draft: ${draft.title}`}
+                              aria-label={`Open Draft: ${displayDraftTitle(draft.title)}`}
                             >
                               Open
                             </Link>
@@ -285,8 +316,8 @@ export function DraftListContent({
       )}
       {opened && (
         <SlideOverDrawer
-          title={opened.title}
-          eyebrow="Saved draft · Unpublished"
+          title={displayDraftTitle(opened.title)}
+          eyebrow="Saved draft"
           cancelLabel="Close"
           onClose={() => setOpenId('')}
           primary={

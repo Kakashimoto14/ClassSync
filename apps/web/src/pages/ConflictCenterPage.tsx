@@ -23,7 +23,8 @@ import './scheduling.css';
 import { useAppQuery, useAuthorityKey } from '../lib/app-query';
 import { draftsQuery } from '../lib/admin-queries';
 import { describeFailure, type Failure } from '../lib/failure';
-import { assignmentLabel, conflictType, readableText } from '../lib/scheduling-labels';
+import { assignmentLabel, conflictType, draftPath, readableText } from '../lib/scheduling-labels';
+import { displayDraftTitle } from '../lib/draft-title';
 import { appMode } from '../config/runtime-config';
 import { useActivePeriod } from '../lib/active-period';
 const connectedWorkspace = appMode === 'institutional' || schedulingSandboxEnabled;
@@ -163,22 +164,21 @@ export function ConflictCenterPage() {
         title="Conflict center"
         description="Check a saved timetable against its exact academic snapshot."
         actions={
-          <>
+          <div className="conflict-controls">
             <WorkspaceSelect
               label="Timetable draft"
               value={id}
               options={[
-                ...drafts.map((d) => ({ value: d.id, label: d.title })),
+                ...drafts.map((d) => ({ value: d.id, label: displayDraftTitle(d.title) })),
                 // A just-saved revision can be open before the list has refreshed.
-                ...(draft && !drafts.some((d) => d.id === draft.id) ? [{ value: draft.id, label: draft.title }] : []),
+                ...(draft && !drafts.some((d) => d.id === draft.id)
+                  ? [{ value: draft.id, label: displayDraftTitle(draft.title) }]
+                  : []),
               ]}
               placeholder={drafts.length ? 'Choose a draft' : 'No saved drafts'}
               disabled={!drafts.length}
               onChange={setId}
             />
-            <Button variant="secondary" disabled={!id || loading} onClick={reloadAll}>
-              Reload draft
-            </Button>
             <Button
               loading={checking}
               disabled={!draft || checking}
@@ -186,7 +186,18 @@ export function ConflictCenterPage() {
             >
               {checking ? 'Checking constraints…' : result ? 'Check again' : 'Check for conflicts'}
             </Button>
-          </>
+            {draft && (
+              <Link
+                className="button button--secondary"
+                to={`${draftPath(draft.id, 'academic')}&tab=insights`}
+              >
+                Gemini Insights
+              </Link>
+            )}
+            <Button variant="secondary" disabled={!id || loading} onClick={reloadAll}>
+              Reload draft
+            </Button>
+          </div>
         }
       />
       <MetaDetails summary="How validation works">

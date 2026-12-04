@@ -100,8 +100,35 @@ describe('persistent scheduling draft workflow', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Open Draft: Monday review' }));
     await screen.findByRole('heading', { name: 'Monday review' });
     expect(api.loadSchedulingDraft).toHaveBeenCalledWith('saved-id', 'academic');
-    expect(screen.getByText('Draft · Unpublished')).toBeInTheDocument();
+    // Only the draft behind the published timetable is Live; this one is a saved draft.
+    expect(screen.getByText('Saved draft')).toBeInTheDocument();
+    expect(screen.queryByText(/^Live · Rev/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.replace(/\d+$/, ''))).toEqual([
+      'Timetable',
+      'Gemini Insights',
+      'Publish & Exceptions',
+      'Validation & History',
+    ]);
     expect(api.generateWeeklySchedule).not.toHaveBeenCalled();
+  });
+  it('moves between the four draft tabs by keyboard and finds a class with the search box', async () => {
+    detail();
+    await screen.findByRole('heading', { name: 'Monday review' });
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
+    // The timetable is the first thing seen, and its search narrows the sessions.
+    const search = screen.getByRole('searchbox', { name: 'Search classes' });
+    fireEvent.change(search, { target: { value: 'zzz-no-such-class' } });
+    expect(screen.getByText(/No sessions match these filters/)).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: offering.subject_name.split(' ')[0] } });
+    expect(screen.queryByText(/No sessions match these filters/)).not.toBeInTheDocument();
+    fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
+    expect(screen.getAllByRole('tab')[1]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('tab')[1]).toHaveFocus();
+    fireEvent.keyDown(tabs[1], { key: 'End' });
+    expect(screen.getAllByRole('tab')[3]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { name: 'Independent validation' })).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox', { name: 'Search classes' })).not.toBeInTheDocument();
   });
   it('loads a direct link again after remount and filters persisted sessions', async () => {
     const first = detail();

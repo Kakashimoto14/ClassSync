@@ -125,6 +125,15 @@
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 12px;
 }
+/* One row on desktop: the search field is wider than the pickers beside it. */
+.scheduler-filters__search {
+  grid-column: span 2;
+}
+@media (max-width: 520px) {
+  .scheduler-filters__search {
+    grid-column: 1 / -1;
+  }
+}
 
 .scheduler-coverage {
   list-style: none;
