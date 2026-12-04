@@ -148,8 +148,9 @@ const openDraft = async () => {
 describe('timetables and drafts', () => {
   it('shows no raw identifier in the draft editor, advisor or session lists', async () => {
     await openDraft();
-    // Editing lives in a drawer opened from a timetable card.
+    // Editing lives behind "Edit assignment" in the dialog a timetable card opens.
     fireEvent.click(screen.getAllByRole('button', { name: new RegExp(`^${first.subject_name}`) })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit assignment' }));
     const options = within(
       await screen.findByRole('combobox', { name: 'Class assignment' }),
     ).getAllByRole('option');
@@ -176,9 +177,32 @@ describe('timetables and drafts', () => {
     fireEvent.click(
       screen.getAllByRole('button', { name: new RegExp(`^${second.subject_name}`) })[0],
     );
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit assignment' }));
     const editor = await screen.findByRole('combobox', { name: 'Class assignment' });
     await waitFor(() => expect(editor).toHaveValue(assignments[1].id));
     expect(editor).toHaveFocus();
+  });
+
+  it('opens a detail dialog from a card with the facts, then edits on request', async () => {
+    await openDraft();
+    fireEvent.click(screen.getAllByRole('button', { name: new RegExp(`^${first.subject_name}`) })[0]);
+    const dialog = within(await screen.findByRole('dialog', { name: first.subject_name }));
+    expect(dialog.getByText('Monday')).toBeInTheDocument();
+    expect(document.querySelector('.schedule-detail__time')?.textContent).toMatch(
+      /^\d{1,2}:\d{2} (AM|PM) – \d{1,2}:\d{2} (AM|PM)$/,
+    );
+    expect(dialog.getByText(room.name, { exact: false })).toBeInTheDocument();
+    // Not an editor until asked, and exactly one solid action.
+    expect(dialog.queryByRole('combobox', { name: 'Class assignment' })).not.toBeInTheDocument();
+    expect(
+      document.querySelectorAll('.sheet .button:not(.button--secondary):not(.button--ghost)'),
+    ).toHaveLength(1);
+    fireEvent.click(dialog.getByRole('button', { name: 'Edit assignment' }));
+    expect(await dialog.findByRole('combobox', { name: 'Class assignment' })).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole('button', { name: 'Back to details' }));
+    expect(dialog.queryByRole('combobox', { name: 'Class assignment' })).not.toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('summarizes an advised move as before and after', async () => {

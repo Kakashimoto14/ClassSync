@@ -105,7 +105,7 @@ it('opens the requested day with three classes, details, stable room IDs, week n
     'href',
     '/student/rooms/detail?id=synthetic-student-room-1&date=2026-10-30&schedule=1&period=p',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Close drawer' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
   fireEvent.click(screen.getByRole('link', { name: 'Sat, Oct 31' }));
   expect(await screen.findByText('No classes on this day.')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Next week' }));

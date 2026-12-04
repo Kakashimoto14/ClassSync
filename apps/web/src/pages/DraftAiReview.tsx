@@ -174,6 +174,15 @@ export function DraftAiReview({
     // Only the arrival itself starts a run.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // "Find a better slot" in a class's detail dialog arrives here with the class to move.
+  const findSlot = (location.state as { findSlot?: string } | null)?.findSlot;
+  useEffect(() => {
+    if (!findSlot) return;
+    navigate(location.pathname + location.search + location.hash, { replace: true, state: null });
+    if (assignments.some((item) => item.id === findSlot)) void suggest(findSlot);
+    // Only a new request starts a search.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [findSlot]);
   const apply = (suggestion: MoveSuggestion) =>
     run('apply', async () => {
       // A two-step repair moves both sessions together; the server revalidates the whole draft.

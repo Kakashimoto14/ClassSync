@@ -6,7 +6,7 @@ type Props = {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  variant: 'modal' | 'drawer';
+  variant: 'modal' | 'drawer' | 'sheet';
   className?: string;
 };
 
@@ -79,7 +79,7 @@ export function DialogSurface({ title, onClose, children, variant, className = '
 
   return createPortal(
     <div
-      className={'overlay' + (variant === 'drawer' ? ' drawer-overlay' : '') + ' ' + className}
+      className={'overlay' + (variant === 'modal' ? '' : ` ${variant}-overlay`) + ' ' + className}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

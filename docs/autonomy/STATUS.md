@@ -4589,3 +4589,44 @@ attempt test), `PhaseG3`, `PhaseD2`, `AdminWorkspaceV2`, `ConflictCenterPage`, `
 
 **Not verified:** no rendered-browser check of the new cards yet (done together with M3's dialog);
 no live Gemini call; screen-reader behaviour of the progress text is untested manually.
+
+## 4 December 2026 — Batch 1, M3: universal schedule detail dialog
+
+On top of M2 (`6eb619b`).
+
+**Change:** the right-hand drawer for a class card is replaced by one `ScheduleDetailDialog`
+(`components/scheduling/`, lazy). `DialogSurface` gained a `sheet` variant, so focus trap, inert
+background, scroll lock, Escape, tap-outside and focus return are the existing, tested behaviour.
+Desktop: a centered card (560 px, up to 720 px tall, scrim). Phone (<= 639 px): a bottom sheet up to
+75dvh with a 36 x 4 grab handle, 20 px top radius, a transform-only rise (280 ms) that is switched
+off for reduced motion, an independently scrolling body and a sticky footer. Header: subject name;
+body: code chip, status, a 12-hour time pill (JetBrains Mono, tabular), facts grid, notes. Footer:
+quiet slate Close, quiet actions, and exactly one solid Soft Rouge action.
+
+**Per role:** Teacher published class: Request room change (solid), Report room issue, Open Room
+Details. Student and Administrator calendar cards (via `ClassSessionDetails`, which now renders this
+dialog for `ConnectedRoomsPage`, `RoleScheduleWorkspace`, `StudentHome`, `StudentRooms`,
+`StudentSchedule`): Open Room Details. Administrator draft card (`SchedulingTimetable`): Edit
+assignment (solid; swaps the body to the existing editor with "Back to details") and Find a better
+slot, which returns to the draft page and starts the advisor for that class (`DraftAiReview` reads
+`location.state.findSlot` once).
+
+**Gap, not hidden:** "Open source draft" for an Administrator's *published* class is **not**
+implemented. The published calendar occurrence (`CalendarOccurrence`) carries no source draft id, and
+none is invented. It needs the publication history to be loaded on that page; listed for review.
+
+**Evidence:** `npm run typecheck`, `npm run lint` clean. Full Vitest suite: 138 files, 1,513 tests;
+the one failure (`StructuredCalendarPage`, looked for the old "Close drawer" label) was updated and
+passes, so all pass. New `ScheduleDetailDialog.test.tsx` (3: facts and one solid action, four ways
+to close plus focus return, focus trap and inert background) and a draft-card dialog test in
+`PhaseD2` (facts, 12-hour pill, edit on request, Escape). Build: main entry **96,815 bytes** (limit
+98,000; +139 over M2, from the `sheet` variant in `DialogSurface`); `npm audit --audit-level=low`: 0.
+
+**Rendered check** (temporary stubbed Vite harness in `apps/web/.m3-harness`, removed afterwards,
+with a temporary `.claude/launch.json`, also removed): desktop 560 px card shows the code chip,
+Published, `11:30 AM-1:00 PM` pill, four facts, the change note and the footer; at 375 x 812 the sheet
+is 594 px tall (73% of the viewport), 20 px radius, 36 x 4 handle at 8 px, footer pinned to the
+bottom. The advisor drawer showed one chip, "Why this helps", a single before to after pill and the
+verified badge, with the body scrolling inside the drawer. Not rendered: 768/1024/1440 px, 200% zoom,
+dark mode (none is required), the fallback chip and the Teacher and Student pages end to end; manual
+screen-reader testing is open.
