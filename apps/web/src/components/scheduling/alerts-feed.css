@@ -91,6 +91,27 @@
   font-size: 1rem;
 }
 
+/* All / Unread: a clear gap between the two buttons and a pill for each count. */
+.alerts-toolbar .segmented {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.alerts-toolbar .segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.alerts-toolbar .segmented button > span {
+  min-width: 1.5em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  text-align: center;
+}
+
 /* Touch targets: the All / Unread switch meets 44px on a phone. */
 @media (max-width: 767px) {
   .alerts-toolbar .segmented button {
