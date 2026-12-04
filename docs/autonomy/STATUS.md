@@ -4837,3 +4837,29 @@ files run: `AccountProfilePage`, `AdminSchedulingHome`, `AnnouncementsPage`, `Ph
 **Not verified.** Rendered-browser check at 1440x900, 1280x720 and 390x844 is still to be done; the
 mobile bottom-navigation active tab on Published Timetables is unconfirmed; manual screen-reader
 testing is open.
+
+### M5c rendered QA (same day)
+
+Rendered in a real Chrome against a **stubbed** harness (the production-mode app with `firebase/auth`
+replaced and `/api/v1/**` answered by synthetic fixtures, kept in the session scratchpad, not in the
+repository). Fixture data is invented for layout checks only; it is not Registrar or Facilities data.
+
+- **Viewports.** 1440x900, 1280x720 and 390x844. At 1280 and 390 fifteen Administrator pages (Saved
+  Drafts, Published Timetables, Conflicts, Academic Setup, Rules & Constraints, Student Roster, Rooms,
+  Buildings, Reports, Room Utilization, Announcements, Audit Logs, Dashboard, Profile, Settings) report
+  no horizontal overflow. 1440 screenshots of Reports/Live now, Rooms, Buildings, Announcements, Audit
+  Logs, Dashboard, Saved Drafts, draft detail tabs, Academic Setup, Rules, Profile and Settings were
+  read by eye.
+- **Defect found and fixed.** The Academic Setup overview and the Programs/Subjects/Sections/Faculty/
+  Offerings tabs opened on a blank "Choose a period to continue" when the browser had no remembered
+  period. They now open on the default open term (`defaultAdminPeriod`), like Rules and Roster. The
+  blank prompt remains only when no period exists ("Create your first academic period"). Tests updated
+  and one added; the 13 files that render the page pass (222 tests).
+- **Mobile bottom navigation.** On Published Timetables the "Generate" tab is highlighted (the section
+  that owns Scheduling); there is no separate schedule tab for an administrator. Judged correct; not
+  changed.
+- **Final gates after the fix.** lint and `tsc` clean; build main entry **97,888 bytes** (limit 98,000).
+
+**Not verified.** Student and Teacher screens were not swept in this pass; the harness does not exercise
+real Auth, Gateway or PostgreSQL; manual screen-reader testing is open; Turnstile shows Cloudflare's
+test widget in local runs.

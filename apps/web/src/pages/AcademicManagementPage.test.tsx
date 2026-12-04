@@ -632,14 +632,15 @@ describe('persisted academic data management', () => {
     );
     expect(api.saveAcademicRecord).not.toHaveBeenCalled();
   });
-  it('explains the full setup before an admin chooses a period', async () => {
+  it('explains the full setup before any period exists', async () => {
+    vi.mocked(api.listAcademicPeriods).mockResolvedValue({ periods: [] });
     render(
       <MemoryRouter initialEntries={['/admin/offerings']}>
         <AcademicManagementPage initialKind="offerings" />
       </MemoryRouter>,
     );
-    await screen.findByRole('heading', { name: 'Choose a period to continue' });
-    expect(screen.getByRole('button', { name: 'New academic period' })).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Create your first academic period' });
+    expect(screen.getByRole('button', { name: 'Create Academic Period' })).toBeInTheDocument();
     for (const area of [
       'Approved dates and instructional days',
       'Supplied catalogs and confirmed cohort records',
@@ -650,19 +651,35 @@ describe('persisted academic data management', () => {
       expect(screen.getByText(area)).toBeInTheDocument();
     expect(screen.getByText(/not verified institutional records/i)).toBeInTheDocument();
   });
+  it('opens on the active period instead of asking for one', async () => {
+    render(
+      <MemoryRouter initialEntries={['/admin/subjects']}>
+        <AcademicManagementPage initialKind="subjects" />
+      </MemoryRouter>,
+    );
+    const tabs = within(await screen.findByRole('navigation', { name: 'Academic setup sections' }));
+    await waitFor(() =>
+      expect(tabs.getByRole('link', { name: /^Programs/ })).toHaveAttribute(
+        'href',
+        '/admin/programs?period=period-a',
+      ),
+    );
+    expect(screen.queryByRole('heading', { name: 'Choose a period to continue' })).not.toBeInTheDocument();
+  });
   it('keeps the sample scenario behind a development-only tool at the bottom of setup', async () => {
+    vi.mocked(api.listAcademicPeriods).mockResolvedValue({ periods: [] });
     render(
       <MemoryRouter initialEntries={['/admin/academic']}>
         <AcademicManagementPage />
       </MemoryRouter>,
     );
-    await screen.findByRole('heading', { name: 'Choose a period to continue' });
+    await screen.findByRole('heading', { name: 'Create your first academic period' });
     const tool = screen.getByRole('region', { name: 'Development tools' });
     expect(tool).toHaveAttribute('id', 'sample-scenario');
     expect(within(tool).getByText('Sample Academic Scenario')).toBeInTheDocument();
     expect(
       (screen
-        .getByRole('heading', { name: 'Choose a period to continue' })
+        .getByRole('heading', { name: 'Create your first academic period' })
         .compareDocumentPosition(tool) &
         Node.DOCUMENT_POSITION_FOLLOWING) !==
         0,

@@ -37,7 +37,7 @@ import { isDenied, useAppQueryClient, useAuthorityKey, useSlow } from '../lib/ap
 import { InlineError } from '../components/ui/InlineError';
 import { provisionalCdmRooms } from '../data/cdm-room-inventory';
 import { INSTITUTES, programScope, type ScopedRecord } from '../lib/program-scope';
-import { fetchPeriods, periodChoices, periodsKey as periodsKeyFor } from '../lib/admin-queries';
+import { defaultAdminPeriod, fetchPeriods, periodChoices, periodsKey as periodsKeyFor } from '../lib/admin-queries';
 import { markAcademicWrite } from '../lib/app-query';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { pickPeriod, setActivePeriod } from '../lib/active-period';
@@ -144,8 +144,8 @@ function ManagementContent({
           } else if (periodId) {
             setActivePeriod(periodId);
           } else {
-            // No term in the address: start from the Active Academic Period chosen elsewhere.
-            const shared = pickPeriod(data.periods.map((period) => period.id));
+            // No term in the address: the Active Academic Period, else the default open term.
+            const shared = pickPeriod(data.periods.map((period) => period.id), '', defaultAdminPeriod(data.periods));
             if (shared) onPeriod(shared);
           }
         }
