@@ -26,6 +26,7 @@ export type AcademicConstraints = {
   verification_reference?: string | null;
   daily_shape?: DailyShapeRules | null;
   pattern_policy_180?: "single" | "split" | "flexible" | null;
+  custom_rules?: Array<CustomRule> | null;
 };
 
 export type AcademicFaculty = {
@@ -229,6 +230,17 @@ export type Coverage = {
   allocated_minutes: number;
 };
 
+export type CustomRule = {
+  id: string;
+  kind: "allow_only" | "block" | "pin";
+  name?: string | null;
+  active?: boolean;
+  days: Array<number>;
+  start?: number | null;
+  end?: number | null;
+  match?: RuleMatch;
+};
+
 export type DailyShapeRules = {
   min_sessions_per_active_day?: number | null;
   max_sessions_per_day?: number | null;
@@ -325,6 +337,7 @@ export type GenerationInput = {
   previous_assignments?: Array<Assignment>;
   options?: SolverOptions;
   daily_shape?: DailyShapeRules | null;
+  custom_rules?: Array<CustomRule> | null;
 };
 
 export type GenerationResult = {
@@ -467,6 +480,14 @@ export type RoomRestriction = {
   reason: string;
   status?: "active" | "cancelled";
   expected_revision: number;
+};
+
+export type RuleMatch = {
+  subject_codes?: Array<string>;
+  code_prefixes?: Array<string>;
+  activity_types?: Array<ActivityType>;
+  program_ids?: Array<string>;
+  room_types?: Array<string>;
 };
 
 export type RunMetadata = {

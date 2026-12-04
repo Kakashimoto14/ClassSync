@@ -76,6 +76,95 @@
         "title": "Assignment",
         "type": "object"
       },
+      "CustomRule": {
+        "additionalProperties": false,
+        "description": "An institutional scheduling rule the solver, validator and repair assistant all obey.",
+        "properties": {
+          "id": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "allow_only",
+              "block",
+              "pin"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "maximum": 1410,
+                "minimum": 0,
+                "multipleOf": 30,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "maximum": 1440,
+                "minimum": 30,
+                "multipleOf": 30,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "End"
+          },
+          "match": {
+            "$ref": "#/$defs/RuleMatch"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "days"
+        ],
+        "title": "CustomRule",
+        "type": "object"
+      },
       "DailyShapeRules": {
         "additionalProperties": false,
         "description": "Commuter-friendly section-day preferences. They never make a timetable infeasible.",
@@ -605,6 +694,54 @@
         "title": "Room",
         "type": "object"
       },
+      "RuleMatch": {
+        "additionalProperties": false,
+        "description": "Which offerings an institutional rule is about. Every filled-in list must match.",
+        "properties": {
+          "subject_codes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Subject Codes",
+            "type": "array"
+          },
+          "code_prefixes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Code Prefixes",
+            "type": "array"
+          },
+          "activity_types": {
+            "items": {
+              "$ref": "#/$defs/ActivityType"
+            },
+            "maxItems": 8,
+            "title": "Activity Types",
+            "type": "array"
+          },
+          "program_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Program Ids",
+            "type": "array"
+          },
+          "room_types": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Room Types",
+            "type": "array"
+          }
+        },
+        "title": "RuleMatch",
+        "type": "object"
+      },
       "Section": {
         "additionalProperties": false,
         "properties": {
@@ -978,6 +1115,22 @@
           }
         ],
         "default": null
+      },
+      "custom_rules": {
+        "anyOf": [
+          {
+            "items": {
+              "$ref": "#/$defs/CustomRule"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Custom Rules"
       }
     },
     "required": [
@@ -1565,6 +1718,95 @@
         "title": "Assignment",
         "type": "object"
       },
+      "CustomRule": {
+        "additionalProperties": false,
+        "description": "An institutional scheduling rule the solver, validator and repair assistant all obey.",
+        "properties": {
+          "id": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "allow_only",
+              "block",
+              "pin"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "maximum": 1410,
+                "minimum": 0,
+                "multipleOf": 30,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "maximum": 1440,
+                "minimum": 30,
+                "multipleOf": 30,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "End"
+          },
+          "match": {
+            "$ref": "#/$defs/RuleMatch"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "days"
+        ],
+        "title": "CustomRule",
+        "type": "object"
+      },
       "DailyShapeRules": {
         "additionalProperties": false,
         "description": "Commuter-friendly section-day preferences. They never make a timetable infeasible.",
@@ -1846,6 +2088,22 @@
               }
             ],
             "default": null
+          },
+          "custom_rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/CustomRule"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Custom Rules"
           }
         },
         "required": [
@@ -2282,6 +2540,54 @@
           "source"
         ],
         "title": "Room",
+        "type": "object"
+      },
+      "RuleMatch": {
+        "additionalProperties": false,
+        "description": "Which offerings an institutional rule is about. Every filled-in list must match.",
+        "properties": {
+          "subject_codes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Subject Codes",
+            "type": "array"
+          },
+          "code_prefixes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Code Prefixes",
+            "type": "array"
+          },
+          "activity_types": {
+            "items": {
+              "$ref": "#/$defs/ActivityType"
+            },
+            "maxItems": 8,
+            "title": "Activity Types",
+            "type": "array"
+          },
+          "program_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Program Ids",
+            "type": "array"
+          },
+          "room_types": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Room Types",
+            "type": "array"
+          }
+        },
+        "title": "RuleMatch",
         "type": "object"
       },
       "Section": {
@@ -2626,6 +2932,95 @@
         "title": "Assignment",
         "type": "object"
       },
+      "CustomRule": {
+        "additionalProperties": false,
+        "description": "An institutional scheduling rule the solver, validator and repair assistant all obey.",
+        "properties": {
+          "id": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "allow_only",
+              "block",
+              "pin"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "maximum": 1410,
+                "minimum": 0,
+                "multipleOf": 30,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "maximum": 1440,
+                "minimum": 30,
+                "multipleOf": 30,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "End"
+          },
+          "match": {
+            "$ref": "#/$defs/RuleMatch"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "days"
+        ],
+        "title": "CustomRule",
+        "type": "object"
+      },
       "DailyShapeRules": {
         "additionalProperties": false,
         "description": "Commuter-friendly section-day preferences. They never make a timetable infeasible.",
@@ -2856,6 +3251,22 @@
               }
             ],
             "default": null
+          },
+          "custom_rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/CustomRule"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Custom Rules"
           }
         },
         "required": [
@@ -3292,6 +3703,54 @@
           "source"
         ],
         "title": "Room",
+        "type": "object"
+      },
+      "RuleMatch": {
+        "additionalProperties": false,
+        "description": "Which offerings an institutional rule is about. Every filled-in list must match.",
+        "properties": {
+          "subject_codes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Subject Codes",
+            "type": "array"
+          },
+          "code_prefixes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Code Prefixes",
+            "type": "array"
+          },
+          "activity_types": {
+            "items": {
+              "$ref": "#/$defs/ActivityType"
+            },
+            "maxItems": 8,
+            "title": "Activity Types",
+            "type": "array"
+          },
+          "program_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Program Ids",
+            "type": "array"
+          },
+          "room_types": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Room Types",
+            "type": "array"
+          }
+        },
+        "title": "RuleMatch",
         "type": "object"
       },
       "Section": {
@@ -3809,6 +4268,95 @@
         "title": "Coverage",
         "type": "object"
       },
+      "CustomRule": {
+        "additionalProperties": false,
+        "description": "An institutional scheduling rule the solver, validator and repair assistant all obey.",
+        "properties": {
+          "id": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "allow_only",
+              "block",
+              "pin"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "maximum": 1410,
+                "minimum": 0,
+                "multipleOf": 30,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "maximum": 1440,
+                "minimum": 30,
+                "multipleOf": 30,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "End"
+          },
+          "match": {
+            "$ref": "#/$defs/RuleMatch"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "days"
+        ],
+        "title": "CustomRule",
+        "type": "object"
+      },
       "DailyShapeRules": {
         "additionalProperties": false,
         "description": "Commuter-friendly section-day preferences. They never make a timetable infeasible.",
@@ -4090,6 +4638,22 @@
               }
             ],
             "default": null
+          },
+          "custom_rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/CustomRule"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Custom Rules"
           }
         },
         "required": [
@@ -4693,6 +5257,54 @@
           "source"
         ],
         "title": "Room",
+        "type": "object"
+      },
+      "RuleMatch": {
+        "additionalProperties": false,
+        "description": "Which offerings an institutional rule is about. Every filled-in list must match.",
+        "properties": {
+          "subject_codes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Subject Codes",
+            "type": "array"
+          },
+          "code_prefixes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Code Prefixes",
+            "type": "array"
+          },
+          "activity_types": {
+            "items": {
+              "$ref": "#/$defs/ActivityType"
+            },
+            "maxItems": 8,
+            "title": "Activity Types",
+            "type": "array"
+          },
+          "program_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Program Ids",
+            "type": "array"
+          },
+          "room_types": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Room Types",
+            "type": "array"
+          }
+        },
+        "title": "RuleMatch",
         "type": "object"
       },
       "RunMetadata": {
@@ -5621,6 +6233,22 @@
             ],
             "default": null,
             "title": "Pattern Policy 180"
+          },
+          "custom_rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/CustomRule"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Custom Rules"
           }
         },
         "title": "AcademicConstraints",
@@ -6882,6 +7510,95 @@
         "title": "CalendarException",
         "type": "object"
       },
+      "CustomRule": {
+        "additionalProperties": false,
+        "description": "An institutional scheduling rule the solver, validator and repair assistant all obey.",
+        "properties": {
+          "id": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "allow_only",
+              "block",
+              "pin"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "maximum": 1410,
+                "minimum": 0,
+                "multipleOf": 30,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "maximum": 1440,
+                "minimum": 30,
+                "multipleOf": 30,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "End"
+          },
+          "match": {
+            "$ref": "#/$defs/RuleMatch"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "days"
+        ],
+        "title": "CustomRule",
+        "type": "object"
+      },
       "DailyShapeRules": {
         "additionalProperties": false,
         "description": "Commuter-friendly section-day preferences. They never make a timetable infeasible.",
@@ -7114,6 +7831,54 @@
           "record"
         ],
         "title": "RecordEnvelope",
+        "type": "object"
+      },
+      "RuleMatch": {
+        "additionalProperties": false,
+        "description": "Which offerings an institutional rule is about. Every filled-in list must match.",
+        "properties": {
+          "subject_codes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Subject Codes",
+            "type": "array"
+          },
+          "code_prefixes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Code Prefixes",
+            "type": "array"
+          },
+          "activity_types": {
+            "items": {
+              "$ref": "#/$defs/ActivityType"
+            },
+            "maxItems": 8,
+            "title": "Activity Types",
+            "type": "array"
+          },
+          "program_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Program Ids",
+            "type": "array"
+          },
+          "room_types": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Room Types",
+            "type": "array"
+          }
+        },
+        "title": "RuleMatch",
         "type": "object"
       },
       "SemesterPhase": {
@@ -7762,6 +8527,95 @@
         "title": "CalendarException",
         "type": "object"
       },
+      "CustomRule": {
+        "additionalProperties": false,
+        "description": "An institutional scheduling rule the solver, validator and repair assistant all obey.",
+        "properties": {
+          "id": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "allow_only",
+              "block",
+              "pin"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "maximum": 1410,
+                "minimum": 0,
+                "multipleOf": 30,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "maximum": 1440,
+                "minimum": 30,
+                "multipleOf": 30,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "End"
+          },
+          "match": {
+            "$ref": "#/$defs/RuleMatch"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "days"
+        ],
+        "title": "CustomRule",
+        "type": "object"
+      },
       "DailyShapeRules": {
         "additionalProperties": false,
         "description": "Commuter-friendly section-day preferences. They never make a timetable infeasible.",
@@ -7992,6 +8846,22 @@
               }
             ],
             "default": null
+          },
+          "custom_rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/CustomRule"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Custom Rules"
           }
         },
         "required": [
@@ -8481,6 +9351,54 @@
           "source"
         ],
         "title": "Room",
+        "type": "object"
+      },
+      "RuleMatch": {
+        "additionalProperties": false,
+        "description": "Which offerings an institutional rule is about. Every filled-in list must match.",
+        "properties": {
+          "subject_codes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Subject Codes",
+            "type": "array"
+          },
+          "code_prefixes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Code Prefixes",
+            "type": "array"
+          },
+          "activity_types": {
+            "items": {
+              "$ref": "#/$defs/ActivityType"
+            },
+            "maxItems": 8,
+            "title": "Activity Types",
+            "type": "array"
+          },
+          "program_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Program Ids",
+            "type": "array"
+          },
+          "room_types": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Room Types",
+            "type": "array"
+          }
+        },
+        "title": "RuleMatch",
         "type": "object"
       },
       "Section": {
@@ -9457,6 +10375,22 @@
             ],
             "default": null,
             "title": "Pattern Policy 180"
+          },
+          "custom_rules": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/CustomRule"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Custom Rules"
           }
         },
         "title": "AcademicConstraints",
@@ -10577,6 +11511,95 @@
         "title": "Assignment",
         "type": "object"
       },
+      "CustomRule": {
+        "additionalProperties": false,
+        "description": "An institutional scheduling rule the solver, validator and repair assistant all obey.",
+        "properties": {
+          "id": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "allow_only",
+              "block",
+              "pin"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          },
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "maximum": 1410,
+                "minimum": 0,
+                "multipleOf": 30,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "maximum": 1440,
+                "minimum": 30,
+                "multipleOf": 30,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "End"
+          },
+          "match": {
+            "$ref": "#/$defs/RuleMatch"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "days"
+        ],
+        "title": "CustomRule",
+        "type": "object"
+      },
       "DailyShapeRules": {
         "additionalProperties": false,
         "description": "Commuter-friendly section-day preferences. They never make a timetable infeasible.",
@@ -10746,6 +11769,54 @@
           }
         },
         "title": "ObjectiveWeights",
+        "type": "object"
+      },
+      "RuleMatch": {
+        "additionalProperties": false,
+        "description": "Which offerings an institutional rule is about. Every filled-in list must match.",
+        "properties": {
+          "subject_codes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Subject Codes",
+            "type": "array"
+          },
+          "code_prefixes": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Code Prefixes",
+            "type": "array"
+          },
+          "activity_types": {
+            "items": {
+              "$ref": "#/$defs/ActivityType"
+            },
+            "maxItems": 8,
+            "title": "Activity Types",
+            "type": "array"
+          },
+          "program_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Program Ids",
+            "type": "array"
+          },
+          "room_types": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Room Types",
+            "type": "array"
+          }
+        },
+        "title": "RuleMatch",
         "type": "object"
       },
       "SessionPattern": {

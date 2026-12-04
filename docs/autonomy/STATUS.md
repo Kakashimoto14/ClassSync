@@ -4630,3 +4630,51 @@ bottom. The advisor drawer showed one chip, "Why this helps", a single before to
 verified badge, with the body scrolling inside the drawer. Not rendered: 768/1024/1440 px, 200% zoom,
 dark mode (none is required), the fallback chip and the Teacher and Student pages end to end; manual
 screen-reader testing is open.
+
+## 4 December 2026 — Batch 1, M4: institutional scheduling rules
+
+On top of M3 (`fe16853`). **No migration:** rules are stored as `custom_rules` inside the existing
+`constraints/rules` JSON record, so no table or column changes (no `RUNBOOK.md` §0a entry needed).
+
+**Change:** an Administrator can state day/subject rules such as "Sunday = NSTP only". Rule kinds:
+`allow_only` (on these days, only matching classes), `block` (matching classes never on these days)
+and `pin` (matching classes only on these days); each may carry a 30-minute-grid time window and
+matches by subject code prefix, exact code, class type, program or room type. One module,
+`services/scheduling/app/institutional_rules.py`, decides legality and words the sentence, and every
+layer asks it: the solver domain (`readiness.placements`), the independent validator (a per-class
+`institutional_rule` conflict reading "Blocked by institutional rule: Sunday allows NSTP subjects
+only."), repair, the commuter polish move mask and the advisor's options. Infeasibility names the
+rule (`blocked_by_institutional_rule`); an active rule day with no teaching window raises
+`rule_day_without_window`. Rules reach the solver as `GenerationInput.custom_rules` (omitted when
+empty, so `scheduling_input_hash` is unchanged for existing periods). The academic service checks
+that a rule's `program_ids` exist.
+
+**Frontend:** `/admin/institutional-rules` gains a lazy `InstitutionalRuleBuilder`: rule list with
+Active toggle, Edit and Delete; an add form with a live plain-English preview; two presets (Sunday =
+NSTP only, Labs on weekdays only); rules save with the existing "Save rules" button. A warning banner
+appears when an active rule day has no teaching window. Sunday is never added silently: the explicit
+button "Add Sunday teaching window (7:00 AM-5:00 PM)" saves only the stored teaching hours (unsaved
+rule edits stay in the form), resets `operating_windows_verified`, then adds Sunday to the period
+calendar's instructional days (the server ignores a window on a non-instructional day). If the second
+step fails the page says exactly that. The admin Week Grid keeps a Sunday column when Sunday has a
+window (`WeekGrid showSunday`). Readiness links for the two new codes go to the rules page.
+
+**Evidence:** `ruff check services packages scripts` (excluding the untracked manuscript builder)
+clean. Targeted pytest: `test_institutional_rules` (26), `test_academic_generation_route`,
+`test_engine`, `test_phase_b_constraints`, `test_commuter_polish`, `test_ai_review`, `test_advisor`,
+`test_api`, `test_record_rules`, `test_contract_export`: 156 passed; `test_drafts` and
+`test_postgres_draft_boundary`: 29 passed; academic `test_academic`, PostgreSQL repository boundary,
+record delete (PostgreSQL 18 throwaway cluster) and readiness review: 31 passed.
+`export_openapi.py --check`: current. Regenerated: `scheduling-v1.json`, `shared-types/scheduling.ts`,
+`API_ENDPOINTS.md`, `openapi/{academic,scheduling}.json`, `DATABASE_ERD_AND_DICTIONARY.md`.
+`npm run typecheck`, `npm run lint` clean. Full Vitest: 1,526 tests; the one failure (the
+no-bare-alert-paragraph guard on the new builder) was fixed by using `AlertBanner`, and the guard plus
+the rules-page tests pass. New tests: 7 wording/Sunday-window/id tests, 5 page tests (live preview and
+save, incomplete rule, preset toggle/delete, one-click Sunday window with calendar step, partial
+failure), 1 Week Grid test. Build: main entry **96,826 bytes** (limit 98,000); `npm audit
+--audit-level=low`: 0.
+
+**Not verified:** no rendered-browser check of the rule builder yet (768/1024/1440 px, 200% zoom,
+mobile); manual screen-reader testing is open. Pre-existing and untouched:
+`scripts/tests/test_evidence_exports.py::test_examples_and_manuscript_hold_no_secret_values` fails with
+a `UnicodeDecodeError` on the user's untracked `.docx`.

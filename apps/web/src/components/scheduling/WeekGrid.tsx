@@ -161,18 +161,21 @@ function Matrix({
   label,
   labels,
   clock,
+  showSunday = false,
 }: {
   clock: Clock;
   entries: WeekEntry[];
   label: string;
   labels?: string[];
+  /** Keep the Sunday column when Sunday has a teaching window but no class yet. */
+  showSunday?: boolean;
 }) {
   const sorted = [...entries].sort(byTime);
   const [activeId, setActiveId] = useState('');
   const targets = useRef(new Map<string, HTMLElement>());
   const active = sorted.find((entry) => entry.id === activeId) ?? sorted[0];
-  // Monday to Saturday always; Sunday only when something is scheduled on it.
-  const days = [0, 1, 2, 3, 4, 5, ...(sorted.some((entry) => entry.day === 6) ? [6] : [])];
+  // Monday to Saturday always; Sunday when something is scheduled on it or it has a teaching window.
+  const days = [0, 1, 2, 3, 4, 5, ...(showSunday || sorted.some((entry) => entry.day === 6) ? [6] : [])];
   const hours = sorted.length
     ? Array.from(
         {
@@ -277,6 +280,7 @@ export function WeekGrid({
   agendaControls,
   actions,
   clock = clockLabel,
+  showSunday = false,
 }: {
   /** Time format; 24-hour by default. */
   clock?: Clock;
@@ -290,6 +294,8 @@ export function WeekGrid({
   agendaControls?: ReactNode;
   /** Page actions that sit beside the view toggle, such as export. */
   actions?: ReactNode;
+  /** Show the Sunday column when Sunday has a teaching window. */
+  showSunday?: boolean;
 }) {
   const [view, setView] = useState<WeekView>(defaultWeekView);
   const groups =
@@ -329,7 +335,13 @@ export function WeekGrid({
       </div>
       {view === 'week' ? (
         entries.length > 0 && (
-          <Matrix entries={entries} label={label} labels={dayLabels} clock={clock} />
+          <Matrix
+            entries={entries}
+            label={label}
+            labels={dayLabels}
+            clock={clock}
+            showSunday={showSunday}
+          />
         )
       ) : (
         <div className="week-agenda">

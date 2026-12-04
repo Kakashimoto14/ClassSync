@@ -131,6 +131,91 @@ class DailyShapeRules(Contract):
         return self
 
 
+class RuleMatch(Contract):
+    """Which offerings an institutional rule is about. Every filled-in list must match."""
+
+    subject_codes: list[str] = Field(default_factory=list, max_length=50)
+    code_prefixes: list[str] = Field(default_factory=list, max_length=20)
+    activity_types: list[ActivityType] = Field(default_factory=list, max_length=8)
+    program_ids: list[str] = Field(default_factory=list, max_length=50)
+    room_types: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("subject_codes", "code_prefixes", mode="after")
+    @classmethod
+    def clean_codes(cls, value):
+        cleaned = []
+        for item in value:
+            text = item.strip().upper()
+            if not text or len(text) > 40:
+                raise ValueError("Subject codes and prefixes must be 1 to 40 characters")
+            if text not in cleaned:
+                cleaned.append(text)
+        return cleaned
+
+    @field_validator("activity_types", mode="before")
+    @classmethod
+    def validate_activity_types(cls, value):
+        if not isinstance(value, list):
+            return value
+        return [_validated_activity_type(item) for item in value]
+
+    def empty(self) -> bool:
+        return not (
+            self.subject_codes
+            or self.code_prefixes
+            or self.activity_types
+            or self.program_ids
+            or self.room_types
+        )
+
+
+# allow_only: on these days only matching classes may be scheduled (Sunday = NSTP only).
+# block:      matching classes may not be scheduled on these days.
+# pin:        matching classes may only be scheduled on these days (labs on weekdays only).
+RuleKind = Literal["allow_only", "block", "pin"]
+
+
+class CustomRule(Contract):
+    """An institutional scheduling rule the solver, validator and repair assistant all obey."""
+
+    id: str = Field(min_length=1, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+    kind: RuleKind
+    name: str | None = Field(default=None, max_length=120)
+    active: bool = True
+    days: list[int] = Field(min_length=1, max_length=7)
+    # Optional time window inside those days, as local minutes on the 30-minute grid.
+    start: int | None = Field(default=None, ge=0, le=1410, multiple_of=30)
+    end: int | None = Field(default=None, ge=30, le=1440, multiple_of=30)
+    match: RuleMatch = Field(default_factory=RuleMatch)
+
+    @field_validator("days", mode="after")
+    @classmethod
+    def valid_days(cls, value):
+        if any(day < 0 or day > 6 for day in value) or len(set(value)) != len(value):
+            raise ValueError("Days must be unique values from 0 (Monday) to 6 (Sunday)")
+        return sorted(value)
+
+    @model_validator(mode="after")
+    def coherent(self):
+        if (self.start is None) != (self.end is None):
+            raise ValueError("Give both a start and an end, or neither")
+        if self.start is not None and self.end is not None and self.start >= self.end:
+            raise ValueError("The rule window must start before it ends")
+        if self.match.empty():
+            raise ValueError("Say which classes the rule is about (code, prefix, type or program)")
+        if self.name is not None:
+            self.name = self.name.strip() or None
+        return self
+
+    @model_serializer(mode="wrap")
+    def omit_absent_window(self, handler):
+        value = handler(self)
+        for key in ("name", "start", "end"):
+            if value.get(key) is None:
+                value.pop(key, None)
+        return value
+
+
 # single = one 180-minute block; split = two 90-minute sessions; flexible = either.
 PatternPolicy = Literal["single", "split", "flexible"]
 
@@ -269,10 +354,18 @@ class GenerationInput(Contract):
     previous_assignments: list[Assignment] = Field(default_factory=list, max_length=7000)
     options: SolverOptions = Field(default_factory=SolverOptions)
     daily_shape: DailyShapeRules | None = None
+    # Active institutional rules only. Absent (not an empty list) when there are none, so the
+    # input hash of every existing draft stays byte-identical.
+    custom_rules: list[CustomRule] | None = Field(default=None, max_length=50)
+
+    @field_validator("custom_rules", mode="after")
+    @classmethod
+    def no_empty_rules(cls, value):
+        return value or None
 
     @model_serializer(mode="wrap")
     def omit_absent_shape(self, handler):
-        return omit_none(handler(self), "daily_shape")
+        return omit_none(handler(self), "daily_shape", "custom_rules")
 
 
 class Diagnostic(Contract):
@@ -440,6 +533,8 @@ def scheduling_input_hash(inputs: GenerationInput):
     value = inputs.model_dump(mode="json")
     if value.get("daily_shape") is None:
         value.pop("daily_shape", None)
+    if not value.get("custom_rules"):
+        value.pop("custom_rules", None)
     for teacher in value["teachers"]:
         if not teacher.get("synthetic"):
             teacher.pop("synthetic", None)

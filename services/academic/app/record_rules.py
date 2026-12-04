@@ -108,6 +108,8 @@ def references(record):
             ]
         for student in record.enrollments:
             refs += [("offerings", i) for i in student.offering_ids]
+        for rule in record.custom_rules or []:
+            refs += [("programs", i) for i in rule.match.program_ids]
     return set(refs)
 
 

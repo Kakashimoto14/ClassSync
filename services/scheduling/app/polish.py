@@ -19,6 +19,7 @@ from classync_contracts.scheduling import (
     ShapeMetrics,
 )
 
+from .institutional_rules import active_rules, violated_rule
 from .objectives import EARLY_START, LATE_END, SPECIALIZED_ROOM_TYPES
 from .readiness import eligible_room
 from .validation import REST_BREAK_MINUTES, validate_timetable
@@ -99,6 +100,8 @@ class Polisher:
         self.teachers = {t.id: t for t in inputs.teachers}
         self.sections = {s.id: s for s in inputs.sections}
         self.days = sorted({w.day for w in inputs.operating_windows})
+        self.rules = active_rules(inputs)
+        self.rule_starts = {}
 
         self.items = {}
         self.room_mask = defaultdict(int)
@@ -233,6 +236,22 @@ class Polisher:
                 self.inputs.operating_windows, (), length
             ) & self.starts_within(teacher.availability, teacher.unavailable, length)
             self.teacher_starts[teacher_id, length] = value
+        return value
+
+    def rule_legal(self, offering_id, length):
+        """Week positions the institutional rules allow this offering to start at."""
+        value = self.rule_starts.get((offering_id, length))
+        if value is None:
+            offering = self.offerings[offering_id]
+            program_id = self.sections[offering.section_id].program_id
+            value = 0
+            for day in self.days:
+                for slot in range(DAY - length + 1):
+                    if not violated_rule(
+                        self.rules, offering, program_id, day, slot * SLOT, (slot + length) * SLOT
+                    ):
+                        value |= 1 << (day * DAY + slot)
+            self.rule_starts[offering_id, length] = value
         return value
 
     def room_legal(self, room_id, length):
@@ -423,6 +442,8 @@ class Polisher:
         best = None
         forbidden = self.forbidden(m)
         legal = self.teacher_legal(m.teacher, m.length)
+        if self.rules:
+            legal &= self.rule_legal(m.offering, m.length)
         taken = self.sibling_days(m.offering)
         for day in self.days:
             if (

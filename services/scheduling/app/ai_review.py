@@ -256,8 +256,7 @@ def _slots(inputs, target, section_days):
     duration = target.end - target.start
     by_day = defaultdict(set)
     for window in inputs.operating_windows:
-        if window.day < 6:
-            by_day[window.day].update(range(window.start, window.end - duration + 1, 30))
+        by_day[window.day].update(range(window.start, window.end - duration + 1, 30))
     # Days where the section already has fewer classes come first.
     order = sorted(by_day, key=lambda day: (section_days[day], abs(day - target.day), day))
     queues = {day: sorted(by_day[day], key=lambda s: (abs(s - target.start), s)) for day in order}

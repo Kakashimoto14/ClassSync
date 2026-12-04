@@ -127,6 +127,7 @@ export function SchedulingTimetable({
       <WeekGrid
         label="Weekly timetable"
         entries={filtered.map(entry)}
+        showSunday={Boolean(input.operating_windows?.some((window) => window.day === 6))}
         agendaShowsDay={grouping === 'section'}
         agendaGroups={
           grouping === 'section'

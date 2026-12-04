@@ -9,6 +9,7 @@ import type {
   AcademicSnapshot,
   AcademicReadiness,
   RecordWrite,
+  CalendarWrite,
   PeriodCreate,
   GenerationResult,
 } from '../../../../packages/shared-types/src/scheduling';
@@ -141,6 +142,9 @@ export const saveAcademicRecord = (period: string, body: RecordWrite) =>
     body,
     'PUT',
   );
+/** Replace a period's academic calendar; `expected_revision` is the period revision. */
+export const saveAcademicCalendar = (period: string, body: CalendarWrite) =>
+  academicRequest<AcademicSnapshot>(`${base}/${encodeURIComponent(period)}/calendar`, body, 'PUT');
 export const deleteAcademicRecord = (period: string, kind: AcademicKind, id: string, revision: number) =>
   academicRequest<AcademicSnapshot>(
     `${base}/${encodeURIComponent(period)}/records/${kind}/${encodeURIComponent(id)}?expected_revision=${revision}`,

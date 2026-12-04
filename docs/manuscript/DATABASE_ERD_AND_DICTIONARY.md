@@ -1807,6 +1807,7 @@ Triggers:
 | `verification_reference` | string or null | No | maxLength 160 |
 | `daily_shape` | DailyShapeRules or null | No | - |
 | `pattern_policy_180` | one of single, split, flexible or null | No | - |
+| `custom_rules` | array of CustomRule or null | No | maxItems 50 |
 
 ## 6. Database functions
 

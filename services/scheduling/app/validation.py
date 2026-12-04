@@ -5,6 +5,7 @@ from itertools import combinations
 
 from classync_contracts.scheduling import Coverage, Diagnostic, GenerationInput, ValidationResult
 
+from .institutional_rules import active_rules, violated_rule, violation_message
 from .readiness import contains, eligible_room, intersects, readiness
 
 
@@ -48,6 +49,7 @@ def validate_timetable(inputs: GenerationInput, assignments, *, partial=False):
     sections = {s.id: s for s in inputs.sections}
     by_offering = defaultdict(list)
     seen = set()
+    rules = active_rules(inputs)
 
     def issue(code, message, ids):
         errors.append(Diagnostic(code=code, message=message, assignment_ids=ids))
@@ -81,6 +83,11 @@ def validate_timetable(inputs: GenerationInput, assignments, *, partial=False):
             )
         if not contains(inputs.operating_windows, a.day, a.start, a.end):
             issue("operating_hours", "Session is outside an allowed operating interval.", [a.id])
+        broken = rules and violated_rule(
+            rules, o, sections[o.section_id].program_id, a.day, a.start, a.end
+        )
+        if broken:
+            issue("institutional_rule", violation_message(broken), [a.id])
         if not contains(teacher.availability, a.day, a.start, a.end) or intersects(
             teacher.unavailable, a.day, a.start, a.end
         ):
