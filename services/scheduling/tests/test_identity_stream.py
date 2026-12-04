@@ -30,6 +30,7 @@ def test_open_institutional_stream_stops_on_membership_change(
 
     request = SimpleNamespace(
         app=main.app,
+        method="GET",
         headers=Headers({"Authorization": "Bearer e30.e30.synthetic-signature"}),
         is_disconnected=connected,
     )
