@@ -1,3 +1,5 @@
+import logging
+import time
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
@@ -34,6 +36,7 @@ from classync_contracts.scheduling_security import (
 )
 from classync_contracts.service_logging import configure_logging
 from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import SettingsConfigDict
@@ -67,8 +70,11 @@ class Settings(SchedulingSecuritySettings):
     academic_service_url: str = "http://127.0.0.1:8001"
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
+    # Per attempt; one retry follows a timeout, 429 or 5xx. Keep below the gateway budget.
+    gemini_timeout_seconds: float = Field(default=30.0, ge=5.0, le=55.0)
 
 
+logger = logging.getLogger(__name__)
 settings = Settings()
 generation_slot = BoundedSemaphore(1)
 
@@ -307,9 +313,28 @@ def advisory_draft(draft_id, request):
     return draft
 
 
+def log_advisor_timing(kind, started, loaded, run):
+    """Where an advisor request spent its time, so a slow one can be explained from the logs."""
+    finished = time.perf_counter()
+    logger.info(
+        "scheduling_advisor_timing",
+        extra={
+            "advisor_kind": kind,
+            "load_ms": round((loaded - started) * 1000),
+            "review_ms": round((finished - loaded) * 1000),
+            "gemini_ms": run.latency_ms if run and run.source == "gemini" else None,
+            "source": run.source if run else None,
+            "reason_code": run.reason_code if run else None,
+        },
+    )
+
+
 @app.post("/api/v1/scheduling/drafts/{draft_id}/advisor/conflict", response_model=ConflictAdvice)
 async def conflict_advice(draft_id: str, body: ConflictPrompt, request: Request):
-    draft = advisory_draft(draft_id, request)
+    started = time.perf_counter()
+    # Authorization and the draft read use blocking database calls: keep them off the event loop.
+    draft = await run_in_threadpool(advisory_draft, draft_id, request)
+    loaded = time.perf_counter()
     inputs = draft.input_snapshot
     assignments = draft.generation_result.assignments
     target = next((item for item in assignments if item.id == body.assignment_id), None)
@@ -317,17 +342,25 @@ async def conflict_advice(draft_id: str, body: ConflictPrompt, request: Request)
         raise HTTPException(404, "Assignment is not part of this draft")
     if not any(item.id == target.offering_id for item in inputs.offerings):
         raise HTTPException(409, "Assignment offering is unavailable")
-    return await ai_review.conflict_review(settings, inputs, assignments, target)
+    advice = await ai_review.conflict_review(
+        settings, inputs, assignments, target, body.addresses
+    )
+    log_advisor_timing("conflict", started, loaded, advice.ai)
+    return advice
 
 
 @app.post(
     "/api/v1/scheduling/drafts/{draft_id}/advisor/health", response_model=ai_review.HealthAdvice
 )
 async def health_advice(draft_id: str, request: Request):
-    draft = advisory_draft(draft_id, request)
-    return await ai_review.health_review(
+    started = time.perf_counter()
+    draft = await run_in_threadpool(advisory_draft, draft_id, request)
+    loaded = time.perf_counter()
+    advice = await ai_review.health_review(
         settings, draft.input_snapshot, draft.generation_result.assignments
     )
+    log_advisor_timing("health", started, loaded, advice.ai)
+    return advice
 
 
 @app.post("/api/v1/scheduling/drafts/{draft_id}/revisions", response_model=DraftDetail)

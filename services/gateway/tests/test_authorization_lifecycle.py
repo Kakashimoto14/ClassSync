@@ -157,7 +157,7 @@ def test_identity_engine_uses_existing_pool_with_certifi_ssl_connect_args(monkey
     assert calls["connect_args"]["sslrootcert"] == certifi.where()
     assert calls["connect_args"]["require_auth"] == "scram-sha-256"
     assert calls["connect_args"]["gssencmode"] == "disable"
-    assert calls["pool_timeout"] == 3
+    assert calls["pool_timeout"] == 10.0
     assert calls["pool_size"] == value.database_pool_size
     assert calls["max_overflow"] == 0
 

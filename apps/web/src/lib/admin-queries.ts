@@ -2,7 +2,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { listAcademicPeriods, loadCurriculumCatalog } from './academic-api';
 import { listSchedulingDrafts } from './scheduling-api';
-import { markAcademicWrite, periodsStaleTime } from './app-query';
+import { academicWrittenAt, markAcademicWrite, periodsStaleTime } from './app-query';
 
 type PeriodList = Awaited<ReturnType<typeof listAcademicPeriods>>;
 
@@ -39,7 +39,13 @@ export async function fetchPeriods(
   return selectablePeriods(list, includeArchived);
 }
 
-/** Show what is cached at once, then always revalidate: drafts change with every generation. */
+/** Drafts are shared by many mounts; a burst of them reads the list once, not once each. */
+export const DRAFTS_STALE_MS = 20_000;
+
+/**
+ * Show what is cached at once. It stays fresh for a short burst, but never across a draft save,
+ * generation or revision made in this browser (`markAcademicWrite`).
+ */
 export const draftsQuery = (authority: string) => ({
   queryKey: ['admin', authority, 'drafts'],
   queryFn: async () => {
@@ -47,7 +53,8 @@ export const draftsQuery = (authority: string) => ({
     if (!result?.drafts) throw new Error('Saved drafts are unavailable.');
     return result;
   },
-  staleTime: 0,
+  staleTime: (query: { state: { dataUpdatedAt: number } }) =>
+    query.state.dataUpdatedAt <= academicWrittenAt() ? 0 : DRAFTS_STALE_MS,
 });
 
 /** The curriculum catalog is static reference data (about 85 KB). */

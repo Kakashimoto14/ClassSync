@@ -58,3 +58,50 @@ def test_admin_can_override_provisional_room_type_without_claiming_verification(
     changed = room.model_copy(update={"room_type": "computer_lab", "type_verified": False})
     validate_record(changed, "period", lambda *_: None)
     assert changed.type_verified is False
+
+
+def test_institutional_rules_are_kept_with_the_period_constraints_and_checked():
+    rules = [
+        {
+            "id": "sunday-nstp",
+            "kind": "allow_only",
+            "days": [6],
+            "match": {"code_prefixes": ["nstp"]},
+        },
+        {"id": "no-lab-sunday", "kind": "block", "days": [6], "active": False,
+         "match": {"program_ids": ["bsit"], "activity_types": ["computer_lab_instruction"]}},
+    ]
+    constraints = adapter.validate_python(
+        {"kind": "constraints", "id": "rules", "custom_rules": rules}
+    )
+    stored = constraints.model_dump(mode="json")
+    assert [r["id"] for r in stored["custom_rules"]] == ["sunday-nstp", "no-lab-sunday"]
+    assert stored["custom_rules"][0]["match"]["code_prefixes"] == ["NSTP"]
+    assert adapter.validate_python(stored) == constraints
+    # Legacy records carry no such key at all, so their stored payload and hashes do not change.
+    legacy = adapter.validate_python({"kind": "constraints", "id": "rules"})
+    assert "custom_rules" not in legacy.model_dump()
+    assert "custom_rules" not in adapter.validate_python(
+        {"kind": "constraints", "id": "rules", "custom_rules": []}
+    ).model_dump()
+    # A program named by a rule must exist in this period.
+    seen = []
+
+    def lookup(kind, identity):
+        seen.append((kind, identity))
+        return None
+
+    with pytest.raises(AcademicError) as denied:
+        validate_record(constraints, "period", lookup)
+    assert denied.value.code == "missing_reference"
+    assert seen == [("programs", "bsit")]
+
+
+def test_duplicate_rule_ids_are_rejected():
+    from pydantic import ValidationError
+
+    rule = {"id": "same", "kind": "block", "days": [6], "match": {"subject_codes": ["X"]}}
+    with pytest.raises(ValidationError, match="unique"):
+        adapter.validate_python(
+            {"kind": "constraints", "id": "rules", "custom_rules": [rule, rule]}
+        )

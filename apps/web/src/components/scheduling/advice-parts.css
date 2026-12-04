@@ -1,0 +1,87 @@
+/* Advisor building blocks. Blue/slate for state, green only for "verified"; no Soft Rouge here. */
+.advice-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.advice-source__detail {
+  color: var(--ink-secondary, #334155);
+  overflow-wrap: anywhere;
+}
+
+.advice-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin: 0;
+  padding: 3px 10px;
+  border: 1px solid #a7f3d0;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.advice-change {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.advice-change__label {
+  margin: 0;
+  color: var(--ink-secondary, #334155);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.advice-change__pill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border-subtle, #e8e2de);
+  border-radius: 10px;
+  background: #f8fafc;
+  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.advice-change__from {
+  color: var(--ink-secondary, #334155);
+  text-decoration: line-through;
+  text-decoration-color: #94a3b8;
+}
+
+.advice-change__to {
+  color: #047857;
+  font-weight: 600;
+}
+
+.advice-change__pill svg {
+  flex: none;
+  color: #64748b;
+}
+
+.advice-why {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.advice-why strong {
+  font-size: 12px;
+  color: var(--ink-secondary, #334155);
+}

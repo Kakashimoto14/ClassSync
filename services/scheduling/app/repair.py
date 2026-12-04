@@ -8,6 +8,7 @@ from collections import defaultdict
 
 from classync_contracts.scheduling import ActivityType
 
+from .institutional_rules import active_rules, violated_rule
 from .readiness import contains, eligible_room, intersects
 from .validation import validate_timetable
 
@@ -41,6 +42,7 @@ class Repair:
         self.teachers = {t.id: t for t in inputs.teachers}
         self.sections = {s.id: s for s in inputs.sections}
         self.locked = {a.id for a in inputs.locked_assignments}
+        self.rules = active_rules(inputs)
         self.students = defaultdict(set)
         for enrollment in inputs.enrollments:
             for offering_id in enrollment.offering_ids:
@@ -50,8 +52,13 @@ class Repair:
     def unary(self, a):
         offering = self.offerings[a.offering_id]
         room, teacher = self.rooms[a.room_id], self.teachers[a.teacher_id]
+        program_id = self.sections[offering.section_id].program_id
         return (
-            eligible_room(room, offering, self.sections[offering.section_id].program_id)
+            eligible_room(room, offering, program_id)
+            and not (
+                self.rules
+                and violated_rule(self.rules, offering, program_id, a.day, a.start, a.end)
+            )
             and contains(self.inputs.operating_windows, a.day, a.start, a.end)
             and contains(teacher.availability, a.day, a.start, a.end)
             and not intersects(teacher.unavailable, a.day, a.start, a.end)

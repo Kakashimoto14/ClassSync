@@ -4499,3 +4499,182 @@ Supersedes the "BLOCKED on PostgreSQL" note above. Base: PR #6.
   section 0a it must be applied by the migration owner role, after a Neon branch or restore point,
   before the late-student drawer is used on the hosted backend. Until then that endpoint fails on
   Neon. No live Neon, Render or Gemini call was made.
+
+## 4 December 2026 — Batch 1, M1: Gemini and 503 reliability
+
+Branch `feat/admin-ux-rules-gemini-and-manual`, base `982ada3`. Authority: `APPROVALS.md` entry of
+the same date. Status words below follow VERIFIED / IMPLEMENTED-UNVERIFIED.
+
+**Changed (backend):**
+- `services/scheduling/app/advisor.py`: Gemini JSON mode (`responseMimeType`), no `responseSchema`
+  and no thinking budget; one retry on timeout, transport error, 429 or 5xx (jittered pause);
+  permanent rejections and invalid answers are never retried; answers validated locally (1-5
+  observations, 1-3 picks, known ids only, 64 KiB cap); code fences tolerated; timeout from the new
+  `GEMINI_TIMEOUT_SECONDS` (default 30).
+- `services/scheduling/app/draft_rules.py`: checksum-keyed LRU verification cache (64 entries). The
+  stored checksum is still verified first, a failure is never cached, changed content has a
+  different key.
+- `services/scheduling/app/validation.py`: student-overlap check uses an offering to enrollment
+  index instead of scanning every enrollment (same output and order, covered by an equivalence test).
+- `services/scheduling/app/main.py`: advisor routes run the draft load in a threadpool so the event
+  loop is not blocked; `scheduling_advisor_timing` log (load, review, Gemini milliseconds, source,
+  reason code).
+- `services/gateway/app/main.py`: advisor and revision operations get a 90 s upstream budget
+  (`ADVISOR_TIMEOUT`); everything else stays at 45 s.
+- `DATABASE_POOL_TIMEOUT_SECONDS` (default 10, was a hard-coded 3) in the shared security settings
+  and all three authorization modules, so a briefly busy pool no longer becomes
+  `membership_unavailable` (503) immediately. Both new variables are in `.env.example`, the three
+  service examples, `render.yaml` and `docs/infrastructure/local-connected-development.md`.
+
+**Changed (web):** advice POSTs get a 100 s timeout and one 503 retry (`retryUnavailable`; they are
+read-only, ordinary mutations are never repeated); `retryTransientRead` takes an `accept` rule; a
+successful draft save or revision marks the drafts list stale (`markAcademicWrite`); the drafts list
+has a 20 s stale time so a burst of mounts reads once; `lib/use-elapsed.ts` is added for M2.
+
+**Evidence (this machine, Windows, targeted runs only):**
+- `ruff check services packages scripts --exclude scripts/build_manuscript_docx.py`: clean.
+- pytest: advisor 27, draft verification cache 7, gateway advisor timeout + facility proxy 10,
+  ai_review/drafts/engine/provider lifecycle (scheduling and academic)/gateway authorization
+  lifecycle 150, config tests 39: all passed.
+- `npm run typecheck` and `npm run lint`: clean. Vitest: new `advice-requests.test.ts` (9) and
+  `institutional-api.test.ts` pass; eight affected existing files (41 tests) pass.
+- `npm run build`: main entry `index-*.js` = **96,612 bytes** (unchanged; limit 98,000).
+  `npm audit --audit-level=low`: 0 vulnerabilities.
+
+**Honest root-cause note:** profiling `validate_timetable` locally on a synthetic 250-session draft
+shows about 0.09-0.17 s at full CPU, so the 6-28 s hosted timings are probably the 0.1-CPU Render
+free instance plus repeated validation (drafts list, health twice, conflict) plus Neon latency. That
+is **not confirmed**; the new timing log shows where the time goes on the next hosted run. No live
+Render, Neon or Gemini call was made.
+
+**Known unrelated failure:** `scripts/tests/test_evidence_exports.py::test_examples_and_manuscript_hold_no_secret_values`
+raises UnicodeDecodeError on the owner's untracked binary `docs/manuscript/ClassSync_Final_Manuscript.docx`.
+Pre-existing; the file was not touched.
+
+**Next:** M2 plain-English advisor.
+
+## 4 December 2026 — Batch 1, M2: plain-English Gemini advisor
+
+Branch `feat/admin-ux-rules-gemini-and-manual`, on top of M1 (`3aec75c`).
+
+**Backend:** `ConflictPrompt.addresses` (`conflict`/`room`/`faculty`/`gap`, optional, anything else
+is a 422) says which finding a move is meant to fix. Moves are searched and ranked for that goal: a
+busy-room finding tries other rooms first, a faculty finding tries other instructors and days first.
+Gemini is now briefed for a non-technical dean, is told the goal, and is shown readable `when` text
+(`Wednesday 10:00 AM`) instead of day numbers and minutes after midnight; no faculty or section names
+are sent (still asserted by `assert_private`). `advisor.plain_text` replaces any id Gemini quotes
+with the finding title (or "this option") and cuts long advice at a sentence, never mid-word. Finding
+titles use plain names ("2 room double-bookings"). Deterministic reasons are issue-aware ("Moves the
+class to PRRC 304, so PRRC 302 has one class fewer"). Gemini remains an explainer and ranker only;
+every move still passes `_passes_validator`.
+
+**Web:** headline ("3 quick improvements found" / "All N classes are balanced" / "N conflicts need
+fixing before you publish"); one source chip (header pill for the analysis, a chip in the moves
+drawer) plus one sentence when Gemini was not used; "Why this helps" for both AI and built-in
+moves; one before → after pill (`Wed 11:30 AM · PRRC 302` becoming `Tue 11:30 AM · PRRC 304`);
+"Verified · 0 conflicts"; the "Saves a new draft" note sits once above the options instead of as a
+tail under each card; every click clears the old answer and starts a fresh attempt, with progress
+wording that changes at 8 s and 25 s (the seconds counter is `aria-hidden`). New shared
+`components/scheduling/AdviceParts.tsx` and `lib/advice-summary.ts` live in lazy chunks only;
+`ConflictDrawer` uses the same parts.
+
+**Evidence:** `ruff check services packages scripts --exclude scripts/build_manuscript_docx.py`
+clean; pytest `test_ai_review`, `test_advisor`, `test_drafts`, draft cache, gateway advisor timeout:
+76 passed (13 new advisor cases); `npm run typecheck` and `npm run lint` clean; Vitest: new
+`advice-summary.test.ts` (5) plus updated `DraftAiReview.phase-f3` (8, incl. the progress/fresh
+attempt test), `PhaseG3`, `PhaseD2`, `AdminWorkspaceV2`, `ConflictCenterPage`, `PhaseG3Reports`,
+`AdminSchedulingHome`, `GuidedStages.phase-f3`: 52 passed in the affected set. Build: main entry
+**96,676 bytes** (limit 98,000; +64 bytes vs M1, advisor strings confirmed to be in the lazy
+`SchedulingTimetable` chunk).
+
+**Not verified:** no rendered-browser check of the new cards yet (done together with M3's dialog);
+no live Gemini call; screen-reader behaviour of the progress text is untested manually.
+
+## 4 December 2026 — Batch 1, M3: universal schedule detail dialog
+
+On top of M2 (`6eb619b`).
+
+**Change:** the right-hand drawer for a class card is replaced by one `ScheduleDetailDialog`
+(`components/scheduling/`, lazy). `DialogSurface` gained a `sheet` variant, so focus trap, inert
+background, scroll lock, Escape, tap-outside and focus return are the existing, tested behaviour.
+Desktop: a centered card (560 px, up to 720 px tall, scrim). Phone (<= 639 px): a bottom sheet up to
+75dvh with a 36 x 4 grab handle, 20 px top radius, a transform-only rise (280 ms) that is switched
+off for reduced motion, an independently scrolling body and a sticky footer. Header: subject name;
+body: code chip, status, a 12-hour time pill (JetBrains Mono, tabular), facts grid, notes. Footer:
+quiet slate Close, quiet actions, and exactly one solid Soft Rouge action.
+
+**Per role:** Teacher published class: Request room change (solid), Report room issue, Open Room
+Details. Student and Administrator calendar cards (via `ClassSessionDetails`, which now renders this
+dialog for `ConnectedRoomsPage`, `RoleScheduleWorkspace`, `StudentHome`, `StudentRooms`,
+`StudentSchedule`): Open Room Details. Administrator draft card (`SchedulingTimetable`): Edit
+assignment (solid; swaps the body to the existing editor with "Back to details") and Find a better
+slot, which returns to the draft page and starts the advisor for that class (`DraftAiReview` reads
+`location.state.findSlot` once).
+
+**Gap, not hidden:** "Open source draft" for an Administrator's *published* class is **not**
+implemented. The published calendar occurrence (`CalendarOccurrence`) carries no source draft id, and
+none is invented. It needs the publication history to be loaded on that page; listed for review.
+
+**Evidence:** `npm run typecheck`, `npm run lint` clean. Full Vitest suite: 138 files, 1,513 tests;
+the one failure (`StructuredCalendarPage`, looked for the old "Close drawer" label) was updated and
+passes, so all pass. New `ScheduleDetailDialog.test.tsx` (3: facts and one solid action, four ways
+to close plus focus return, focus trap and inert background) and a draft-card dialog test in
+`PhaseD2` (facts, 12-hour pill, edit on request, Escape). Build: main entry **96,815 bytes** (limit
+98,000; +139 over M2, from the `sheet` variant in `DialogSurface`); `npm audit --audit-level=low`: 0.
+
+**Rendered check** (temporary stubbed Vite harness in `apps/web/.m3-harness`, removed afterwards,
+with a temporary `.claude/launch.json`, also removed): desktop 560 px card shows the code chip,
+Published, `11:30 AM-1:00 PM` pill, four facts, the change note and the footer; at 375 x 812 the sheet
+is 594 px tall (73% of the viewport), 20 px radius, 36 x 4 handle at 8 px, footer pinned to the
+bottom. The advisor drawer showed one chip, "Why this helps", a single before to after pill and the
+verified badge, with the body scrolling inside the drawer. Not rendered: 768/1024/1440 px, 200% zoom,
+dark mode (none is required), the fallback chip and the Teacher and Student pages end to end; manual
+screen-reader testing is open.
+
+## 4 December 2026 — Batch 1, M4: institutional scheduling rules
+
+On top of M3 (`fe16853`). **No migration:** rules are stored as `custom_rules` inside the existing
+`constraints/rules` JSON record, so no table or column changes (no `RUNBOOK.md` §0a entry needed).
+
+**Change:** an Administrator can state day/subject rules such as "Sunday = NSTP only". Rule kinds:
+`allow_only` (on these days, only matching classes), `block` (matching classes never on these days)
+and `pin` (matching classes only on these days); each may carry a 30-minute-grid time window and
+matches by subject code prefix, exact code, class type, program or room type. One module,
+`services/scheduling/app/institutional_rules.py`, decides legality and words the sentence, and every
+layer asks it: the solver domain (`readiness.placements`), the independent validator (a per-class
+`institutional_rule` conflict reading "Blocked by institutional rule: Sunday allows NSTP subjects
+only."), repair, the commuter polish move mask and the advisor's options. Infeasibility names the
+rule (`blocked_by_institutional_rule`); an active rule day with no teaching window raises
+`rule_day_without_window`. Rules reach the solver as `GenerationInput.custom_rules` (omitted when
+empty, so `scheduling_input_hash` is unchanged for existing periods). The academic service checks
+that a rule's `program_ids` exist.
+
+**Frontend:** `/admin/institutional-rules` gains a lazy `InstitutionalRuleBuilder`: rule list with
+Active toggle, Edit and Delete; an add form with a live plain-English preview; two presets (Sunday =
+NSTP only, Labs on weekdays only); rules save with the existing "Save rules" button. A warning banner
+appears when an active rule day has no teaching window. Sunday is never added silently: the explicit
+button "Add Sunday teaching window (7:00 AM-5:00 PM)" saves only the stored teaching hours (unsaved
+rule edits stay in the form), resets `operating_windows_verified`, then adds Sunday to the period
+calendar's instructional days (the server ignores a window on a non-instructional day). If the second
+step fails the page says exactly that. The admin Week Grid keeps a Sunday column when Sunday has a
+window (`WeekGrid showSunday`). Readiness links for the two new codes go to the rules page.
+
+**Evidence:** `ruff check services packages scripts` (excluding the untracked manuscript builder)
+clean. Targeted pytest: `test_institutional_rules` (26), `test_academic_generation_route`,
+`test_engine`, `test_phase_b_constraints`, `test_commuter_polish`, `test_ai_review`, `test_advisor`,
+`test_api`, `test_record_rules`, `test_contract_export`: 156 passed; `test_drafts` and
+`test_postgres_draft_boundary`: 29 passed; academic `test_academic`, PostgreSQL repository boundary,
+record delete (PostgreSQL 18 throwaway cluster) and readiness review: 31 passed.
+`export_openapi.py --check`: current. Regenerated: `scheduling-v1.json`, `shared-types/scheduling.ts`,
+`API_ENDPOINTS.md`, `openapi/{academic,scheduling}.json`, `DATABASE_ERD_AND_DICTIONARY.md`.
+`npm run typecheck`, `npm run lint` clean. Full Vitest: 1,526 tests; the one failure (the
+no-bare-alert-paragraph guard on the new builder) was fixed by using `AlertBanner`, and the guard plus
+the rules-page tests pass. New tests: 7 wording/Sunday-window/id tests, 5 page tests (live preview and
+save, incomplete rule, preset toggle/delete, one-click Sunday window with calendar step, partial
+failure), 1 Week Grid test. Build: main entry **96,826 bytes** (limit 98,000); `npm audit
+--audit-level=low`: 0.
+
+**Not verified:** no rendered-browser check of the rule builder yet (768/1024/1440 px, 200% zoom,
+mobile); manual screen-reader testing is open. Pre-existing and untouched:
+`scripts/tests/test_evidence_exports.py::test_examples_and_manuscript_hold_no_secret_values` fails with
+a `UnicodeDecodeError` on the user's untracked `.docx`.

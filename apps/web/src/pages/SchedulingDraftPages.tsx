@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import {
@@ -182,6 +182,7 @@ function DraftDetailContent({
   const [retry, setRetry] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
+  const location = useLocation();
   const editable = source === 'academic' && appMode === 'institutional';
   useEffect(() => {
     if (!schedulingWorkspaceEnabled) return;
@@ -261,6 +262,12 @@ function DraftDetailContent({
             key={draft.id}
             input={draft.input_snapshot}
             result={draft.generation_result}
+            onFindSlot={
+              editable
+                ? (id) =>
+                    navigate(location.pathname + location.search, { state: { findSlot: id } })
+                : undefined
+            }
             detail={
               editable
                 ? (id) => (

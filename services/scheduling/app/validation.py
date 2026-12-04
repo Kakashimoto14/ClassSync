@@ -5,6 +5,7 @@ from itertools import combinations
 
 from classync_contracts.scheduling import Coverage, Diagnostic, GenerationInput, ValidationResult
 
+from .institutional_rules import active_rules, violated_rule, violation_message
 from .readiness import contains, eligible_room, intersects, readiness
 
 
@@ -48,6 +49,7 @@ def validate_timetable(inputs: GenerationInput, assignments, *, partial=False):
     sections = {s.id: s for s in inputs.sections}
     by_offering = defaultdict(list)
     seen = set()
+    rules = active_rules(inputs)
 
     def issue(code, message, ids):
         errors.append(Diagnostic(code=code, message=message, assignment_ids=ids))
@@ -81,6 +83,11 @@ def validate_timetable(inputs: GenerationInput, assignments, *, partial=False):
             )
         if not contains(inputs.operating_windows, a.day, a.start, a.end):
             issue("operating_hours", "Session is outside an allowed operating interval.", [a.id])
+        broken = rules and violated_rule(
+            rules, o, sections[o.section_id].program_id, a.day, a.start, a.end
+        )
+        if broken:
+            issue("institutional_rule", violation_message(broken), [a.id])
         if not contains(teacher.availability, a.day, a.start, a.end) or intersects(
             teacher.unavailable, a.day, a.start, a.end
         ):
@@ -121,7 +128,12 @@ def validate_timetable(inputs: GenerationInput, assignments, *, partial=False):
                 "One offering must have one eligible instructor.",
                 [a.id for a in values],
             )
-    enrollment_sets = [set(e.offering_ids) for e in inputs.enrollments]
+    # offering -> indexes of the enrollments that include it, so a pair of overlapping classes
+    # only intersects two small sets instead of scanning every student.
+    enrolled_in = defaultdict(set)
+    for index, enrollment in enumerate(inputs.enrollments):
+        for offering_id in enrollment.offering_ids:
+            enrolled_in[offering_id].add(index)
     for teacher in inputs.teachers:
         taught = [a for a in assignments if a.teacher_id == teacher.id]
         if (
@@ -171,14 +183,13 @@ def validate_timetable(inputs: GenerationInput, assignments, *, partial=False):
                     f"Overlapping {label} assignments (including buffer).",
                     [a.id, b.id],
                 )
-        for i, enrolled in enumerate(enrollment_sets):
-            if a.offering_id in enrolled and b.offering_id in enrolled:
-                issue(
-                    "student_overlap",
-                    f"Student {inputs.enrollments[i].student_id} has "
-                    "overlapping enrolled offerings.",
-                    [a.id, b.id],
-                )
+        shared = enrolled_in[a.offering_id] & enrolled_in[b.offering_id]
+        for i in sorted(shared):
+            issue(
+                "student_overlap",
+                f"Student {inputs.enrollments[i].student_id} has overlapping enrolled offerings.",
+                [a.id, b.id],
+            )
     if not partial:
         for locked in inputs.locked_assignments:
             if not any(a.id == locked.id and same_placement(a, locked) for a in assignments):

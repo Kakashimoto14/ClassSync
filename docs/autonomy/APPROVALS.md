@@ -580,3 +580,17 @@ audit --audit-level=low` at 0, no new packages, new primitives only in lazy chun
 never Soft Rouge, no API, Firebase Auth or RBAC change, and no touching `docs/manuscript/` or
 `scripts/build_manuscript_docx.py`. A local commit on the branch is authorized; no push, PR, merge
 or deployment.
+
+## 4 December 2026 — Admin UX, custom scheduling rules, Gemini reliability and user manual (Batch 1)
+
+Owner instruction in this session, quoted: "GO — Approved with 5 surgical adjustments" and "Start
+**Batch 1 (`M1` through `M4`)** now on branch `feat/admin-ux-rules-gemini-and-manual` from `main`
+(`982ada3`). Report back with your verification summary and main-entry bundle size once `M4` is
+committed locally." Batch 1 is M1 (Gemini and 503 reliability), M2 (plain-English advisor), M3
+(universal schedule detail dialog) and M4 (custom institutional rules). Batch 2 (M5a, M5b, M5c, M6)
+is **on hold** until Batch 1 is reviewed and pushed. A local commit per milestone is authorized; no
+push, PR, merge, deployment or live service call. Guardrails, quoted from the plan: main entry
+`<= 98,000` bytes, `npm audit --audit-level=low` at 0, no new packages, new components only in lazy
+chunks, new environment variables documented in `.env.example`, no Sunday teaching window added
+silently, and `defense-kit/`, `docs/manuscript/`, `docs/reference/`, `scripts/build_manuscript_docx.py`
+and `var/` left alone. Migration 0031 is already applied on Neon (owner statement).

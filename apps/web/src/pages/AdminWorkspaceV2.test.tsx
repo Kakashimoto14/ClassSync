@@ -132,7 +132,7 @@ describe('Conflict Center split workflow', () => {
     // No move can be applied before one is chosen.
     expect(apply).toBeDisabled();
     fireEvent.click(drawer.getAllByRole('button', { name: /^Find fixes by moving/ })[1]);
-    expect(await drawer.findByText(/Deterministically verified/)).toBeInTheDocument();
+    expect(await drawer.findByText(/Verified · 0 conflicts/)).toBeInTheDocument();
     expect(drawer.getByText('Saves a new draft. Nothing is published.')).toBeInTheDocument();
     // Only one solid action in the drawer.
     expect(document.querySelectorAll('.drawer .button--primary')).toHaveLength(1);

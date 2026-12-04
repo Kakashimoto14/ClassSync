@@ -37,6 +37,18 @@ afterEach(() => {
 });
 
 describe('week grid', () => {
+  it('adds the Sunday column when Sunday has a teaching window, even before a class is placed', () => {
+    viewport(false);
+    const { rerender } = render(<WeekGrid label="Weekly timetable" entries={entries} />);
+    const heads = () =>
+      within(screen.getByRole('grid', { name: 'Weekly timetable' }))
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent);
+    expect(heads()).not.toContain('Sunday');
+    rerender(<WeekGrid label="Weekly timetable" entries={entries} showSunday />);
+    expect(heads().at(-1)).toBe('Sunday');
+  });
+
   it('lays out Monday to Saturday by start hour and names every entry in full', () => {
     viewport(false);
     render(<WeekGrid label="Weekly timetable" entries={entries} />);

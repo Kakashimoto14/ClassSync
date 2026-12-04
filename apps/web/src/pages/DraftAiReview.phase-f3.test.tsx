@@ -1,5 +1,5 @@
 /** Phase F3: the AI panel proves whether Gemini ran and applies only validated moves. */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import scenario from '../../../../services/scheduling/scenarios/synthetic-week.json';
@@ -104,13 +104,16 @@ it('offers a searchable class picker instead of listing every session', () => {
   expect(screen.getByRole('button', { name: 'Suggest validated moves' })).toBeEnabled();
 });
 
-it('shows the model, an AI-Analyzed badge, metrics and the rationale', async () => {
+it('leads with a plain headline, one source chip, the model, metrics and the rationale', async () => {
   vi.mocked(api.requestDraftAdvice).mockResolvedValue(health as never);
   open();
   fireEvent.click(screen.getByRole('button', { name: 'Run Gemini AI Campus Analysis' }));
 
   const result = await screen.findByRole('region', { name: 'Whole-draft analysis' });
-  expect(within(result).getByText('AI-Analyzed')).toBeInTheDocument();
+  expect(within(result).getByRole('heading', { name: '1 quick improvement found' })).toBeVisible();
+  // The source is named once, in the header; the block only keeps the evidence.
+  expect(screen.getAllByText('Live Gemini + Validator')).toHaveLength(1);
+  expect(screen.queryByText('AI-Analyzed')).not.toBeInTheDocument();
   expect(result).toHaveTextContent('gemini-3.5-flash-lite · 1.2 s');
   expect(result).toHaveTextContent('250');
   expect(result).toHaveTextContent('71%');
@@ -134,9 +137,11 @@ it.each([
   fireEvent.click(screen.getByRole('button', { name: 'Run Gemini AI Campus Analysis' }));
 
   const result = await screen.findByRole('region', { name: 'Whole-draft analysis' });
-  expect(within(result).getByText('Deterministic Fallback')).toBeInTheDocument();
-  expect(within(result).queryByText('AI-Analyzed')).not.toBeInTheDocument();
+  // One chip in the header, and one sentence saying why and how to try again.
+  expect(screen.getAllByText('Deterministic Fallback')).toHaveLength(1);
+  expect(screen.queryByText('AI-Analyzed')).not.toBeInTheDocument();
   expect(result).toHaveTextContent(text);
+  expect(result).toHaveTextContent('The built-in checks answered instead.');
   expect(result).not.toHaveTextContent('gemini-3.5-flash-lite');
 });
 
@@ -152,11 +157,16 @@ it('shows a before and after card and applies it as a new draft without reloadin
   const card = await screen.findByRole('article', { name: 'Validated move 1' });
   expect(api.requestDraftAdvice).toHaveBeenLastCalledWith('draft-1', 'conflict', {
     assignment_id: 'assignment-7',
+    addresses: 'gap',
   });
-  expect(card).toHaveTextContent(`${rooms[0].name} → ${rooms[1].name}`);
-  expect(card).toHaveTextContent('Wed 10:00');
+  // Time and room are one before → after pill, in 12-hour time.
+  expect(card).toHaveTextContent(`Before: Tue 9:30 AM · ${rooms[0].name}`);
+  expect(card).toHaveTextContent(`After: Wed 10:00 AM · ${rooms[1].name}`);
+  expect(card).toHaveTextContent('Why this helps');
   expect(card).toHaveTextContent('Closes the long gap.');
-  expect(card).toHaveTextContent('Deterministically Verified · 0 New Conflicts');
+  expect(card).toHaveTextContent('Verified · 0 conflicts');
+  expect(card).not.toHaveTextContent('Deterministically');
+  expect(screen.getAllByText('Ranked by Gemini')).toHaveLength(1);
   fireEvent.click(within(card).getByRole('button', { name: 'Apply AI Suggestion' }));
 
   await waitFor(() =>
@@ -167,4 +177,38 @@ it('shows a before and after card and applies it as a new draft without reloadin
   const [, body] = vi.mocked(api.saveDraftRevision).mock.calls[0];
   expect(body.assignments).toHaveLength(250);
   expect(body.assignments.find((item) => item.id === 'assignment-7')).toEqual(move);
+});
+
+const progress = () => document.querySelector('.ai-scan') as HTMLElement;
+
+it('shows progress while Gemini works and starts a fresh attempt on every click', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    let release: (value: unknown) => void = () => {};
+    vi.mocked(api.requestDraftAdvice).mockImplementation(
+      () => new Promise((resolve) => (release = resolve)) as never,
+    );
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Run Gemini AI Campus Analysis' }));
+    expect(progress()).toHaveTextContent('Asking Gemini to review the campus summary');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(9000);
+    });
+    expect(progress()).toHaveTextContent('Still working.');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(17000);
+    });
+    expect(progress()).toHaveTextContent('the built-in checks take over');
+    await act(async () => release(health));
+    await screen.findByRole('region', { name: 'Whole-draft analysis' });
+
+    // A second click clears the old answer and asks again; nothing is remembered.
+    fireEvent.click(screen.getByRole('button', { name: 'Run Gemini AI Campus Analysis' }));
+    expect(screen.queryByRole('region', { name: 'Whole-draft analysis' })).not.toBeInTheDocument();
+    expect(api.requestDraftAdvice).toHaveBeenCalledTimes(2);
+    await act(async () => release(health));
+    await screen.findByRole('region', { name: 'Whole-draft analysis' });
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
 import type { Diagnostic } from '../../../../packages/shared-types/src/scheduling';
 import { Button } from '../components/ui/Button';
 import { SlideOverDrawer } from '../components/workspace/SlideOverDrawer';
 import { StatusPill } from '../components/workspace/StatusPill';
 import { ErrorPanel } from '../components/workspace/Panels';
 import { ClassSyncInlineSpinner } from '../components/loading/ClassSyncLoading';
+import { BeforeAfter, SourceChip, VerifiedBadge } from '../components/scheduling/AdviceParts';
+import { moveRows, progressText } from '../lib/advice-summary';
+import { useElapsedSeconds } from '../lib/use-elapsed';
 import {
   requestDraftAdvice,
   saveDraftRevision,
@@ -48,6 +50,7 @@ export function ConflictDrawer({
   const [busy, setBusy] = useState<'advice' | 'apply' | null>(null);
   const [failure, setFailure] = useState<{ error: Failure; retry: () => void } | null>(null);
   const running = useRef(false);
+  const elapsed = useElapsedSeconds(busy === 'advice');
 
   async function findFixes(target: Assignment) {
     if (running.current) return;
@@ -58,7 +61,10 @@ export function ConflictDrawer({
     setFailure(null);
     setChoice(0);
     try {
-      setAdvice(await requestDraftAdvice(draft.id, 'conflict', { assignment_id: target.id }));
+      setAdvice(await requestDraftAdvice(draft.id, 'conflict', {
+          assignment_id: target.id,
+          addresses: 'conflict',
+        }));
     } catch (error) {
       setFailure({
         error: describeFailure(error, 'Suggested moves are unavailable.'),
@@ -98,17 +104,6 @@ export function ConflictDrawer({
       setBusy(null);
     }
   }
-  const changes = (move: Assignment) => {
-    const before = assignments.find((item) => item.id === move.id);
-    if (!before) return [];
-    return (
-      [
-        ['Time', slotLabel(before), slotLabel(move)],
-        ['Room', roomLabel(before.room_id, input), roomLabel(move.room_id, input)],
-        ['Instructor', teacher(before.teacher_id), teacher(move.teacher_id)],
-      ] as const
-    ).filter(([, from, to]) => from !== to);
-  };
   const byGemini = advice?.ai.source === 'gemini';
 
   return (
@@ -166,7 +161,8 @@ export function ConflictDrawer({
 
       {busy === 'advice' && (
         <p role="status" className="ws-card__hint">
-          <ClassSyncInlineSpinner /> Checking candidate moves against every scheduling rule…
+          <ClassSyncInlineSpinner /> {progressText('conflict', elapsed, 0)}
+          <span data-numeric aria-hidden="true"> {elapsed} s</span>
         </p>
       )}
       {failure && (
@@ -182,12 +178,12 @@ export function ConflictDrawer({
           <p className="ws-section-title">
             Suggested moves for {input.offerings?.find((o) => o.id === moving.offering_id)?.subject_name}
           </p>
-          <p role="status" className="ws-card__hint">
-            <StatusPill tone={byGemini ? 'info' : 'neutral'}>
-              {byGemini ? 'AI-analyzed' : 'Deterministic fallback'}
-            </StatusPill>{' '}
-            {readable(advice.message)}
-          </p>
+          <SourceChip run={advice.ai} ranked />
+          {advice.suggestions.length === 0 && (
+            <p role="status" className="ws-card__hint">
+              {readable(advice.message)}
+            </p>
+          )}
           {advice.suggestions.length === 0 && (
             <p className="ws-callout">
               No valid move exists for this class. Try the other class, or change its room, teacher
@@ -210,22 +206,17 @@ export function ConflictDrawer({
                 <span className="ws-stack">
                   <strong>Option {index + 1}</strong>
                   {[item.assignment, ...(item.also_moves ? [item.also_moves] : [])].map((move) => (
-                    <span key={move.id} className="ws-diff">
-                      {changes(move).map(([kind, from, to]) => (
-                        <span key={kind}>
-                          <span className="ws-diff__kind">{kind}</span>
-                          <span className="ws-diff__from">{from}</span>
-                          {' → '}
-                          <span className="ws-diff__to">{to}</span>
-                        </span>
+                    <span key={move.id} className="ws-stack">
+                      {moveRows(move, assignments, input).map((row) => (
+                        <BeforeAfter key={row.label} row={row} />
                       ))}
                     </span>
                   ))}
-                  <span className="ws-card__hint">{readable(item.reason)}</span>
-                  <span className="ws-verified">
-                    <ShieldCheck size={15} aria-hidden="true" />
-                    Deterministically verified · 0 new conflicts
+                  <span className="advice-why">
+                    <strong>Why this helps</strong>
+                    <span>{readable(item.reason)}</span>
                   </span>
+                  <VerifiedBadge />
                 </span>
               </label>
             ))}

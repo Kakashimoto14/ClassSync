@@ -247,7 +247,7 @@ def test_campus_repair_sends_only_the_neighbourhood_and_returns_validated_moves(
     assert 1 <= len(call["prompt"]["options"]) <= 8
     assert len(json.dumps(call["prompt"])) < 6000
     # Options are spread over more than the first day of the week.
-    assert len({item["day"] for item in call["prompt"]["options"]}) > 1
+    assert len({item["when"].split()[0] for item in call["prompt"]["options"]}) > 1
     assert result["ai"]["source"] == "gemini"
     assert result["suggestions"]
     for suggestion in result["suggestions"]:
@@ -357,3 +357,103 @@ def test_health_rejects_a_finding_the_server_did_not_issue(advise):
         "reason_code": "invalid_response",
     }
     assert "Invented." not in json.dumps(result)
+
+
+# --- M2: plain English, ids never shown, ranking that follows the problem being fixed ---------
+
+
+def test_gemini_is_given_readable_times_and_a_plain_english_brief(advise, draft):
+    gemini = Gemini(first_options)
+    advise("conflict", gemini, {"assignment_id": "assignment-100"})
+    system = gemini.calls[0]["json"]["systemInstruction"]["parts"][0]["text"]
+    prompt = gemini.calls[0]["prompt"]
+    assert "not technical" in system and "Never quote an id" in system
+    assert "when" in prompt["target"] and "day" not in prompt["target"]
+    for option in prompt["options"]:
+        assert option["when"].split()[0] in advisor_days()
+        assert "day" not in option and "start" not in option
+
+
+def advisor_days():
+    return {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"}
+
+
+def test_a_quoted_internal_id_is_replaced_by_the_finding_title():
+    quoted = "Compare option-2 with room-1: this is worth a look. Then check gap-3."
+    text = advisor.plain_text(quoted, {"room-1": "PRRC 302 is 71% booked"})
+    assert "option-2" not in text and "room-1" not in text and "gap-3" not in text
+    assert "PRRC 302 is 71% booked" in text and "this option" in text
+
+
+def test_long_advice_is_cut_at_a_sentence_never_in_the_middle_of_one():
+    sentence = "Moving this class to Tuesday frees the busiest room for the afternoon."
+    text = advisor.plain_text(f"{sentence} {sentence} {sentence} {sentence}", limit=150)
+    assert text.endswith(".") and len(text) <= 150
+    assert text.count(sentence) == 2
+    unbroken = advisor.plain_text("word " * 100, limit=60)
+    assert unbroken.endswith("…") and len(unbroken) <= 61 and not unbroken.endswith("wo…")
+    assert advisor.plain_text("Short and clear.") == "Short and clear."
+
+
+def test_gemini_ids_in_the_rationale_never_reach_the_administrator(advise, draft):
+    def quoting(prompt):
+        return {
+            "observations": [
+                {
+                    "finding_id": item["id"],
+                    "rationale": f"See {item['id']} and option-1 before you decide.",
+                }
+                for item in prompt["findings"][:2]
+            ]
+        }
+
+    result = advise("health", Gemini(quoting))
+    explained = [item for item in result["findings"] if item["rationale"]]
+    assert explained
+    for item in explained:
+        assert item["id"] not in item["rationale"] and "option-1" not in item["rationale"]
+        assert item["title"] in item["rationale"]
+
+
+def test_findings_use_plain_titles(advise, draft):
+    result = advise("health", Gemini(first_findings))
+    for finding in result["findings"]:
+        assert "_" not in finding["title"] and "×" not in finding["title"]
+
+
+@pytest.mark.parametrize("addresses", ["room", "faculty", "gap", "conflict", None])
+def test_the_goal_is_stated_to_gemini_and_every_move_stays_valid(advise, draft, addresses):
+    gemini = Gemini(first_options)
+    body = {"assignment_id": "assignment-100"}
+    if addresses:
+        body["addresses"] = addresses
+    result = advise("conflict", gemini, body)
+    task = gemini.calls[0]["prompt"]["task"]
+    assert ("quieter room" in task) == (addresses == "room")
+    assert result["suggestions"]
+    for suggestion in result["suggestions"]:
+        assert validate_timetable(draft.input_snapshot, applied(draft, suggestion)).valid
+
+
+def test_fixing_a_busy_room_tries_other_rooms_first(advise, draft):
+    target = draft.generation_result.assignments[100]
+    result = advise(
+        "conflict",
+        Gemini(lambda prompt: {"suggestions": []}),
+        {"assignment_id": target.id, "addresses": "room"},
+    )
+    assert result["ai"]["source"] == "deterministic"
+    assert result["suggestions"]
+    assert all(item["assignment"]["room_id"] != target.room_id for item in result["suggestions"])
+    for item in result["suggestions"]:
+        assert "Room Secret" in item["reason"] or "room" in item["reason"].lower()
+        assert "assignment-" not in item["reason"] and "room-" not in item["reason"]
+
+
+def test_an_unknown_goal_is_rejected_before_any_work(advise, draft, monkeypatch):
+    monkeypatch.setattr(main, "authorize", lambda *_: ("administrator", "admin"))
+    response = TestClient(main.app).post(
+        f"/api/v1/scheduling/drafts/{DRAFT}/advisor/conflict",
+        json={"assignment_id": "assignment-100", "addresses": "everything"},
+    )
+    assert response.status_code == 422

@@ -11,6 +11,7 @@ from .scheduling import (
     ActivityType,
     Assignment,
     Contract,
+    CustomRule,
     DailyShapeRules,
     Enrollment,
     GenerationInput,
@@ -199,10 +200,19 @@ class AcademicConstraints(Contract):
     verification_reference: str | None = Field(default=None, max_length=160)
     daily_shape: DailyShapeRules | None = None
     pattern_policy_180: PatternPolicy | None = None
+    # Institutional rules (inactive ones are kept here, only active ones reach the solver).
+    custom_rules: list[CustomRule] | None = Field(default=None, max_length=50)
+
+    @field_validator("custom_rules", mode="after")
+    @classmethod
+    def unique_rule_ids(cls, value):
+        if value is not None and len({rule.id for rule in value}) != len(value):
+            raise ValueError("Rule ids must be unique")
+        return value or None
 
     @model_serializer(mode="wrap")
     def omit_absent_rules(self, handler):
-        return omit_none(handler(self), "daily_shape", "pattern_policy_180")
+        return omit_none(handler(self), "daily_shape", "pattern_policy_180", "custom_rules")
 
 
 AcademicRecord = Annotated[

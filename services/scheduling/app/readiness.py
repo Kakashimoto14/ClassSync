@@ -4,6 +4,8 @@ from collections import defaultdict
 
 from classync_contracts.scheduling import Diagnostic, GenerationInput
 
+from .institutional_rules import DAY_NAMES, active_rules, rule_sentence, violated_rule
+
 
 def contains(windows, day, start, end):
     return any(w.day == day and w.start <= start and end <= w.end for w in windows)
@@ -183,6 +185,54 @@ def shape_rule_warnings(inputs):
     return found
 
 
+def rule_warnings(inputs):
+    """Institutional rules that cannot take effect yet. Advisory: never blocking."""
+    found = []
+    windows = {w.day for w in inputs.operating_windows}
+    for rule in active_rules(inputs):
+        if rule.kind == "block":
+            continue
+        missing = [day for day in rule.days if day not in windows]
+        if missing and rule.kind == "pin":
+            names = ", ".join(DAY_NAMES[day] for day in missing)
+            found.append(
+                Diagnostic(
+                    code="rule_day_without_window",
+                    message=(
+                        f"{rule_sentence(rule)} {names} has no teaching window, so nothing can "
+                        "be scheduled there yet."
+                    ),
+                    action_path="/admin/institutional-rules",
+                )
+            )
+        elif missing and rule.kind == "allow_only":
+            names = ", ".join(DAY_NAMES[day] for day in missing)
+            found.append(
+                Diagnostic(
+                    code="rule_day_without_window",
+                    message=(
+                        f"{rule_sentence(rule)} {names} has no teaching window, so no class can "
+                        "use it yet. Add one to schedule these classes there."
+                    ),
+                    action_path="/admin/institutional-rules",
+                )
+            )
+    return found
+
+
+def blocking_rules(inputs, offering):
+    """The active rules that, on their own, leave this offering with no legal pattern."""
+    names = []
+    for rule in active_rules(inputs):
+        only = inputs.model_copy(update={"custom_rules": [rule]})
+        if not any(
+            all(placements(only, offering, duration) for duration in set(p.durations))
+            for p in offering.patterns
+        ):
+            names.append(rule_sentence(rule))
+    return names
+
+
 def placements(inputs, offering, duration):
     """Enumerate unary-legal discrete placements, never relax an unknown requirement."""
     sections = {s.id: s for s in inputs.sections}
@@ -194,10 +244,14 @@ def placements(inputs, offering, duration):
         and eligible_room(room, offering, sections[offering.section_id].program_id)
     ]
     teacher_indices = {t.id: i for i, t in enumerate(inputs.teachers)}
+    rules = active_rules(inputs)
+    program_id = sections[offering.section_id].program_id
     found = set()
     for w in inputs.operating_windows:
         for start in range(w.start, w.end - duration + 1, 30):
             end = start + duration
+            if rules and violated_rule(rules, offering, program_id, w.day, start, end):
+                continue
             for tid in offering.eligible_teacher_ids:
                 teacher = teachers[tid]
                 if not contains(teacher.availability, w.day, start, end) or intersects(
@@ -356,12 +410,19 @@ def infeasibility_diagnostics(inputs):
             all(placements(inputs, o, duration) for duration in set(p.durations))
             for p in o.patterns
         ):
+            blockers = blocking_rules(inputs, o) if active_rules(inputs) else []
             messages.append(
                 Diagnostic(
-                    code="no_legal_placement",
+                    code="blocked_by_institutional_rule" if blockers else "no_legal_placement",
                     offering_id=o.id,
-                    message="No complete pattern fits teacher availability, room operating "
-                    "restrictions and allowed weekly hours.",
+                    message=(
+                        "Blocked by institutional rule: " + " ".join(blockers)
+                        + " No other slot is left for this class."
+                        if blockers
+                        else "No complete pattern fits teacher availability, room operating "
+                        "restrictions and allowed weekly hours."
+                    ),
+                    action_path="/admin/institutional-rules" if blockers else None,
                 )
             )
     return messages + capacity_audit(inputs)

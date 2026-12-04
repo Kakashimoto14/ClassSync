@@ -52,7 +52,7 @@ beforeEach(() => {
   ]);
 });
 
-describe('Class session drawer', () => {
+describe('Class session dialog', () => {
   const show = (role: 'teacher' | 'student', extra = {}) =>
     render(
       <MemoryRouter>
@@ -60,13 +60,13 @@ describe('Class session drawer', () => {
       </MemoryRouter>,
     );
 
-  it('opens a slide-over where a teacher can start a prefilled change in one click', () => {
+  it('opens a detail dialog where a teacher can start a prefilled change in one click', () => {
     show('teacher');
     const drawer = within(screen.getByRole('dialog', { name: 'Data Structures' }));
     expect(drawer.getByRole('link', { name: 'Request room change' })).toHaveAttribute('href', expect.stringContaining('period=p1'));
     expect(drawer.getByRole('link', { name: 'Report room issue' })).toBeInTheDocument();
     // One solid action only.
-    expect(document.querySelectorAll('.drawer .button:not(.button--secondary):not(.button--ghost)')).toHaveLength(1);
+    expect(document.querySelectorAll('.sheet .button:not(.button--secondary):not(.button--ghost)')).toHaveLength(1);
   });
 
   it('gives a student the room as the one action, plus instructor contact when it is known', () => {

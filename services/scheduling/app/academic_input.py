@@ -16,7 +16,7 @@ from classync_contracts.scheduling import (
 from pydantic import ValidationError
 
 from .catalog import excluded_space_ids
-from .readiness import infeasibility_diagnostics, readiness, shape_rule_warnings
+from .readiness import infeasibility_diagnostics, readiness, rule_warnings, shape_rule_warnings
 
 DAY_NAMES = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
@@ -501,6 +501,7 @@ def academic_readiness(snapshot: AcademicSnapshot):
                 enrollments=rules.enrollments,
                 options=rules.options,
                 daily_shape=rules.daily_shape,
+                custom_rules=[rule for rule in rules.custom_rules or [] if rule.active] or None,
             )
             offering_labels = {
                 o.id: f"{subjects[o.subject_id].code} · {section_labels[o.section_id]}"
@@ -521,7 +522,7 @@ def academic_readiness(snapshot: AcademicSnapshot):
 
             for diagnostic in readiness(inputs):
                 report(diagnostic)
-            for diagnostic in shape_rule_warnings(inputs):
+            for diagnostic in [*shape_rule_warnings(inputs), *rule_warnings(inputs)]:
                 issue(
                     diagnostic.code,
                     diagnostic.message,

@@ -75,6 +75,8 @@ const issueRoutes: Record<string, { label: string; path: string }> = {
   section_time_capacity: { label: 'Review section load', path: routes.sections },
   excluded_space_selected: { label: 'Remove excluded spaces', path: routes.offerings },
   operating_days_outside_calendar: { label: 'Review calendar days', path: routes.academic },
+  blocked_by_institutional_rule: { label: 'Review day rules', path: '/admin/institutional-rules' },
+  rule_day_without_window: { label: 'Review day rules', path: '/admin/institutional-rules' },
 };
 
 export function readinessActionForIssue(issue: ReadinessIssue, periodId: string): ReadinessAction {

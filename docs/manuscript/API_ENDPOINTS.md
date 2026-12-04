@@ -297,7 +297,7 @@ Content-Type: application/json
 | --- | --- | --- |
 | AIRun | `source` | `model`, `latency_ms`, `reason_code` |
 | AcademicCalendar | `academic_year`, `semester`, `effective_start`, `effective_end` | `timezone`, `instructional_days`, `phases`, `exceptions`, `published_version` |
-| AcademicConstraints | - | `kind`, `id`, `operating_windows`, `transition_buffer_minutes`, `locked_assignments`, `enrollments`, `options`, `all_intended_offerings_supplied`, `operating_windows_verified`, `shared_scope_verified`, `shared_scope_reference`, `verification_reference`, `daily_shape`, `pattern_policy_180` |
+| AcademicConstraints | - | `kind`, `id`, `operating_windows`, `transition_buffer_minutes`, `locked_assignments`, `enrollments`, `options`, `all_intended_offerings_supplied`, `operating_windows_verified`, `shared_scope_verified`, `shared_scope_reference`, `verification_reference`, `daily_shape`, `pattern_policy_180`, `custom_rules` |
 | AcademicFaculty | `id`, `name` | `synthetic`, `availability`, `unavailable`, `preferred_days`, `max_weekly_minutes`, `max_daily_minutes`, `max_continuous_minutes`, `kind`, `active`, `subject_ids`, `institutional_id`, `eligibility_verified`, `availability_verified`, `workload_verified`, `verification_reference`, `weekly_unit_cap` |
 | AcademicGenerationRequest | `expected_revision` | - |
 | AcademicOffering | `subject_id`, `section_id` | `id`, `active`, `kind`, `activity_type`, `teacher_ids`, `room_ids`, `weekly_minutes_override`, `patterns_override`, `pattern_policy`, `required_room_type`, `required_equipment`, `minimum_capacity`, `allowed_buildings`, `term_offering_verified`, `override_requirements_verified`, `verification_reference` |
@@ -313,9 +313,10 @@ Content-Type: application/json
 | CalendarException | `date`, `reason` | `assignment_id`, `cancelled`, `moved_to`, `room_id`, `start` |
 | CalendarWrite | `expected_revision`, `calendar` | - |
 | ConflictAdvice | `available`, `message` | `suggestions`, `ai` |
-| ConflictPrompt | `assignment_id` | - |
+| ConflictPrompt | `assignment_id` | `addresses` |
 | ConflictSuggestion | `assignment`, `reason` | `also_moves` |
 | Coverage | `offering_id`, `required_minutes`, `allocated_minutes` | - |
+| CustomRule | `id`, `kind`, `days` | `name`, `active`, `start`, `end`, `match` |
 | DailyShapeRules | - | `min_sessions_per_active_day`, `max_sessions_per_day`, `max_daily_span_minutes` |
 | Decision | `expected_revision`, `decision`, `note` | - |
 | Diagnostic | `code`, `message` | `offering_id`, `assignment_ids`, `action_path` |
@@ -327,7 +328,7 @@ Content-Type: application/json
 | Finding | `id`, `kind`, `title`, `detail` | `assignment_id`, `rationale` |
 | FixtureRequest | `calendar` | `program_ids`, `year_levels`, `section_letters`, `certificate_groups` |
 | Fulfill | `expected_revision` | - |
-| GenerationInput | `period_id`, `data_version`, `scope_description` | `contract_version`, `all_intended_offerings_supplied`, `synthetic`, `operating_windows`, `transition_buffer_minutes`, `programs`, `sections`, `teachers`, `rooms`, `offerings`, `enrollments`, `locked_assignments`, `previous_assignments`, `options`, `daily_shape` |
+| GenerationInput | `period_id`, `data_version`, `scope_description` | `contract_version`, `all_intended_offerings_supplied`, `synthetic`, `operating_windows`, `transition_buffer_minutes`, `programs`, `sections`, `teachers`, `rooms`, `offerings`, `enrollments`, `locked_assignments`, `previous_assignments`, `options`, `daily_shape`, `custom_rules` |
 | GenerationResult | `run_id`, `period_id`, `input_hash`, `data_version`, `solver_status`, `assignments`, `total_offerings_requested`, `total_offerings_scheduled`, `coverage`, `hard_conflict_count`, `diagnostics`, `validation`, `metadata` | `contract_version`, `result_kind`, `persisted` |
 | HealthAdvice | `available`, `message`, `ai`, `metrics` | `findings` |
 | HealthResponse | `service` | `status`, `version` |
@@ -355,6 +356,7 @@ Content-Type: application/json
 | RosterImportCommit | `csv`, `rows_hash`, `expected_period_revision` | - |
 | RosterImportPreview | `csv` | - |
 | RosterStudentWrite | `expected_period_revision`, `student_id`, `full_name`, `email`, `year_level`, `section_id` | `enrollment_status` |
+| RuleMatch | - | `subject_codes`, `code_prefixes`, `activity_types`, `program_ids`, `room_types` |
 | RunMetadata | `solver_version`, `seed`, `wall_time_seconds`, `time_limit_seconds` | `solver`, `objective`, `best_bound`, `polish` |
 | SaveDraftRequest | `run_id`, `input_hash`, `title`, `idempotency_key` | - |
 | Section | `id`, `program_id` | `year_level`, `section_letter`, `custom_label`, `preferred_days` |

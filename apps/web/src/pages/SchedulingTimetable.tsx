@@ -13,22 +13,27 @@ import type {
 } from '../../../../packages/shared-types/src/scheduling';
 import { instituteCode } from '../lib/program-scope';
 import { InstituteChips } from '../components/scheduling/InstituteChips';
-import { SlideOverDrawer } from '../components/workspace/SlideOverDrawer';
+import { Button } from '../components/ui/Button';
+import { ScheduleDetailDialog } from '../components/scheduling/ScheduleDetailDialog';
 import { WeekGrid, type WeekEntry } from '../components/scheduling/WeekGrid';
 export function SchedulingTimetable({
   input,
   result,
   onEdit,
   detail,
+  onFindSlot,
 }: {
   input: GenerationInput;
   result: GenerationResult;
   onEdit?: (assignmentId: string) => void;
-  /** Edit controls shown with the class's full details in a drawer; cards then only open it. */
+  /** Edit controls, shown after "Edit assignment" in the class's detail dialog. */
   detail?: (assignmentId: string, close: () => void) => ReactNode;
+  /** "Find a better slot" in the dialog; omitted when nothing can suggest moves. */
+  onFindSlot?: (assignmentId: string) => void;
 }) {
   const [grouping, setGrouping] = useState('day');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   const [filters, setFilters] = useState({
     institute: '',
     program: '',
@@ -68,7 +73,12 @@ export function SchedulingTimetable({
       teacher: input.teachers?.find((t) => t.id === a.teacher_id)?.name ?? 'Unknown instructor',
       room: room ? `${room.name} · ${room.building}` : 'Unknown room',
       note: `${a.end - a.start} instructional minutes`,
-      onOpen: detail ? () => setOpenId(a.id) : undefined,
+      onOpen: detail
+        ? () => {
+            setEditing(false);
+            setOpenId(a.id);
+          }
+        : undefined,
       onEdit: !detail && onEdit ? () => onEdit(a.id) : undefined,
       editLabel: `Edit ${assignmentLabel(a, input)}`,
     };
@@ -117,6 +127,7 @@ export function SchedulingTimetable({
       <WeekGrid
         label="Weekly timetable"
         entries={filtered.map(entry)}
+        showSunday={Boolean(input.operating_windows?.some((window) => window.day === 6))}
         agendaShowsDay={grouping === 'section'}
         agendaGroups={
           grouping === 'section'
@@ -143,36 +154,55 @@ export function SchedulingTimetable({
         if (!found) return null;
         const room = input.rooms?.find((r) => r.id === found.room_id);
         const teacher = input.teachers?.find((t) => t.id === found.teacher_id);
+        const close = () => {
+          setOpenId(null);
+          setEditing(false);
+        };
         return (
-          <SlideOverDrawer
-            wide
+          <ScheduleDetailDialog
             title={offering?.subject_name ?? 'Class session'}
-            eyebrow={sectionLabel(sections.find((s) => s.id === found.section_id), input)}
-            cancelLabel="Close"
-            onClose={() => setOpenId(null)}
+            code={offering?.subject_code ?? undefined}
+            status="Draft"
+            day={days[found.day]}
+            time={formatTimeRange12h(found.start, found.end).replace('–', ' – ')}
+            facts={[
+              { label: 'Section', value: sectionLabel(sections.find((x) => x.id === found.section_id), input) },
+              { label: 'Room', value: room ? `${room.name} · ${room.building}` : 'Unknown room' },
+              { label: 'Instructor', value: teacher?.name ?? 'Unknown instructor' },
+              { label: 'Instructional time', value: `${found.end - found.start} minutes`, numeric: true },
+            ]}
+            onClose={close}
+            secondary={
+              <>
+                {editing && (
+                  <Button type="button" variant="secondary" onClick={() => setEditing(false)}>
+                    Back to details
+                  </Button>
+                )}
+                {!editing && onFindSlot && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      close();
+                      onFindSlot(found.id);
+                    }}
+                  >
+                    Find a better slot
+                  </Button>
+                )}
+              </>
+            }
+            primary={
+              !editing && (
+                <Button type="button" onClick={() => setEditing(true)}>
+                  Edit assignment
+                </Button>
+              )
+            }
           >
-            <dl className="session-facts">
-              <div>
-                <dt>When</dt>
-                <dd data-numeric>
-                  {days[found.day]} · {formatTimeRange12h(found.start, found.end)}
-                </dd>
-              </div>
-              <div>
-                <dt>Room</dt>
-                <dd>{room ? `${room.name} · ${room.building}` : 'Unknown room'}</dd>
-              </div>
-              <div>
-                <dt>Instructor</dt>
-                <dd>{teacher?.name ?? 'Unknown instructor'}</dd>
-              </div>
-              <div>
-                <dt>Instructional time</dt>
-                <dd data-numeric>{found.end - found.start} minutes</dd>
-              </div>
-            </dl>
-            {detail(found.id, () => setOpenId(null))}
-          </SlideOverDrawer>
+            {editing && detail(found.id, close)}
+          </ScheduleDetailDialog>
         );
       })()}
       {!filtered.length && (

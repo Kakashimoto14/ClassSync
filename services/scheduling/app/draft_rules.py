@@ -2,7 +2,9 @@
 
 import hashlib
 import json
+from collections import OrderedDict
 from datetime import UTC, datetime
+from threading import Lock
 
 from classync_contracts.scheduling import DraftDetail, DraftSummary, scheduling_input_hash
 from pydantic import ValidationError
@@ -49,6 +51,28 @@ def verified_result(inputs, result):
     return validation
 
 
+# Re-validating a stored timetable is pure in its payload, and `unpack` proves the payload
+# matches its SHA-256 `checksum` first, so the checksum is a content-bound cache key. Only
+# successful verifications are remembered; a failed or tampered snapshot is always re-checked.
+_VERIFIED_LIMIT = 64
+_verified: OrderedDict = OrderedDict()
+_verified_lock = Lock()
+
+
+def verified_by_checksum(checksum, inputs, result):
+    with _verified_lock:
+        cached = _verified.get(checksum)
+        if cached is not None:
+            _verified.move_to_end(checksum)
+            return cached
+    validation = verified_result(inputs, result)
+    with _verified_lock:
+        _verified[checksum] = validation
+        while len(_verified) > _VERIFIED_LIMIT:
+            _verified.popitem(last=False)
+    return validation
+
+
 class DraftSnapshot:
     def unpack(self, row):
         if row["schema_version"] != 1:
@@ -77,7 +101,9 @@ class DraftSnapshot:
                 raise ValueError("Stored metadata differs")
             if draft.creator != row["owner"]:
                 raise ValueError("Stored owner differs")
-            validation = verified_result(draft.input_snapshot, draft.generation_result)
+            validation = verified_by_checksum(
+                row["checksum"], draft.input_snapshot, draft.generation_result
+            )
             expected = self.make_summary(draft.input_snapshot, draft.generation_result, row)
             summary = DraftSummary.model_validate(
                 draft.model_dump(include=set(DraftSummary.model_fields))

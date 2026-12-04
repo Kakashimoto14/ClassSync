@@ -29,6 +29,7 @@ vi.mock('../lib/calendar-ics', () => ({ exportSchedule: fixture.exportSchedule }
 
 import * as api from '../lib/scheduling-api';
 import { schedulableRooms } from '../lib/facility-issues';
+import { slotLabel } from '../lib/scheduling-labels';
 import { SavedDraftDetailPage } from './SchedulingDraftPages';
 import { SchedulingTimetable } from './SchedulingTimetable';
 import { ClassroomRequestsPage } from './ClassroomRequestsPage';
@@ -147,8 +148,9 @@ const openDraft = async () => {
 describe('timetables and drafts', () => {
   it('shows no raw identifier in the draft editor, advisor or session lists', async () => {
     await openDraft();
-    // Editing lives in a drawer opened from a timetable card.
+    // Editing lives behind "Edit assignment" in the dialog a timetable card opens.
     fireEvent.click(screen.getAllByRole('button', { name: new RegExp(`^${first.subject_name}`) })[0]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit assignment' }));
     const options = within(
       await screen.findByRole('combobox', { name: 'Class assignment' }),
     ).getAllByRole('option');
@@ -175,9 +177,32 @@ describe('timetables and drafts', () => {
     fireEvent.click(
       screen.getAllByRole('button', { name: new RegExp(`^${second.subject_name}`) })[0],
     );
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit assignment' }));
     const editor = await screen.findByRole('combobox', { name: 'Class assignment' });
     await waitFor(() => expect(editor).toHaveValue(assignments[1].id));
     expect(editor).toHaveFocus();
+  });
+
+  it('opens a detail dialog from a card with the facts, then edits on request', async () => {
+    await openDraft();
+    fireEvent.click(screen.getAllByRole('button', { name: new RegExp(`^${first.subject_name}`) })[0]);
+    const dialog = within(await screen.findByRole('dialog', { name: first.subject_name }));
+    expect(dialog.getByText('Monday')).toBeInTheDocument();
+    expect(document.querySelector('.schedule-detail__time')?.textContent).toMatch(
+      /^\d{1,2}:\d{2} (AM|PM) – \d{1,2}:\d{2} (AM|PM)$/,
+    );
+    expect(dialog.getByText(room.name, { exact: false })).toBeInTheDocument();
+    // Not an editor until asked, and exactly one solid action.
+    expect(dialog.queryByRole('combobox', { name: 'Class assignment' })).not.toBeInTheDocument();
+    expect(
+      document.querySelectorAll('.sheet .button:not(.button--secondary):not(.button--ghost)'),
+    ).toHaveLength(1);
+    fireEvent.click(dialog.getByRole('button', { name: 'Edit assignment' }));
+    expect(await dialog.findByRole('combobox', { name: 'Class assignment' })).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole('button', { name: 'Back to details' }));
+    expect(dialog.queryByRole('combobox', { name: 'Class assignment' })).not.toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('summarizes an advised move as before and after', async () => {
@@ -197,12 +222,14 @@ describe('timetables and drafts', () => {
       within(screen.getByRole('list', { name: 'Matching classes' })).getAllByRole('button')[0],
     );
     fireEvent.click(screen.getByRole('button', { name: 'Suggest validated moves' }));
-    // Before and after are styled apart (Pass G3) inside one definition.
-    expect(
-      await screen.findByText(
-        (_, node) => node?.tagName === 'DD' && node.textContent === `${room.name} → ${otherRoom.name}`,
-      ),
-    ).toBeInTheDocument();
+    // Before and after are one pill: `Mon 8:00 AM · Room A` becoming `Mon 8:00 AM · Room B`.
+    const pill = await screen.findByText(
+      (_, node) =>
+        node?.className === 'advice-change__pill' &&
+        !!node.textContent?.includes(`Before: ${slotLabel(assignments[0])} · ${room.name}`) &&
+        !!node.textContent?.includes(`After: ${slotLabel(assignments[0])} · ${otherRoom.name}`),
+    );
+    expect(pill).toBeInTheDocument();
     expect(document.body.textContent).not.toContain(`Move ${uuid(1)}`);
   });
 
