@@ -7,6 +7,7 @@ import { InlineError } from '../components/ui/InlineError';
 import { DataTable } from '../components/ui/DataTable';
 import { PageHeader } from '../components/layout/PageHeader';
 import { CommandBar, CommandField } from '../components/layout/CommandBar';
+import { FilterChips, FilterDisclosure } from '../components/workspace/FilterChips';
 import './roster.css';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
@@ -264,6 +265,8 @@ export function AcademicStudentRosterPage() {
     <AcademicSetupTabs current="roster" period={periodId}/>
     <CommandBar label="Roster filters">
       <CommandField label="Search roster" wide><input type="search" value={search} placeholder="Name, student ID, or email" onChange={(event) => { setSearch(event.target.value); setOffset(0); }}/></CommandField>
+      <FilterDisclosure label="Roster filters" count={(year !== 'all' ? 1 : 0) + (section !== 'all' ? 1 : 0) + (statusFilter !== 'all' ? 1 : 0)}
+        onClear={() => { setYear('all'); setSection('all'); setStatusFilter('all'); setOffset(0); setSelected([]); }}>
       <CommandField label="Academic period"><select value={periodId} onChange={(event) => { if (event.target.value) setActivePeriod(event.target.value); setPeriodId(event.target.value); setOffset(0); setFormOpen(false); setSelected([]); }}>
         {!periodId && <option value="">Choose a period</option>}{periodChoices(periods).map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
       </select></CommandField>
@@ -276,12 +279,20 @@ export function AcademicStudentRosterPage() {
       <CommandField label="Status"><select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value as typeof statusFilter); setOffset(0); setSelected([]); }}>
         <option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="unverified">Unverified</option>
       </select></CommandField>
+      </FilterDisclosure>
       <div className="command-bar__end">
         <Button type="button" variant="secondary" disabled={!page || loading || busy} onClick={() => { setNotice(''); setImportOpen(true); }}>Import CSV</Button>
         {/* While rows are selected the bulk bar carries the one solid action. */}
         <Button type="button" variant={selected.length ? 'secondary' : 'primary'} disabled={!page || loading || saving || Boolean(deletingId)} onClick={beginCreate}>+ Add Student</Button>
       </div>
     </CommandBar>
+    {(year !== 'all' || section !== 'all' || statusFilter !== 'all') && <FilterChips
+      filters={[
+        ...(year !== 'all' ? [{ key: 'y', label: 'Year', value: `Year ${year}`, onClear: () => { setYear('all'); setOffset(0); } }] : []),
+        ...(section !== 'all' ? [{ key: 's', label: 'Section', value: page?.sections.find((item) => item.id === section)?.label ?? section, onClear: () => { setSection('all'); setOffset(0); } }] : []),
+        ...(statusFilter !== 'all' ? [{ key: 'st', label: 'Status', value: statusFilter[0].toUpperCase() + statusFilter.slice(1), onClear: () => { setStatusFilter('all'); setOffset(0); setSelected([]); } }] : []),
+      ]}
+      onClearAll={() => { setYear('all'); setSection('all'); setStatusFilter('all'); setOffset(0); setSelected([]); }}/>}
     {notice && <p role="status" aria-live="polite">{notice}</p>}
     {loading && <ClassSyncSkeleton label="Loading student roster" />}
     {loadError && <InlineError title="Couldn't load the roster" message={loadError}

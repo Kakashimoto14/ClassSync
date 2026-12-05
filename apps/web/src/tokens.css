@@ -178,3 +178,23 @@ select:not([multiple]):not([size]) {
 .table [data-numeric] {
   text-align: right;
 }
+
+/* Horizontal chip rails: one scrollable row on small screens instead of wrapped blocks. */
+@media (max-width: 767px) {
+  .chip-rail {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+    padding-right: 24px;
+  }
+  .chip-rail::-webkit-scrollbar {
+    display: none;
+  }
+  .chip-rail > * {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+  }
+}

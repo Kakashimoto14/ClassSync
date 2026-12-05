@@ -13,6 +13,8 @@ export interface UpNextClass {
   place?: string;
   /** Section and instructor line. */
   context: string;
+  /** Countdown, for example `In 18 min`. */
+  countdown?: string;
   changed?: boolean;
   onOpen: () => void;
 }
@@ -54,6 +56,11 @@ export function UpNextHero({
               {next.time}
             </p>
             <p className="up-next__date">{next.date}</p>
+            {next.countdown && (
+              <p className="up-next__countdown" data-numeric="">
+                {next.countdown}
+              </p>
+            )}
           </>
         )}
       </div>

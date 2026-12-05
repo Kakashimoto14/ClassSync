@@ -798,3 +798,4 @@ details[open] > summary::after {
 
 .ux-generation-flow .readiness-loading { display: grid; gap: 10px; min-height: 220px; min-width: 0; align-content: start; }
 .ux-generation-flow > .ux-generation-setup > details { min-width: 0; }
+.admin-filter-pills button span[data-attention] { background: var(--status-warning-soft); color: var(--status-warning-ink); font-weight: 700; }

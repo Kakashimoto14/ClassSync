@@ -61,6 +61,8 @@
 }
 .ui-tabpanel {
   display: grid;
+  /* One shrinkable track: a wide table scrolls inside its own region instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
   padding-top: 16px;

@@ -11,6 +11,7 @@ import {
 import { ScheduleStatePanel } from '../components/workspace/ScheduleStatePanel';
 import { useUniversitySession } from '../auth/university-session-context';
 import { periodLabel } from '../lib/workspace-context';
+import { floorLabel } from '../lib/room-labels';
 import { UpNextHero } from '../components/scheduling/UpNextHero';
 import { WeekGrid } from '../components/scheduling/WeekGrid';
 import { clockLabel12, occurrenceEntry, weekDayLabels, weekRecords } from '../lib/week-entries';
@@ -43,6 +44,15 @@ import { EmptyStateCard } from '../components/ui/EmptyStateCard';
 import { useAppQueryClient } from '../lib/app-query';
 import { appMode } from '../config/runtime-config';
 import { ExportIcsButton } from '../components/scheduling/ExportIcsButton';
+
+function countdownLabel(start: string, now: number) {
+  const minutes = Math.max(1, Math.ceil((Date.parse(start) - now) / 60_000));
+  if (minutes < 60) return `In ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return minutes % 60 ? `In ${hours} hr ${minutes % 60} min` : `In ${hours} hr`;
+  const days = Math.round(hours / 24);
+  return `In ${days} ${days === 1 ? 'day' : 'days'}`;
+}
 
 export function StudentHome({
   rooms = false,
@@ -83,6 +93,18 @@ export function StudentHome({
   const weekStart = addDays(w.date, -((new Date(w.date + 'T00:00:00Z').getUTCDay() + 6) % 7));
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
   const changes = records.filter((item) => item.changed);
+  const nextDay = records.find((item) => item.date > w.date)?.date;
+  const thisWeek = weekRecords(records, w.date);
+  const weekMinutes = thisWeek.reduce(
+    (total, item) => total + (Date.parse(item.ends_at) - Date.parse(item.starts_at)) / 60_000,
+    0,
+  );
+  const summary = {
+    weekClasses: thisWeek.length,
+    weekHours: `${Math.round((weekMinutes / 60) * 10) / 10} hrs`,
+    subjects: new Set(records.map((item) => item.subject.code || item.subject.name)).size,
+    sections: [...new Set(records.map((item) => item.section.name).filter(Boolean))].sort(),
+  };
   const knownRooms = [...new Map(records.map((item) => [item.room.id, item.room])).values()];
   const visibleRooms = roomDetail
     ? knownRooms.filter((room) => room.id === params.get('id'))
@@ -289,8 +311,7 @@ export function StudentHome({
                 <MapPin aria-hidden="true" />
                 <h2>{room.name}</h2>
                 <p>
-                  {room.building}
-                  {room.floor ? ` · ${room.floor}` : ''}
+                  {[room.building, floorLabel(room.floor)].filter(Boolean).join(' · ')}
                 </p>
                 {!roomDetail && (
                   <Link
@@ -340,8 +361,9 @@ export function StudentHome({
                 code: next.subject.code,
                 title: next.subject.name,
                 room: next.room.name,
-                place: `${next.room.building}${next.room.floor ? ` · ${next.room.floor}` : ''}`,
+                place: [next.room.building, floorLabel(next.room.floor)].filter(Boolean).join(' · '),
                 context: `${next.teacher.name} · ${next.section.name}`,
+                countdown: Date.parse(next.starts_at) <= now ? undefined : countdownLabel(next.starts_at, now),
                 changed: next.changed,
                 onOpen: () => setSelected(next),
               }
@@ -371,6 +393,28 @@ export function StudentHome({
               )
             }
           />
+          {records.length > 0 && (
+            <dl className="student-semester" aria-label="My semester summary">
+              <div>
+                <dt>Classes this week</dt>
+                <dd data-numeric="">{summary.weekClasses}</dd>
+              </div>
+              <div>
+                <dt>Weekly class hours</dt>
+                <dd data-numeric="">{summary.weekHours}</dd>
+              </div>
+              <div>
+                <dt>Subjects</dt>
+                <dd data-numeric="">{summary.subjects}</dd>
+              </div>
+              {summary.sections.length > 0 && (
+                <div>
+                  <dt>{summary.sections.length === 1 ? 'Section' : 'Sections'}</dt>
+                  <dd>{summary.sections.join(', ')}</dd>
+                </div>
+              )}
+            </dl>
+          )}
         <div className={`student-home-grid ${range === 'week' ? 'is-week' : ''}`}>
           <div className="student-home-primary">
             <div className="segmented student-range" role="group" aria-label="Schedule range">
@@ -395,6 +439,16 @@ export function StudentHome({
                 </div>
                 {today.length ? (
                   today.map(session)
+                ) : nextDay ? (
+                  <>
+                    <p className="student-free-note">
+                      <CalendarDays size={16} aria-hidden="true" /> No classes today
+                    </p>
+                    <h3 className="student-next-day">
+                      Next class day · <span data-numeric="">{calendarDateLabel(nextDay)}</span>
+                    </h3>
+                    {records.filter((item) => item.date === nextDay).map(session)}
+                  </>
                 ) : (
                   <EmptyStateCard
                     icon={CalendarDays}

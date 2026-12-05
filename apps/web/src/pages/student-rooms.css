@@ -315,3 +315,102 @@
 .student-rooms-page .room-slot-checker {
   margin-top: 16px;
 }
+
+/* Free rooms for the current Manila slot: the first thing the Rooms page answers. */
+.student-free-now {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+}
+.student-free-now__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.student-free-now h2 {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+.student-free-now__when,
+.student-free-now__count {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.student-free-now__count strong {
+  color: var(--status-success-ink);
+  font-weight: 700;
+}
+.student-free-now__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.student-free-now__presets button {
+  min-height: 40px;
+  padding: 4px 14px;
+  border: 1px solid var(--border-control);
+  border-radius: 999px;
+  background: var(--surface-primary);
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.student-free-now__presets button[aria-pressed='true'] {
+  border-color: var(--status-info-ink);
+  background: var(--status-info-soft);
+  color: var(--status-info-ink);
+}
+.student-free-now__presets button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.student-free-now__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.student-free-now__list > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--status-success-border);
+  border-radius: 10px;
+  background: var(--status-success-soft);
+  color: var(--ink-primary);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.student-free-now__list > li span {
+  color: var(--ink-secondary);
+}
+.student-free-now__list > li.student-free-now__more {
+  border-color: var(--border-subtle);
+  background: var(--surface-canvas);
+  color: var(--ink-secondary);
+}
+@media (max-width: 767px) {
+  .student-free-now__presets button {
+    min-height: 44px;
+  }
+}

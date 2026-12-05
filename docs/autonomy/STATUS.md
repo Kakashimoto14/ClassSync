@@ -4912,3 +4912,67 @@ and Report Issue.
 no live API, Auth or screen-reader testing. The old teacher branches in `RoleScheduleWorkspace.tsx` and
 `TeacherRequestsPanel.tsx` are now unrouted dead code (left to avoid churning tests); `TeacherRequestsPanel`
 shares a latent query-key collision with tab prefetch. Alerts "All / Unread" counts render without a gap.
+
+## 2026-12-05 — Final cross-role UX architecture (branch `feat/final-ux-architecture-all-roles`, PR #11)
+
+Base `2ef9c25` (= `origin/main`). Frontend only; existing endpoints only; no new packages.
+
+**Shared primitives.** Mobile navigation drawer capped at `min(82vw, 300px)` over a `rgba(24, 24, 27, 0.42)` scrim
+(CSS-only via `.drawer-overlay:has(> .drawer .mobile-drawer-nav)`, so the main entry carries no new code); the existing
+`DialogSurface` keeps focus trap, Escape, tap-outside and scroll lock. `FilterDisclosure` (in `FilterChips.tsx`):
+inline fields on desktop, a counted `Filters (N)` bottom sheet at <= 1024 px; fields render once. `.chip-rail`
+scrolls chip rows horizontally on phones. `useRoomSlot` (in `use-published-room-directory.ts`) checks the current
+Manila slot on arrival, or tomorrow 8:00 AM–12:00 PM outside 7:00 AM–9:00 PM.
+
+**Teacher.** Dashboard timeline lists today's classes with Now / Next / Done states, or previews the next teaching
+day instead of an empty box; KPI tiles fit one phone row. Schedule: one toolbar, Filters sheet with chips, layout
+toggle hidden on phones (agenda). Rooms: one-line availability strip (rooms / available / in use pills, quick times,
+"Custom time" form on demand), building and "Available only" in the Filters sheet. Requests: status chip rail.
+
+**Student.** Home: countdown badge on the next-class hero, "My semester summary" strip (classes this week, weekly
+hours, subjects, sections) computed from the published timetable, next-class-day preview on free days, "Floor N"
+labels. Schedule: one toolbar; Print schedule (COR-style printable table, screen-hidden) and Export .ics in the
+header. Rooms: "Free right now" strip at the top with presets and free-room chips; replaces the bottom slot form.
+
+**Administrator.** Published Timetables, Saved Drafts, Student Roster and Rooms use the Filters sheet with
+removable chips; Published Timetables gains Print; Requests swaps the status select for counted status chips with
+a highlighted pending count; the Rooms slot checker folds into a one-line disclosure; the period picker label is
+visually hidden at <= 1024 px.
+
+**Defects fixed.** Registration Scanner overflowed horizontally at every width (a scanner rule widened its
+visually hidden file input); Reports overflowed 42 px at 768 px (tab panel grid track could not shrink); the
+"Announcements" title broke mid-word on phones; scanner dropzone text ran together; Student hero showed "· 2"
+for a floor.
+
+**Gates (this tree).**
+- `npx eslint . --max-warnings=0` clean; `npx tsc --noEmit` clean.
+- Full Vitest (`--pool=threads`): **150 files, 1,618 tests passed**. An earlier full run during the refactor had
+  6 failures: 2 real (literal colour fallbacks in `student-rooms.css`; a bare `<p role="alert">`), fixed; 2 from
+  the mid-refactor module move; 2 load timeouts (`PhaseG3Reports` thousands separators, an email-link test) that
+  passed alone and in the final run.
+- `npm run build` OK; main entry **97,924 bytes** (soft stop 98,000; CI limit 101,376). First build was 98,046:
+  the new shared lazy chunks added file names to the entry's preload map; folding them into existing modules fixed it.
+- `npm audit --audit-level=low`: **0**, after a lockfile-only bump `minimatch` 11.0.9 → 11.0.10 (new low advisory
+  GHSA-3924-r96c-gp9w; dev-only, via `@typescript-eslint/typescript-estree`).
+- `pytest scripts/tests/test_evidence_exports.py -k traceability`: 1 passed. No traceability test names changed.
+
+**Rendered QA.** Chrome (playwright-core) against a stubbed scratchpad harness with invented data, 33 routes ×
+390×844 / 768×1024 / 1440×900: zero horizontal overflow, no "Floor Floor" or "— Draft" text, drawer 300 px with the
+new scrim on all three roles; tablet/phone data (timetables, rooms, drafts) above the fold. Re-rendered after the
+final fixes for Student/Teacher Rooms, Schedule, Scanner, Reports and the drawers.
+
+**Not verified.** Live Auth, Gateway and PostgreSQL; print output not previewed on paper; manual screen-reader
+testing; 200 % zoom and 360/1024 px not swept this pass; full pytest left to CI.
+
+**PR #11 CI, first pass.** Push run 47488073541 green. Pull-request run 47488087495 failed one web test,
+`AccountOnboardingPanel.phase-f1 > shows an unmatched record as a focused alert beside the submit button`
+(`toHaveFocus`), in a file this PR does not touch; the same test failed on `main` run 47388497299 on 4 December.
+Focus moves to the alert after it renders, so the synchronous assertion raced the render under CI load. The test
+now waits for focus (`await waitFor(() => expect(alert).toHaveFocus())`); the assertion is unchanged. Passed
+locally 4/4.
+
+**PR #11 CI, second pass.** Pull-request run 47488932831: 1,617/1,618 web tests passed; the one failure was the
+same race in `InstitutionalEntrance.phase-e > never shows a raw error from an email reset link` (also a load
+timeout locally earlier). Searched every `toHaveFocus` assertion that follows an asynchronous find: the same race
+also exists in `PhaseD2`, `VerifyEmailScreen` and `WeeklySchedulingPage`. All four now await focus; assertions
+unchanged. The five files: 39/39 passed locally; eslint and tsc clean.

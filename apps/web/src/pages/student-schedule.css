@@ -153,3 +153,114 @@
     gap: 4px;
   }
 }
+
+/* Final UX pass: one compact toolbar; print and export live in the header. */
+.student-schedule-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.student-schedule-bar .student-calendar-toolbar {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+}
+.student-schedule-bar .student-period-select {
+  margin-left: auto;
+}
+.student-schedule .student-page-action .student-schedule-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+.student-schedule-actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .student-schedule-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .student-schedule-bar .student-period-select {
+    margin-left: 0;
+  }
+  .student-schedule .student-page-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .student-btn-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .student-schedule-actions .button {
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Printable class schedule (COR-style table); hidden on screen. */
+.student-print {
+  display: none;
+}
+@media print {
+  .app-shell .sidebar,
+  .app-shell .topbar,
+  .app-shell .bottom-nav,
+  .app-shell .skip-link {
+    display: none;
+  }
+  .app-shell,
+  .app-shell .workspace {
+    display: block;
+    margin: 0;
+    padding: 0;
+  }
+  .app-shell .main-content {
+    padding: 0;
+  }
+  .app-shell .student-schedule > :not(.student-print) {
+    display: none;
+  }
+  .app-shell .student-print {
+    display: block;
+    color: CanvasText;
+    font-size: 10.5pt;
+  }
+  .student-print__title {
+    font-size: 17pt;
+    font-weight: 700;
+  }
+  .student-print table {
+    width: 100%;
+    margin-top: 10pt;
+    border-collapse: collapse;
+  }
+  .student-print th,
+  .student-print td {
+    padding: 4pt 6pt;
+    border: 1px solid GrayText;
+    text-align: left;
+  }
+  .student-print tr {
+    break-inside: avoid;
+  }
+}
+/* Print and export are not in the bottom navigation, so they stay in the header on phones. */
+@media (max-width: 600px) {
+  .student-schedule .student-page-header > .student-page-action {
+    display: block;
+  }
+}

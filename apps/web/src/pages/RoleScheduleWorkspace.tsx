@@ -249,7 +249,7 @@ export function RoleScheduleWorkspace({
             )}
             {context.mode !== 'review' && (
               <label>
-                Academic period
+                <span className="ux-context-label">Academic period</span>
                 <select
                   value={context.period}
                   onChange={(e) => change({ period: e.target.value, identity: '' })}

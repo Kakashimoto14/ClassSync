@@ -181,7 +181,7 @@ describe('timetables and drafts', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Edit assignment' }));
     const editor = await screen.findByRole('combobox', { name: 'Class assignment' });
     await waitFor(() => expect(editor).toHaveValue(assignments[1].id));
-    expect(editor).toHaveFocus();
+    await waitFor(() => expect(editor).toHaveFocus());
   });
 
   it('opens a detail dialog from a card with the facts, then edits on request', async () => {

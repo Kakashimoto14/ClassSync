@@ -14,7 +14,7 @@ export function BuildingChips({
   // A single building leaves nothing to choose.
   if (names.length < 2) return null;
   return (
-    <div className="building-chips" role="group" aria-label="Filter by building">
+    <div className="building-chips chip-rail" role="group" aria-label="Filter by building">
       {['', ...names].map((name) => (
         <button
           key={name}

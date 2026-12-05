@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { floorLabel, roomTypeLabel } from '../lib/room-labels';
 import { provisionalCdmRooms } from '../data/cdm-room-inventory';
 import { Link } from 'react-router-dom';
-import { DoorOpen, Search } from 'lucide-react';
+import { CalendarClock, DoorOpen, Search } from 'lucide-react';
 import type { PublishedRoom } from '../lib/use-published-room-directory';
 import type { CalendarOccurrence } from '../lib/calendar-model';
 import { calendarDateLabel } from '../lib/calendar-model';
@@ -10,7 +10,7 @@ import { timeRange } from '../lib/student-presentation';
 import { Button } from '../components/ui/Button';
 import { SlideOverDrawer } from '../components/workspace/SlideOverDrawer';
 import { WorkspaceSelect } from '../components/workspace/WorkspaceSelect';
-import { FilterChips } from '../components/workspace/FilterChips';
+import { FilterChips, FilterDisclosure } from '../components/workspace/FilterChips';
 import { EmptyPanel } from '../components/workspace/Panels';
 import { MetricStrip } from '../components/workspace/MetricStrip';
 
@@ -95,22 +95,17 @@ export function AdminRoomsDirectory({
           },
         ]}
       />
-      {children}
+      {children && (
+        <details className="ws-card ws-disclosure">
+          <summary>
+            <CalendarClock size={16} aria-hidden="true" />
+            Check room availability for a time slot
+          </summary>
+          {children}
+        </details>
+      )}
       <section className="ws-card ws-card--flush" aria-label="Room directory">
         <div className="ws-toolbar" style={{ padding: '16px 20px 8px' }}>
-          <WorkspaceSelect
-            label="Academic period"
-            value={period}
-            options={periodOptions}
-            placeholder="No published term"
-            onChange={onPeriod}
-          />
-          <WorkspaceSelect
-            label="Building"
-            value={building}
-            options={[{ value: ALL, label: 'All buildings' }, ...buildings.map((name) => ({ value: name, label: name }))]}
-            onChange={(value) => onFilter('building', value)}
-          />
           <label className="ws-search">
             <Search size={16} aria-hidden="true" />
             <span className="visually-hidden">Search rooms</span>
@@ -121,6 +116,21 @@ export function AdminRoomsDirectory({
               onChange={(event) => onFilter('q', event.target.value)}
             />
           </label>
+          <FilterDisclosure label="Room filters" count={building ? 1 : 0} onClear={() => onFilter('building', ALL)}>
+            <WorkspaceSelect
+              label="Academic period"
+              value={period}
+              options={periodOptions}
+              placeholder="No published term"
+              onChange={onPeriod}
+            />
+            <WorkspaceSelect
+              label="Building"
+              value={building}
+              options={[{ value: ALL, label: 'All buildings' }, ...buildings.map((name) => ({ value: name, label: name }))]}
+              onChange={(value) => onFilter('building', value)}
+            />
+          </FilterDisclosure>
         </div>
         <div style={{ padding: '0 20px 12px' }}>
           <FilterChips filters={filters} onClearAll={clearAll} count={`${shown.length} of ${rooms.length} rooms`} />

@@ -293,6 +293,36 @@
 .mobile-drawer-nav {
   padding: 12px max(12px, env(safe-area-inset-right)) 24px max(12px, env(safe-area-inset-left));
 }
+/* Navigation drawer: capped width so the page stays visible behind a light scrim. */
+.drawer-overlay:has(> .drawer .mobile-drawer-nav) {
+  background: rgba(24, 24, 27, 0.42);
+}
+.drawer-overlay:has(> .drawer .mobile-drawer-nav) .drawer {
+  width: min(82vw, 300px);
+  max-width: 300px;
+  border-right: 1px solid var(--border-subtle);
+  border-radius: 0 16px 16px 0;
+  box-shadow: 0 16px 48px rgb(24 24 27 / 22%);
+}
+.drawer-overlay:has(> .drawer .mobile-drawer-nav) .drawer header {
+  min-height: 56px;
+  padding: 8px 8px 8px 16px;
+}
+.drawer-overlay:has(> .drawer .mobile-drawer-nav) .drawer header h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+}
+.drawer-overlay:has(> .drawer .mobile-drawer-nav) .drawer header .icon-button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.drawer-overlay .mobile-drawer-nav {
+  padding: 8px 8px 24px;
+}
+.drawer-overlay .mobile-drawer-nav .nav-item {
+  min-height: 44px;
+}
 .avatar {
   display: inline-flex;
   flex: 0 0 32px;

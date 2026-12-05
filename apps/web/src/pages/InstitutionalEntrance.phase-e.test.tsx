@@ -227,7 +227,8 @@ describe('verification and onboarding', () => {
       </UniversitySessionContext.Provider>,
     );
     const password = await screen.findByLabelText('New password');
-    expect(password).toHaveFocus();
+    // Focus moves after the reset form renders; wait for it instead of racing the render.
+    await waitFor(() => expect(password).toHaveFocus());
     type('New password', 'Campus-pass-26!');
     type('Confirm password', 'Campus-pass-26!');
     fireEvent.click(screen.getByRole('button', { name: 'Save new password' }));

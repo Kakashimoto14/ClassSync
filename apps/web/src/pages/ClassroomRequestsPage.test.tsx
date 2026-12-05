@@ -169,12 +169,12 @@ it('keeps a failed decision unconfirmed and permits a deliberate reload', async 
   expect(screen.getByRole('button', { name: 'Reload requests' })).toBeEnabled();
 });
 
-it('filters Administrator requests with a counted status select, a chip and Clear all', async () => {
+it('filters Administrator requests with counted status chips, a chip and Clear all', async () => {
   render(<MemoryRouter><ClassroomRequestsPage role="administrator" /></MemoryRouter>);
   await screen.findByText('TEST101');
-  expect(screen.getByRole('combobox', { name: /Request status/ })).toHaveTextContent('All requests (1)');
-  fireEvent.click(screen.getByRole('combobox', { name: /Request status/ }));
-  fireEvent.click(screen.getByRole('option', { name: 'Not approved (0)' }));
+  const statuses = screen.getByRole('group', { name: 'Request status' });
+  expect(within(statuses).getByRole('button', { name: 'All 1' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(within(statuses).getByRole('button', { name: 'Not approved 0' }));
   expect(await screen.findByText('No requests match this status')).toBeInTheDocument();
   expect(screen.queryByText('TEST101')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Remove filter Status: Not approved' })).toBeInTheDocument();

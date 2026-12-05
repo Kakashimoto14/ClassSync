@@ -48,7 +48,7 @@ export function TeacherRequestsView({
       </TeacherHeader>
       {notice && <p role="status">{notice}</p>}
       <div className="tw-filterbar">
-        <div className="tw-presets" role="group" aria-label="Filter by status">
+        <div className="tw-presets chip-rail" role="group" aria-label="Filter by status">
           {chips.map((chip) => (
             <button key={chip.id} type="button" className="tw-chip" aria-pressed={bucket === chip.id} onClick={() => setBucket(chip.id)}>
               {chip.label}

@@ -1208,3 +1208,43 @@ a.ws-metrics__cell:hover {
   justify-content: flex-end;
   gap: 8px;
 }
+
+/* Optional tools tucked behind one summary line so the data table stays above the fold. */
+.ws-disclosure {
+  padding: 0;
+}
+.ws-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 20px;
+  color: var(--ink-primary);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.ws-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+.ws-disclosure > summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 160ms ease;
+}
+.ws-disclosure[open] > summary::after {
+  transform: rotate(-135deg);
+}
+.ws-disclosure[open] > summary {
+  border-bottom: 1px solid var(--border-subtle);
+}
+.ws-disclosure > :not(summary) {
+  margin: 12px 16px 16px;
+  border: 0;
+  box-shadow: none;
+}

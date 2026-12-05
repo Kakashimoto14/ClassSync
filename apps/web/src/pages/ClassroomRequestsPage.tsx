@@ -16,7 +16,6 @@ import type { CalendarOccurrence } from '../lib/calendar-model';
 import { AlertBanner, FailureBanner } from '../components/ui/AlertBanner';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { SlideOverDrawer } from '../components/workspace/SlideOverDrawer';
-import { WorkspaceSelect } from '../components/workspace/WorkspaceSelect';
 import { FilterChips } from '../components/workspace/FilterChips';
 import { StatusPill } from '../components/workspace/StatusPill';
 import { EmptyPanel, ErrorPanel, WorkspaceHeader } from '../components/workspace/Panels';
@@ -631,18 +630,16 @@ function AdminRequestsBoard({
     <>
       <div className="ws-card ws-card--flush">
         <div className="ws-toolbar" style={{ padding: '16px 20px 8px' }}>
-          <WorkspaceSelect
-            label="Request status"
-            value={status}
-            onChange={setStatus}
-            options={[
-              { value: ALL_STATUSES, label: `All requests (${requests?.length ?? 0})` },
-              ...statusOrder.map((key) => ({
-                value: key,
-                label: `${stateLabel[key]} (${counts[key]})`,
-              })),
-            ]}
-          />
+          <div className="admin-filter-pills chip-rail" role="group" aria-label="Request status">
+            {([ALL_STATUSES, ...statusOrder] as const).map((key) => (
+              <button key={key} type="button" aria-pressed={status === key} onClick={() => setStatus(key)}>
+                {key === ALL_STATUSES ? 'All' : stateLabel[key]}
+                <span data-numeric="" data-attention={key === 'pending' && counts.pending > 0 ? '' : undefined}>
+                  {key === ALL_STATUSES ? (requests?.length ?? 0) : counts[key]}
+                </span>
+              </button>
+            ))}
+          </div>
           <label className="ws-search">
             <Search size={16} aria-hidden="true" />
             <span className="visually-hidden">Search requests</span>

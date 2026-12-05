@@ -288,3 +288,66 @@
 .student-home .reminder-banner {
   margin-bottom: 12px;
 }
+
+/* My semester summary: one compact strip computed from the published timetable. */
+.student-semester {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--border-subtle);
+}
+.student-semester > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 14px;
+  background: var(--surface-primary);
+}
+.student-semester dt {
+  color: var(--ink-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.student-semester dd {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink-primary);
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 599px) {
+  .student-semester {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .student-semester > div {
+    padding: 8px 12px;
+  }
+  .student-semester dd {
+    font-size: 1rem;
+  }
+}
+.student-free-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-canvas);
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.student-next-day {
+  margin: 4px 0 6px;
+  color: var(--ink-primary);
+  font-size: 0.875rem;
+  font-weight: 650;
+}

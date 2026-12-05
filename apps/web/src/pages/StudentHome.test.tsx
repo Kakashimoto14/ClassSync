@@ -49,7 +49,7 @@ it('prioritizes a sourced next class, chronological agenda, duration and room pa
       name: 'Software Engineering',
     }),
   ).toBeInTheDocument();
-  expect(screen.getByText('Synthetic Building · 2')).toBeInTheDocument();
+  expect(screen.getByText('Synthetic Building · Floor 2')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Week' }));
   expect(screen.getByRole('link', { name: /Fri, Oct 30, 1 classes/ })).toHaveAttribute(
     'href',
@@ -153,4 +153,23 @@ it('opens a flagged schedule change with its current room instead of a sample an
   expect(
     within(screen.getByRole('dialog')).getByRole('link', { name: 'Open Room Details' }),
   ).toHaveAttribute('href', '/student/rooms/detail?id=r&date=2026-10-30&schedule=1');
+});
+
+it('adds a countdown and a semester summary computed from the published timetable', () => {
+  show();
+  expect(screen.getByText('In 1 hr')).toBeInTheDocument();
+  const strip = screen.getByLabelText('My semester summary');
+  expect(strip).toHaveTextContent('Classes this week1');
+  expect(strip).toHaveTextContent('Weekly class hours1.5 hrs');
+  expect(strip).toHaveTextContent('Subjects1');
+  expect(strip).toHaveTextContent('SectionSection A');
+});
+
+it('previews the next class day on a free day instead of an empty box', () => {
+  fixture.workspace.date = '2026-10-29';
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-29T09:00:00+08:00'));
+  show();
+  expect(screen.getByText('No classes today')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: /Next class day/ })).toHaveTextContent('Oct 30');
+  expect(screen.queryByText('Choose Week to see what is ahead.')).not.toBeInTheDocument();
 });

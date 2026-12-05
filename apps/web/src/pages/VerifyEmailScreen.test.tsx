@@ -52,7 +52,7 @@ it('has one heading, the address, three actions and no clutter', async () => {
   // The showcase loads separately; count headings only after it has arrived.
   await screen.findByRole('complementary', { name: 'ClassSync campus services' });
   expect(screen.getAllByRole('heading')).toHaveLength(1);
-  expect(heading).toHaveFocus();
+  await waitFor(() => expect(heading).toHaveFocus());
   // The address may break only at the at-sign, so it is read from the whole pill.
   expect(document.querySelector('.verify-email__address')?.textContent).toBe('juan.delacruz@example.com');
   expect(screen.getByText('Check your Inbox and Spam/Junk folder. It may take a minute to arrive.')).toBeInTheDocument();
