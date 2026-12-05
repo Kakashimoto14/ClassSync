@@ -4984,3 +4984,13 @@ the preceding test ends with `markAcademicWrite()` (module-level `writtenAt`); w
 lands in the same millisecond, `periodsStaleTime` (`dataUpdatedAt <= writtenAt`, deliberate) marks it stale and
 the second prefetch reads again. The test now lets the clock pass the earlier write first; product logic unchanged.
 Passed 3/3 locally.
+
+**PR #12 merged** as `243a142`; `main` Quality run #135 (47491802669) green: web 1,618 Vitest tests in 150 files,
+20 security and 5 artifact tests; python 1,680 pytest; npm audit 0; pip-audit none; main entry
+`/assets/index-Cmo8Ktc7.js` 97,775 bytes (Linux CI build).
+
+**Teacher timeline badge column.** The manuscript screenshot pass (stub harness, clock fixed at Monday
+7 December 2026 09:20 Manila) showed the timeline row's chevron wrapping under the time when a Now / Next / Done
+badge is present: `.tw-class-row` has three grid columns and the badge is a fourth child. Rows with a state now
+use `76px minmax(0, 1fr) auto auto`; a style test pins it. `final-ux-styles` and the Teacher suites: 32/32 passed;
+re-rendered at 1440×900, chevron on the row.

@@ -1366,6 +1366,10 @@
 .tw-timeline > li[data-state='done'] .tw-class-row {
   opacity: 0.62;
 }
+/* A Now / Next / Done badge is a fourth column, so the chevron stays on the row. */
+.tw-timeline > li[data-state] .tw-class-row {
+  grid-template-columns: 76px minmax(0, 1fr) auto auto;
+}
 .tw-line-state {
   flex: none;
   padding: 1px 8px;
