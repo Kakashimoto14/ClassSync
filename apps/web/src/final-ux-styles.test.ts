@@ -21,6 +21,12 @@ describe('Final UX pass styles', () => {
     expect(read('pages/registration-scanner.css')).toContain('.registration-scanner input:not(.visually-hidden),');
   });
 
+  it('keeps the timeline chevron on the row when a state badge is shown', () => {
+    expect(read('pages/teacher/teacher-redesign.css')).toContain(
+      ".tw-timeline > li[data-state] .tw-class-row {\n  grid-template-columns: 76px minmax(0, 1fr) auto auto;",
+    );
+  });
+
   it('prints the student class schedule without the app chrome', () => {
     const css = read('pages/student-schedule.css');
     expect(css).toMatch(/\.student-print \{\n {2}display: none;/);
