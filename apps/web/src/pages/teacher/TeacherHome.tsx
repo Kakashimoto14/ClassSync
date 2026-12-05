@@ -223,37 +223,67 @@ export function TeacherHome() {
               )}
               <section className="tw-card" aria-labelledby="timeline-title">
                 <div className="tw-card__head">
-                  <h2 id="timeline-title">Today&apos;s teaching timeline</h2>
+                  <h2 id="timeline-title">
+                    {todayCount > 0 || !day.upcomingDate ? (
+                      'Today’s teaching timeline'
+                    ) : (
+                      <>
+                        Next teaching day · <span data-numeric>{calendarDateLabel(day.upcomingDate)}</span>
+                      </>
+                    )}
+                  </h2>
                   <Link className="tw-link" to="/teacher/schedule">
                     Full schedule →
                   </Link>
                 </div>
-                {day.remaining.length > 0 ? (
-                  <ul className="tw-class-list">
-                    {day.remaining.map((item) => (
-                      <ClassLine key={item.id} item={item} onOpen={() => setSelected(item)} />
+                {todayCount > 0 && (
+                  <ul className="tw-class-list tw-timeline">
+                    {day.today.map((item) => (
+                      <ClassLine
+                        key={item.id}
+                        item={item}
+                        state={
+                          spot?.id === item.id
+                            ? day.inProgress
+                              ? 'now'
+                              : 'next'
+                            : Date.parse(item.ends_at) <= now
+                              ? 'done'
+                              : undefined
+                        }
+                        onOpen={() => setSelected(item)}
+                      />
                     ))}
                   </ul>
-                ) : (
-                  <>
-                    <EmptyStateCard
-                      icon={CalendarCheck}
-                      title={spot ? 'No more classes after this one' : 'No more classes today'}
-                      detail={todayCount && !spot ? 'You are done for today.' : undefined}
-                    />
-                    {day.upcoming.length > 0 && day.upcomingDate && (
-                      <div className="tw-upnext">
-                        <h3>
-                          Coming up next · <span data-numeric>{calendarDateLabel(day.upcomingDate)}</span>
-                        </h3>
-                        <ul className="tw-class-list">
-                          {day.upcoming.slice(0, 4).map((item) => (
-                            <ClassLine key={item.id} item={item} onOpen={() => setSelected(item)} />
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </>
+                )}
+                {!day.remaining.length && !spot && (
+                  <p className="tw-done-note">
+                    <CalendarCheck size={16} aria-hidden="true" />
+                    {todayCount ? 'No more classes today' : 'No classes today'}
+                  </p>
+                )}
+                {!spot && day.upcoming.length > 0 && day.upcomingDate && (
+                  todayCount > 0 ? (
+                    <div className="tw-upnext">
+                      <h3>
+                        Coming up next · <span data-numeric>{calendarDateLabel(day.upcomingDate)}</span>
+                      </h3>
+                      <ul className="tw-class-list">
+                        {day.upcoming.slice(0, 4).map((item) => (
+                          <ClassLine key={item.id} item={item} onOpen={() => setSelected(item)} />
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <ul className="tw-class-list">
+                      {day.upcoming.slice(0, 6).map((item) => (
+                        <ClassLine key={item.id} item={item} onOpen={() => setSelected(item)} />
+                      ))}
+                    </ul>
+                  )
+                )}
+                {!todayCount && !day.upcoming.length && (
+                  <EmptyStateCard icon={CalendarCheck} title="No upcoming classes" detail="Your published timetable has no more classes this term." />
                 )}
               </section>
             </div>

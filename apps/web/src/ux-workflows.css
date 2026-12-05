@@ -302,3 +302,40 @@
     padding: 16px;
   }
 }
+
+/* Tablet and phone: the period picker is one compact control; its name stays for assistive tech. */
+@media (max-width: 1024px) {
+  .ux-context-bar {
+    flex-wrap: nowrap;
+  }
+  .ux-context-controls > label {
+    gap: 0;
+  }
+  .ux-context-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media print {
+  .app-shell .sidebar,
+  .app-shell .topbar,
+  .app-shell .bottom-nav,
+  .app-shell .skip-link,
+  .app-shell .command-bar,
+  .app-shell .ux-context-bar,
+  .app-shell .page-header__actions,
+  .app-shell .published-export,
+  .app-shell .ws-filters {
+    display: none !important;
+  }
+  .app-shell,
+  .app-shell .workspace {
+    display: block;
+    margin: 0;
+    padding: 0;
+  }
+}

@@ -3,7 +3,15 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { StudentRooms } from './StudentRooms';
 import type { CalendarOccurrence } from '../lib/calendar-model';
-const fixture = vi.hoisted(() => ({ workspace: {} as Record<string, unknown>, preview: true }));
+const fixture = vi.hoisted(() => ({
+  workspace: {} as Record<string, unknown>,
+  preview: true,
+  request: vi.fn(),
+}));
+vi.mock('../lib/institutional-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/institutional-api')>()),
+  institutionalRequest: (...args: unknown[]) => fixture.request(...args),
+}));
 vi.mock('../lib/use-schedule-workspace', () => ({ useScheduleWorkspace: () => fixture.workspace }));
 vi.mock('../lib/presentation-sample', () => ({
   get presentationEnabled() {
@@ -38,6 +46,8 @@ function show(path = '/student/rooms?date=2026-10-30&period=term-1', detail = fa
 }
 beforeEach(() => {
   fixture.preview = true;
+  fixture.request.mockReset();
+  fixture.request.mockRejectedValue(new Error('offline'));
   fixture.workspace = {
     context: { mode: 'presentation', period: 'term-1' },
     records: [
@@ -147,4 +157,31 @@ it('does not reveal a guessed unrelated room or class', () => {
   show('/student/rooms/detail?id=cdm-prrc-101&schedule=1', true);
   expect(screen.getByRole('heading', { name: 'Room details unavailable' })).toBeVisible();
   expect(screen.queryByText('Advanced Database Systems')).not.toBeInTheDocument();
+});
+it('opens on the rooms that are free right now in an institutional account', async () => {
+  fixture.preview = false;
+  fixture.workspace.context = { mode: 'published', period: 'term-1' };
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(Date.parse('2026-10-30T10:10:00+08:00'));
+  fixture.request.mockImplementation(async (path: string) =>
+    path.includes('/slot?')
+      ? {
+          restrictions_checked: true,
+          rooms: [
+            { id: 'r1', name: 'PRRC 304', building: 'PRRC', floor: '3', occupancy: 'free' },
+            { id: 'r2', name: 'LAB-201', building: 'Example IT Complex', floor: null, occupancy: 'occupied' },
+          ],
+        }
+      : { version: 'v', rooms: [] },
+  );
+  show();
+  const strip = await screen.findByRole('region', { name: /Free right now/ });
+  expect(await within(strip).findByRole('list', { name: 'Free rooms' })).toHaveTextContent('PRRC 304Floor 3');
+  expect(within(strip).getByRole('status')).toHaveTextContent('1 of 2 rooms have no published class');
+  expect(fixture.request).toHaveBeenCalledWith(
+    expect.stringContaining('timetables/rooms/term-1/slot?date=2026-10-30&start=600&end=630'),
+    expect.objectContaining({ role: 'student' }),
+  );
+  expect(document.body).not.toHaveTextContent('Draft');
+  vi.useRealTimers();
 });

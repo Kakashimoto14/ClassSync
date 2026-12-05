@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { floorLabel } from '../lib/room-labels';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowUpRight, Building2, MapPin, Search, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Building2, Clock, DoorOpen, MapPin, Search, X } from 'lucide-react';
 import { useScheduleWorkspace } from '../lib/use-schedule-workspace';
 import { presentationEnabled } from '../lib/presentation-sample';
-import { RoomSlotChecker } from '../components/rooms/RoomSlotChecker';
+import { useRoomSlot, type SlotPreset } from '../lib/use-published-room-directory';
+import { formatTime12h } from '../lib/time-format';
 import { BuildingChips } from '../components/rooms/BuildingChips';
 import { provisionalCdmRooms } from '../data/cdm-room-inventory';
 import {
@@ -21,6 +22,7 @@ import { ClassSessionDetails } from '../components/scheduling/ClassSessionDetail
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { WakingNotice } from '../components/loading/WakingNotice';
 import { Button } from '../components/ui/Button';
+import { FailureBanner } from '../components/ui/AlertBanner';
 import { usePublishedRoomDirectory } from '../lib/use-published-room-directory';
 import './student-rooms.css';
 
@@ -28,13 +30,14 @@ export function StudentRooms({ detail = false }: { detail?: boolean }) {
   const w = useScheduleWorkspace('student', false);
   const [params, setParams] = useSearchParams();
   const [selected, setSelected] = useState<string | null>(null);
-  const [slotBuildings, setSlotBuildings] = useState<string[]>([]);
   const category = ['all', 'labs'].includes(params.get('category') ?? '')
     ? params.get('category')!
     : 'my';
   const query = params.get('q') ?? '';
   const building = params.get('building') ?? '';
   const ready = !w.loading && !w.error && w.data && w.data.status !== 'not-published';
+  const live = !presentationEnabled && !detail && !!ready;
+  const slot = useRoomSlot('student', w.context.period, live);
   const publishedDirectory = usePublishedRoomDirectory(
     'student',
     w.context.period,
@@ -259,7 +262,13 @@ export function StudentRooms({ detail = false }: { detail?: boolean }) {
       ) : (
         <>
           <StudentPageHeader title="Rooms" />
-          <p className="student-rooms-intro">Find where your classes are held.</p>
+          <p className="student-rooms-intro">Find where your classes are held and which rooms are free.</p>
+          {live && (
+            <FreeRoomsStrip
+              slot={slot}
+              building={building}
+            />
+          )}
           <div className="student-rooms-toolbar">
             <div className="student-rooms-search">
               <Search size={20} aria-hidden="true" />
@@ -293,7 +302,7 @@ export function StudentRooms({ detail = false }: { detail?: boolean }) {
             </div>
           </div>
           <BuildingChips
-            buildings={[...rooms.map((item) => item.building), ...slotBuildings]}
+            buildings={rooms.map((item) => item.building)}
             value={building}
             onChange={(value) => change('building', value)}
           />
@@ -382,15 +391,6 @@ export function StudentRooms({ detail = false }: { detail?: boolean }) {
               )}
             </>
           )}
-          {!presentationEnabled && ready && (
-            <RoomSlotChecker
-              role="student"
-              period={w.context.period}
-              initialDate={w.date}
-              building={building}
-              onBuildings={setSlotBuildings}
-            />
-          )}
           {presentationEnabled && (
             <details className="student-room-preview">
               <summary>Preview tools</summary>
@@ -409,6 +409,86 @@ export function StudentRooms({ detail = false }: { detail?: boolean }) {
           published={w.context.mode === 'published'}
           onClose={() => setSelected(null)}
         />
+      )}
+    </section>
+  );
+}
+
+const presetNames: Array<[SlotPreset, string]> = [
+  ['now', 'Free right now'],
+  ['next90', 'Next 90 min'],
+  ['tomorrow', 'Tomorrow morning'],
+];
+
+/** Free rooms for the current Manila slot, checked on arrival: data first, no form to fill in. */
+function FreeRoomsStrip({ slot, building }: { slot: ReturnType<typeof useRoomSlot>; building: string }) {
+  const { result, busy, hint, error } = slot;
+  const scoped = result?.rooms.filter((room) => !building || room.building === building) ?? [];
+  const free = scoped.filter((room) => room.occupancy === 'free');
+  const when = result
+    ? `${result.preset === 'tomorrow' ? calendarDateLabel(result.date) + ' · ' : ''}${formatTime12h(result.start)}–${formatTime12h(result.end)}`
+    : '';
+  return (
+    <section className="student-free-now" aria-labelledby="free-now-title">
+      <div className="student-free-now__head">
+        <h2 id="free-now-title">
+          <Clock size={16} aria-hidden="true" />
+          {result?.preset === 'now' ? 'Free right now' : result?.preset === 'next90' ? 'Free in the next 90 min' : 'Free rooms'}
+          {when && (
+            <span className="student-free-now__when" data-numeric="">
+              {when}
+            </span>
+          )}
+        </h2>
+        {result && (
+          <p className="student-free-now__count" role="status" data-numeric="">
+            <strong>{free.length}</strong> of {scoped.length} rooms have no published class
+            {building && ` in ${building}`}
+          </p>
+        )}
+      </div>
+      <div className="student-free-now__presets chip-rail" role="group" aria-label="Quick times">
+        {presetNames.map(([kind, label]) => (
+          <button
+            key={kind}
+            type="button"
+            aria-pressed={result?.preset === kind}
+            disabled={busy}
+            onClick={() => slot.preset(kind)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {busy && !result && <p className="student-room-muted">Checking rooms…</p>}
+      {hint && (
+        <p role="status" className="student-room-muted">
+          {hint}
+        </p>
+      )}
+      <FailureBanner failure={error} onRetry={() => slot.preset('now') ?? slot.preset('tomorrow')} />
+      {result && (
+        free.length ? (
+          <ul className="student-free-now__list chip-rail" aria-label="Free rooms">
+            {free.slice(0, 12).map((room) => (
+              <li key={room.id}>
+                <DoorOpen size={15} aria-hidden="true" />
+                <strong>{room.name}</strong>
+                <span>
+                  {[room.building && !room.name.toLowerCase().includes(room.building.toLowerCase()) ? room.building : '', floorLabel(room.floor)]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </li>
+            ))}
+            {free.length > 12 && <li className="student-free-now__more">+{free.length - 12} more</li>}
+          </ul>
+        ) : (
+          <p className="student-room-muted">No room is free in this slot. Try another time.</p>
+        )
+      )}
+      {result && !result.restrictions_checked && (
+        <p className="student-room-muted">Reservations are confirmed by an Administrator; physical availability is not guaranteed.</p>
       )}
     </section>
   );

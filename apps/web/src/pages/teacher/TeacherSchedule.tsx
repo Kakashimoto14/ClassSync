@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Filter } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { FilterChips, FilterDisclosure } from '../../components/workspace/FilterChips';
 import { ClassSessionDetails } from '../../components/scheduling/ClassSessionDetails';
 import { WeekGrid } from '../../components/scheduling/WeekGrid';
 import { addDays, calendarDateLabel, manilaToday, type CalendarOccurrence } from '../../lib/calendar-model';
@@ -93,7 +94,6 @@ export function TeacherSchedule() {
   );
   const [section, setSection] = useState('');
   const [room, setRoom] = useState('');
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [selected, setSelected] = useState<CalendarOccurrence | null>(null);
   const [message, setMessage] = useState('');
 
@@ -189,7 +189,7 @@ export function TeacherSchedule() {
               ))}
             </div>
             {range === 'week' && (
-              <div className="tw-segmented" role="group" aria-label="Layout">
+              <div className="tw-segmented tw-layout-toggle" role="group" aria-label="Layout">
                 {(['grid', 'agenda'] as const).map((value) => (
                   <button key={value} type="button" aria-pressed={layout === value} onClick={() => setLayout(value)}>
                     {value === 'grid' ? 'Grid' : 'Agenda'}
@@ -197,64 +197,55 @@ export function TeacherSchedule() {
                 ))}
               </div>
             )}
-            <button
-              type="button"
-              className="button button--secondary tw-filter-toggle"
-              aria-expanded={filtersOpen}
-              aria-controls="tw-filters"
-              aria-label="Filters"
-              onClick={() => setFiltersOpen((open) => !open)}
+            <FilterDisclosure
+              label="Schedule filters"
+              count={activeFilters}
+              onClear={() => {
+                setSection('');
+                setRoom('');
+              }}
             >
-              <Filter size={16} aria-hidden="true" />
-              <span className="tw-btn-text">Filters</span>
-              {activeFilters > 0 && (
-                <span className="tw-badge" data-numeric aria-label={`${activeFilters} active`}>
-                  {activeFilters}
-                </span>
-              )}
-            </button>
+              <label className="tw-field tw-field--inline">
+                <span className="tw-field__label">Section</span>
+                <select value={section} onChange={(event) => setSection(event.target.value)}>
+                  <option value="">All sections</option>
+                  {sections.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="tw-field tw-field--inline">
+                <span className="tw-field__label">Room</span>
+                <select value={room} onChange={(event) => setRoom(event.target.value)}>
+                  <option value="">All rooms</option>
+                  {rooms.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </FilterDisclosure>
           </div>
-          <div className="tw-toolbar__row tw-filters" id="tw-filters" data-open={filtersOpen || undefined}>
-            <label className="tw-field tw-field--inline">
-              <span className="tw-field__label">Section</span>
-              <select value={section} onChange={(event) => setSection(event.target.value)}>
-                <option value="">All sections</option>
-                {sections.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="tw-field tw-field--inline">
-              <span className="tw-field__label">Room</span>
-              <select value={room} onChange={(event) => setRoom(event.target.value)}>
-                <option value="">All rooms</option>
-                {rooms.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {activeFilters > 0 && (
-              <button
-                type="button"
-                className="tw-link-button"
-                onClick={() => {
-                  setSection('');
-                  setRoom('');
-                }}
-              >
-                Clear filters
-              </button>
-            )}
-            <ul className="tw-legend" aria-label="Room types">
-              <li data-session-type="lecture">Lecture room</li>
-              <li data-session-type="computer_lab">Computer lab</li>
-              <li data-session-type="science_lab">Science lab</li>
-            </ul>
-          </div>
+          {activeFilters > 0 && (
+            <FilterChips
+              filters={[
+                ...(section ? [{ key: 'section', label: 'Section', value: section, onClear: () => setSection('') }] : []),
+                ...(room ? [{ key: 'room', label: 'Room', value: room, onClear: () => setRoom('') }] : []),
+              ]}
+              onClearAll={() => {
+                setSection('');
+                setRoom('');
+              }}
+            />
+          )}
+          <ul className="tw-legend tw-legend--desktop" aria-label="Room types">
+            <li data-session-type="lecture">Lecture room</li>
+            <li data-session-type="computer_lab">Computer lab</li>
+            <li data-session-type="science_lab">Science lab</li>
+          </ul>
         </div>
         {range === 'month' ? (
           <MonthGrid records={filtered} date={date} onPick={(day) => w.change({ date: day, view: 'day' })} />

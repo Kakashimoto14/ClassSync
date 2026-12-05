@@ -8,7 +8,7 @@
 .registration-scanner > p {
   margin-block: 12px;
 }
-.registration-scanner input,
+.registration-scanner input:not(.visually-hidden),
 .registration-scanner select {
   width: 100%;
   min-width: 0;
@@ -262,4 +262,11 @@
 }
 .system-state-page .registration-scanner > .button {
   width: 100%;
+}
+/* The dropzone is a label: keep it a centred grid so its title and hint stack. */
+.registration-scanner label.registration-dropzone {
+  display: grid;
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 400;
 }

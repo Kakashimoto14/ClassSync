@@ -1199,3 +1199,200 @@
     break-inside: avoid;
   }
 }
+
+/* ---------- Final UX pass: data-first density ---------- */
+/* The period picker is a compact pill; its name stays available to assistive technology. */
+.tw-field--period .tw-field__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.tw-field--period select {
+  width: auto;
+  max-width: 260px;
+  padding-right: 32px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+.tw-head {
+  align-items: center;
+}
+.tw-head__tools {
+  align-items: center;
+}
+@media (max-width: 599px) {
+  .tw-field--period {
+    flex: 1 1 auto;
+  }
+  .tw-field--period select {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+/* KPIs: three compact tiles in one row on a phone; hints and badges step back. */
+@media (max-width: 599px) {
+  .tw-kpi {
+    padding: 10px;
+  }
+  .tw-kpi__badge,
+  .tw-kpi__hint {
+    display: none;
+  }
+}
+
+/* Rooms: a one-line availability strip in place of empty KPI cards and a tall form. */
+.tw-avail {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px;
+}
+.tw-avail__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  min-width: 0;
+}
+.tw-avail__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+}
+.tw-avail__title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  white-space: nowrap;
+  gap: 6px;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+.tw-avail__when {
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.tw-avail__note {
+  font-size: 0.75rem;
+}
+.tw-stat-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tw-stat-pills > li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--surface-canvas);
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.tw-stat-pills strong {
+  color: var(--ink-primary);
+  font-weight: 700;
+}
+.tw-stat-pills [data-tone='free'] {
+  border-color: var(--status-success-border);
+  background: var(--status-success-soft);
+}
+.tw-stat-pills [data-tone='used'] {
+  border-color: var(--status-warning-border);
+  background: var(--status-warning-soft);
+}
+.tw-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tw-hit);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tw-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--status-info-ink);
+}
+@media (max-width: 767px) {
+  .tw-avail__row {
+    display: grid;
+  }
+  .tw-filterbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .tw-filterbar > .tw-presets {
+    grid-column: 1 / -1;
+  }
+}
+.tw-legend--desktop {
+  margin-left: 0;
+}
+@media (max-width: 1024px) {
+  .tw-legend--desktop {
+    display: none;
+  }
+}
+@media (max-width: 599px) {
+  /* A phone reads the week as an agenda; range and filters share one row. */
+  .tw-layout-toggle {
+    display: none;
+  }
+  .tw-toolbar .filter-disclosure__toggle {
+    margin-left: auto;
+  }
+}
+
+/* Timeline: the ongoing or next class is highlighted; finished classes step back. */
+.tw-timeline > li[data-state='now'] .tw-class-row,
+.tw-timeline > li[data-state='next'] .tw-class-row {
+  border-color: var(--status-info-ink);
+  box-shadow: inset 3px 0 0 var(--status-info-ink);
+}
+.tw-timeline > li[data-state='done'] .tw-class-row {
+  opacity: 0.62;
+}
+.tw-line-state {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.tw-line-state--now,
+.tw-line-state--next {
+  background: var(--status-info-soft);
+  color: var(--status-info-ink);
+}
+.tw-done-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-canvas);
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.tw-card__head .tw-link {
+  white-space: nowrap;
+}

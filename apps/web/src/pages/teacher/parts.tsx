@@ -47,7 +47,7 @@ export function PeriodSelect({
   onChange: (id: string) => void;
 }) {
   return (
-    <label className="tw-field">
+    <label className="tw-field tw-field--period">
       <span className="tw-field__label">Academic period</span>
       <select value={value} onChange={(event) => onChange(event.target.value)}>
         {!value && <option value="">Choose a period</option>}
@@ -154,9 +154,22 @@ export function RoomPill({ room }: { room: CalendarOccurrence['room'] }) {
   );
 }
 
-export function ClassLine({ item, onOpen, day }: { item: CalendarOccurrence; onOpen: () => void; day?: boolean }) {
+const lineState = { now: 'Now', next: 'Next', done: 'Done' } as const;
+
+export function ClassLine({
+  item,
+  onOpen,
+  day,
+  state,
+}: {
+  item: CalendarOccurrence;
+  onOpen: () => void;
+  day?: boolean;
+  /** Timeline position: the ongoing or next class is highlighted, finished ones are quiet. */
+  state?: keyof typeof lineState;
+}) {
   return (
-    <li>
+    <li data-state={state}>
       <button type="button" className="tw-class-row" onClick={onOpen}>
         <span className="tw-class-row__time" data-numeric>
           {day && <small>{calendarDateLabel(item.date)}</small>}
@@ -171,6 +184,7 @@ export function ClassLine({ item, onOpen, day }: { item: CalendarOccurrence; onO
           </span>
           {item.changed && <small className="tw-changed">Schedule changed</small>}
         </span>
+        {state && <span className={`tw-line-state tw-line-state--${state}`}>{lineState[state]}</span>}
         <ChevronRight size={16} aria-hidden="true" />
       </button>
     </li>

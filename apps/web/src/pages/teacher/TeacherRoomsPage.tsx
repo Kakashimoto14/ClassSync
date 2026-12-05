@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  CalendarClock,
   CircleDot,
+  Clock,
   DoorOpen,
   Monitor,
   PlugZap,
@@ -18,30 +20,16 @@ import { WakingNotice } from '../../components/loading/WakingNotice';
 import { FailureBanner } from '../../components/ui/AlertBanner';
 import { Button } from '../../components/ui/Button';
 import { EmptyStateCard } from '../../components/ui/EmptyStateCard';
-import { addDays, calendarDateLabel, manilaToday } from '../../lib/calendar-model';
-import { useFailure } from '../../lib/failure';
-import { institutionalRequest } from '../../lib/institutional-api';
+import { calendarDateLabel, manilaToday } from '../../lib/calendar-model';
+import { slotTimes as times, useRoomSlot, type Occupancy, type SlotPreset } from '../../lib/use-published-room-directory';
+import { FilterDisclosure } from '../../components/workspace/FilterChips';
 import { floorLabel, roomTypeLabel } from '../../lib/room-labels';
 import { useSlow } from '../../lib/app-query';
 import { formatTime12h } from '../../lib/time-format';
 import { usePublishedRoomDirectory, type PublishedRoom } from '../../lib/use-published-room-directory';
 import { useScheduleWorkspace } from '../../lib/use-schedule-workspace';
-import { Kpi, PeriodSelect, RefreshButton, TeacherHeader } from './parts';
+import { PeriodSelect, RefreshButton, TeacherHeader } from './parts';
 
-type Occupancy = 'free' | 'occupied' | 'restricted';
-type SlotResult = {
-  restrictions_checked: boolean;
-  rooms: Array<{ id: string; name: string; building: string | null; floor: string | null; occupancy: Occupancy }>;
-  start: number;
-  end: number;
-  date: string;
-  preset: Preset | null;
-};
-type Preset = 'now' | 'next90' | 'tomorrow';
-
-const OPEN = 420;
-const CLOSE = 1260;
-const times = Array.from({ length: 29 }, (_, index) => OPEN + index * 30);
 const statusLabel: Record<Occupancy, string> = { free: 'Available', occupied: 'Occupied', restricted: 'Restricted' };
 const typeChips = [
   { value: '', label: 'All' },
@@ -50,17 +38,6 @@ const typeChips = [
   { value: 'science_lab', label: 'Science Lab' },
   { value: 'athletic_space', label: 'Athletic' },
 ] as const;
-
-const manilaClock = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Manila',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
-function manilaMinutes() {
-  const [hour, minute] = manilaClock.format(new Date()).split(':').map(Number);
-  return hour * 60 + minute;
-}
 
 function equipmentIcon(name: string): LucideIcon {
   const text = name.toLowerCase();
@@ -84,67 +61,28 @@ export function TeacherRoomsPage() {
   const [day, setDay] = useState(manilaToday);
   const [start, setStart] = useState(480);
   const [end, setEnd] = useState(570);
-  const [result, setResult] = useState<SlotResult | null>(null);
-  const [hint, setHint] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useFailure();
+  const [custom, setCustom] = useState(false);
   const [type, setType] = useState('');
-  const auto = useRef('');
+  const slot = useRoomSlot('teacher', period, ready);
+  const { result, busy, hint, error, free, used } = slot;
 
   const building = params.get('building') ?? '';
   const query = params.get('q') ?? '';
+  const freeOnly = params.get('free') === '1';
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
     setParams(next, { replace: true });
   };
-
-  async function check(slot: { date: string; start: number; end: number; preset?: Preset | null }) {
-    if (busy || !period || slot.end <= slot.start) return;
-    setBusy(true);
-    setError('');
-    setHint('');
-    try {
-      const search = new URLSearchParams({ date: slot.date, start: String(slot.start), end: String(slot.end) });
-      const value = await institutionalRequest<Omit<SlotResult, 'date' | 'preset'>>(
-        `timetables/rooms/${encodeURIComponent(period)}/slot?${search}`,
-        { role: 'teacher', timeout: 20000 },
-      );
-      setResult({ ...value, start: slot.start, end: slot.end, date: slot.date, preset: slot.preset ?? null });
-    } catch (failure) {
-      setResult(null);
-      setError(failure, 'Room availability is unavailable.');
-    } finally {
-      setBusy(false);
-    }
+  function preset(kind: SlotPreset) {
+    const picked = slot.preset(kind);
+    if (!picked) return;
+    setDay(picked.date);
+    setStart(picked.start);
+    setEnd(picked.end);
   }
-  function preset(kind: Preset) {
-    const now = manilaMinutes();
-    let slot: { date: string; start: number; end: number };
-    if (kind === 'tomorrow') slot = { date: addDays(manilaToday(), 1), start: 480, end: 720 };
-    else {
-      const start = kind === 'now' ? Math.floor(now / 30) * 30 : Math.ceil(now / 30) * 30;
-      slot = { date: manilaToday(), start, end: start + (kind === 'now' ? 30 : 90) };
-      if (slot.start < OPEN || slot.end > CLOSE) {
-        setDay(slot.date);
-        setHint('Classes run 7:00 AM–9:00 PM. Pick a time in that window, or try Tomorrow morning.');
-        return;
-      }
-    }
-    setDay(slot.date);
-    setStart(slot.start);
-    setEnd(slot.end);
-    void check({ ...slot, preset: kind });
-  }
-  // The first view answers "what is free right now" without a click.
-  useEffect(() => {
-    if (!ready || !period || auto.current === period) return;
-    auto.current = period;
-    const now = manilaMinutes();
-    if (now >= OPEN && now + 30 <= CLOSE) preset('now');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, period]);
+  const check = () => void slot.check({ date: day, start, end });
 
   const occupancy = new Map(result?.rooms.map((room) => [room.id, room.occupancy]));
   const buildings = [...new Set(directory.rooms.map((room) => room.building).filter(Boolean))].sort();
@@ -153,11 +91,11 @@ export function TeacherRoomsPage() {
     (room) =>
       (!type || room.room_type === type) &&
       (!building || room.building === building) &&
+      (!freeOnly || occupancy.get(room.id) === 'free') &&
       words.every((word) => `${room.name} ${room.building} ${roomTypeLabel(room.room_type, '')}`.toLowerCase().includes(word)),
   );
   const slotRooms = result?.rooms ?? [];
-  const free = slotRooms.filter((room) => room.occupancy === 'free').length;
-  const used = slotRooms.length - free;
+  const activeFilters = (building ? 1 : 0) + (freeOnly ? 1 : 0);
   const slotText = result ? `${calendarDateLabel(result.date)} · ${formatTime12h(result.start)}–${formatTime12h(result.end)}` : '';
 
   const requestPath = (room: PublishedRoom) =>
@@ -167,7 +105,7 @@ export function TeacherRoomsPage() {
     <section className="tw-page tw-rooms" aria-busy={w.loading || directory.loading}>
       <TeacherHeader
         title="Rooms"
-        eyebrow="Published room information. Check a time to see which rooms are free."
+        eyebrow="Published rooms and which are free when."
       >
         <PeriodSelect periods={w.periods} value={period} onChange={(id) => w.change({ period: id })} />
         <RefreshButton
@@ -202,88 +140,112 @@ export function TeacherRoomsPage() {
         </div>
       ) : (
         <>
-          <ul className="tw-kpis" aria-label="Room summary">
-            <li>
-              <Kpi icon={DoorOpen} label="Schedulable rooms" value={directory.rooms.length} hint={`${buildings.length} ${buildings.length === 1 ? 'building' : 'buildings'}`} />
-            </li>
-            <li>
-              <Kpi
-                icon={Users}
-                label={result?.preset === 'now' ? 'In use right now' : 'In use in this slot'}
-                value={result ? used : '—'}
-                hint={result ? slotText : 'Check a time below'}
-              />
-            </li>
-            <li>
-              <Kpi icon={DoorOpen} label="Available for slot" value={result ? free : '—'} hint={result ? slotText : 'Check a time below'} />
-            </li>
-          </ul>
-          <section className="tw-card tw-checker" aria-labelledby="slot-title">
-            <h2 id="slot-title">Check room availability</h2>
-            <div className="tw-presets" role="group" aria-label="Quick times">
-              <button type="button" className="tw-chip" onClick={() => preset('now')} disabled={busy}>
-                Free right now
-              </button>
-              <button type="button" className="tw-chip" onClick={() => preset('next90')} disabled={busy}>
-                Next 90 min
-              </button>
-              <button type="button" className="tw-chip" onClick={() => preset('tomorrow')} disabled={busy}>
-                Tomorrow morning
-              </button>
-            </div>
-            <form
-              className="tw-slot-form"
-              onSubmit={(event: FormEvent) => {
-                event.preventDefault();
-                void check({ date: day, start, end });
-              }}
-            >
-              <label className="tw-field">
-                <span className="tw-field__label">Date</span>
-                <input type="date" required value={day} onChange={(event) => setDay(event.target.value)} />
-              </label>
-              <label className="tw-field">
-                <span className="tw-field__label">From</span>
-                <select
-                  value={start}
-                  onChange={(event) => {
-                    const next = Number(event.target.value);
-                    setStart(next);
-                    if (end <= next) setEnd(next + 30);
-                  }}
+          <section className="tw-card tw-avail" aria-labelledby="slot-title">
+            <div className="tw-avail__row">
+              <div className="tw-avail__summary">
+                <h2 id="slot-title" className="tw-avail__title">
+                  <Clock size={16} aria-hidden="true" />
+                  {result?.preset === 'now' ? 'Right now' : 'Availability'}
+                  <span className="tw-avail__when" data-numeric>
+                    {busy && !result ? 'Checking…' : result ? slotText : 'Pick a time'}
+                  </span>
+                </h2>
+                <ul className="tw-stat-pills" aria-label="Room summary">
+                  <li data-numeric>
+                    <strong>{directory.rooms.length}</strong> schedulable rooms
+                  </li>
+                  {result && (
+                    <>
+                      <li data-tone="free" data-numeric>
+                        <strong>{free}</strong> available
+                      </li>
+                      <li data-tone="used" data-numeric>
+                        <strong>{used}</strong> in use
+                      </li>
+                    </>
+                  )}
+                </ul>
+              </div>
+              <div className="tw-presets chip-rail" role="group" aria-label="Quick times">
+                <button type="button" className="tw-chip" aria-pressed={result?.preset === 'now'} onClick={() => preset('now')} disabled={busy}>
+                  Free right now
+                </button>
+                <button type="button" className="tw-chip" aria-pressed={result?.preset === 'next90'} onClick={() => preset('next90')} disabled={busy}>
+                  Next 90 min
+                </button>
+                <button type="button" className="tw-chip" aria-pressed={result?.preset === 'tomorrow'} onClick={() => preset('tomorrow')} disabled={busy}>
+                  Tomorrow morning
+                </button>
+                <button
+                  type="button"
+                  className="tw-chip"
+                  aria-expanded={custom}
+                  aria-controls="tw-slot-form"
+                  onClick={() => setCustom((open) => !open)}
                 >
-                  {times.slice(0, -1).map((minute) => (
-                    <option key={minute} value={minute}>
-                      {formatTime12h(minute)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="tw-field">
-                <span className="tw-field__label">Until</span>
-                <select value={end} onChange={(event) => setEnd(Number(event.target.value))}>
-                  {times.slice(1).map((minute) => (
-                    <option key={minute} value={minute} disabled={minute <= start}>
-                      {formatTime12h(minute)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Button type="submit" loading={busy} disabled={busy || end <= start}>
-                {busy ? 'Checking…' : 'Check availability'}
-              </Button>
-            </form>
+                  <CalendarClock size={14} aria-hidden="true" />
+                  Custom time
+                </button>
+              </div>
+            </div>
+            {custom && (
+              <form
+                id="tw-slot-form"
+                className="tw-slot-form"
+                onSubmit={(event: FormEvent) => {
+                  event.preventDefault();
+                  check();
+                }}
+              >
+                <label className="tw-field">
+                  <span className="tw-field__label">Date</span>
+                  <input type="date" required value={day} onChange={(event) => setDay(event.target.value)} />
+                </label>
+                <label className="tw-field">
+                  <span className="tw-field__label">From</span>
+                  <select
+                    value={start}
+                    onChange={(event) => {
+                      const next = Number(event.target.value);
+                      setStart(next);
+                      if (end <= next) setEnd(next + 30);
+                    }}
+                  >
+                    {times.slice(0, -1).map((minute) => (
+                      <option key={minute} value={minute}>
+                        {formatTime12h(minute)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="tw-field">
+                  <span className="tw-field__label">Until</span>
+                  <select value={end} onChange={(event) => setEnd(Number(event.target.value))}>
+                    {times.slice(1).map((minute) => (
+                      <option key={minute} value={minute} disabled={minute <= start}>
+                        {formatTime12h(minute)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <Button type="submit" variant="secondary" loading={busy} disabled={busy || end <= start}>
+                  {busy ? 'Checking…' : 'Check availability'}
+                </Button>
+              </form>
+            )}
             {hint && (
               <p role="status" className="tw-muted">
                 {hint}
               </p>
             )}
-            <FailureBanner failure={error} onRetry={() => void check({ date: day, start, end })} />
+            <FailureBanner failure={error} onRetry={check} />
             {result && (
-              <p role="status" aria-live="polite" className="tw-muted">
+              <p role="status" aria-live="polite" className="visually-hidden">
                 {free} of {slotRooms.length} rooms have no published class on {slotText}.
-                {!result.restrictions_checked && ' Reservations are confirmed by an Administrator when a change is approved.'}
               </p>
+            )}
+            {result && !result.restrictions_checked && (
+              <p className="tw-muted tw-avail__note">Reservations are confirmed by an Administrator when a change is approved.</p>
             )}
           </section>
           <section className="tw-card" aria-labelledby="rooms-title">
@@ -291,29 +253,44 @@ export function TeacherRoomsPage() {
               Room list
             </h2>
             <div className="tw-filterbar">
-              <div className="tw-presets" role="group" aria-label="Room type">
+              <div className="tw-presets chip-rail" role="group" aria-label="Room type">
                 {typeChips.map((chip) => (
                   <button key={chip.value} type="button" className="tw-chip" aria-pressed={type === chip.value} onClick={() => setType(chip.value)}>
                     {chip.label}
                   </button>
                 ))}
               </div>
-              <label className="tw-field tw-field--inline">
-                <span className="tw-field__label">Building</span>
-                <select value={building} onChange={(event) => setParam('building', event.target.value)}>
-                  <option value="">All buildings</option>
-                  {buildings.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
               <label className="tw-search">
                 <Search size={16} aria-hidden="true" />
                 <span className="visually-hidden">Search rooms</span>
                 <input type="search" placeholder="Search rooms" value={query} onChange={(event) => setParam('q', event.target.value)} />
               </label>
+              <FilterDisclosure
+                label="Room filters"
+                count={activeFilters}
+                onClear={() => {
+                  const next = new URLSearchParams(params);
+                  next.delete('building');
+                  next.delete('free');
+                  setParams(next, { replace: true });
+                }}
+              >
+                <label className="tw-field tw-field--inline">
+                  <span className="tw-field__label">Building</span>
+                  <select value={building} onChange={(event) => setParam('building', event.target.value)}>
+                    <option value="">All buildings</option>
+                    {buildings.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="tw-check">
+                  <input type="checkbox" checked={freeOnly} disabled={!result} onChange={(event) => setParam('free', event.target.checked ? '1' : '')} />
+                  <span>Available only</span>
+                </label>
+              </FilterDisclosure>
             </div>
             {shown.length ? (
               <ul className="tw-room-grid" aria-label="Rooms">

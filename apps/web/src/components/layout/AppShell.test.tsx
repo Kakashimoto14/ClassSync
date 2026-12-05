@@ -160,6 +160,9 @@ describe('workspace navigation', () => {
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     const dialog = screen.getByRole('dialog', { name: 'Student menu' });
+    // A capped slide-over (see app-shell.css), never a full-width sheet.
+    expect(dialog.parentElement).toHaveClass('drawer-overlay');
+    expect(dialog.querySelector('.mobile-drawer-nav')).not.toBeNull();
     fireEvent.click(within(dialog).getByRole('link', { name: 'Settings' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(trigger).toHaveAttribute('aria-expanded', 'false');

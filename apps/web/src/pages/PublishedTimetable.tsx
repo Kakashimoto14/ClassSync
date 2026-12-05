@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Printer } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { CommandBar, CommandField } from '../components/layout/CommandBar';
 import { InstituteChips } from '../components/scheduling/InstituteChips';
 import { WeekGrid } from '../components/scheduling/WeekGrid';
 import { WorkspaceSelect } from '../components/workspace/WorkspaceSelect';
-import { FilterChips } from '../components/workspace/FilterChips';
+import { FilterChips, FilterDisclosure } from '../components/workspace/FilterChips';
 import { ExportIcsButton } from '../components/scheduling/ExportIcsButton';
 import { addDays, manilaToday, type CalendarOccurrence } from '../lib/calendar-model';
 import type { CalendarRange } from '../lib/calendar-ics';
@@ -91,28 +91,53 @@ export function PublishedTimetable({
             Today
           </Button>
         </div>
-        <CommandField label="Show week of">
-          <input type="date" value={date} onChange={(e) => e.target.value && onDate(e.target.value)} />
-        </CommandField>
-        {scope && (
-          <>
-            <CommandField label="Program">
-              <select value={scope.program} onChange={(e) => scope.onProgram(e.target.value)}>
-                <option value="all">All programs</option>
-                {scope.programIds.map((id) => (
-                  <option key={id} value={id}>
-                    {id.toUpperCase()}
-                  </option>
-                ))}
-              </select>
-            </CommandField>
-            <InstituteChips
-              value={scope.institute === 'all' ? '' : scope.institute}
-              onChange={(code) => scope.onInstitute(code || 'all')}
-            />
-          </>
-        )}
+        <FilterDisclosure
+          label="Timetable filters"
+          count={scope ? (scope.program !== 'all' ? 1 : 0) + (scope.institute !== 'all' ? 1 : 0) : 0}
+          onClear={
+            scope
+              ? () => {
+                  scope.onProgram('all');
+                  scope.onInstitute('all');
+                }
+              : undefined
+          }
+        >
+          <CommandField label="Show week of">
+            <input type="date" value={date} onChange={(e) => e.target.value && onDate(e.target.value)} />
+          </CommandField>
+          {scope && (
+            <>
+              <CommandField label="Program">
+                <select value={scope.program} onChange={(e) => scope.onProgram(e.target.value)}>
+                  <option value="all">All programs</option>
+                  {scope.programIds.map((id) => (
+                    <option key={id} value={id}>
+                      {id.toUpperCase()}
+                    </option>
+                  ))}
+                </select>
+              </CommandField>
+              <InstituteChips
+                value={scope.institute === 'all' ? '' : scope.institute}
+                onChange={(code) => scope.onInstitute(code || 'all')}
+              />
+            </>
+          )}
+        </FilterDisclosure>
       </CommandBar>
+      {scope && (scope.program !== 'all' || scope.institute !== 'all') && (
+        <FilterChips
+          filters={[
+            ...(scope.program !== 'all' ? [{ key: 'p', label: 'Program', value: scope.program.toUpperCase(), onClear: () => scope.onProgram('all') }] : []),
+            ...(scope.institute !== 'all' ? [{ key: 'i', label: 'Institute', value: scope.institute.toUpperCase(), onClear: () => scope.onInstitute('all') }] : []),
+          ]}
+          onClearAll={() => {
+            scope.onProgram('all');
+            scope.onInstitute('all');
+          }}
+        />
+      )}
       {role === 'teacher' && (sections.length > 1 || rooms.length > 1 || sectionFilter || roomFilter) && (
         <div className="ws-stack">
           <div className="ws-toolbar">
@@ -158,6 +183,10 @@ export function PublishedTimetable({
                 </select>
               </label>
               <ExportIcsButton records={records} role={role} view={range} date={date} />
+              <Button variant="secondary" onClick={() => window.print()}>
+                <Printer size={16} aria-hidden="true" />
+                Print
+              </Button>
             </div>
           )
         }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarX, ChevronLeft, ChevronRight } from 'lucide-react';
+import { CalendarX, ChevronLeft, ChevronRight, Printer } from 'lucide-react';
 import { useScheduleWorkspace } from '../lib/use-schedule-workspace';
 import {
   addDays,
@@ -22,6 +22,22 @@ import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import './student-schedule.css';
 import { WakingNotice } from '../components/loading/WakingNotice';
 import { EmptyStateCard } from '../components/ui/EmptyStateCard';
+
+const weekday = (date: string) =>
+  new Date(date + 'T00:00:00Z').toLocaleDateString('en', { weekday: 'short', timeZone: 'UTC' });
+
+/** One printable row per class meeting pattern: same subject, section, time and room. */
+function printRows(items: CalendarOccurrence[]) {
+  const rows = new Map<string, { key: string; item: CalendarOccurrence; days: string[] }>();
+  for (const item of items) {
+    const key = [item.subject.id, item.section.id, item.starts_at.slice(11), item.ends_at.slice(11), item.room.id].join('|');
+    const row = rows.get(key) ?? { key, item, days: [] };
+    const day = weekday(item.date);
+    if (!row.days.includes(day)) row.days.push(day);
+    rows.set(key, row);
+  }
+  return [...rows.values()].sort((a, b) => a.item.starts_at.localeCompare(b.item.starts_at));
+}
 
 export function StudentSchedule() {
   const w = useScheduleWorkspace('student');
@@ -84,51 +100,77 @@ export function StudentSchedule() {
       className={`student-schedule student-home is-${view}`}
       data-published-version={w.data?.version ?? ''}
     >
-      <StudentPageHeader title="My Schedule" term={termLabel(w.data?.calendar)} />
-      <div className="segmented student-view-tabs" role="group" aria-label="Calendar views">
-        {(['day', 'week', 'month'] as const).map((option) => (
-          <button
-            key={option}
-            aria-pressed={view === option}
-            onClick={() => w.change({ view: option })}
-          >
-            {option[0].toUpperCase() + option.slice(1)}
-          </button>
-        ))}
-      </div>
-      <div className="student-calendar-toolbar">
-        <div>
-          <Button
-            variant="secondary"
-            aria-label={`Previous ${view === 'month' ? 'month' : view === 'day' ? 'day' : 'week'}`}
-            onClick={() => move(-1)}
-          >
-            <ChevronLeft size={18} />
-          </Button>
-          <strong>
-            {view === 'month'
-              ? new Date(w.date + 'T00:00:00Z').toLocaleDateString('en', {
-                  month: 'long',
-                  year: 'numeric',
-                  timeZone: 'UTC',
-                })
-              : view === 'day'
-                ? calendarDateLabel(w.date)
-                : `${calendarDateLabel(monday)} – ${calendarDateLabel(addDays(monday, 6))}`}
-          </strong>
-          <Button
-            variant="secondary"
-            aria-label={`Next ${view === 'month' ? 'month' : view === 'day' ? 'day' : 'week'}`}
-            onClick={() => move(1)}
-          >
-            <ChevronRight size={18} />
+      <StudentPageHeader
+        title="My Schedule"
+        term={termLabel(w.data?.calendar)}
+        action={
+          <div className="student-schedule-actions">
+            <button
+              type="button"
+              className="button button--secondary"
+              disabled={!!exportBlocked}
+              title={exportBlocked}
+              onClick={() => window.print()}
+            >
+              <Printer size={16} aria-hidden="true" />
+              <span className="student-btn-text">Print schedule</span>
+            </button>
+            {w.context.mode === 'published' && (
+              <ExportIcsButton
+                records={records}
+                role="student"
+                view={view}
+                date={w.date}
+                disabledReason={exportBlocked}
+              />
+            )}
+          </div>
+        }
+      />
+      <div className="student-schedule-bar">
+        <div className="segmented student-view-tabs" role="group" aria-label="Calendar views">
+          {(['day', 'week', 'month'] as const).map((option) => (
+            <button
+              key={option}
+              aria-pressed={view === option}
+              onClick={() => w.change({ view: option })}
+            >
+              {option[0].toUpperCase() + option.slice(1)}
+            </button>
+          ))}
+        </div>
+        <div className="student-calendar-toolbar">
+          <div>
+            <Button
+              variant="secondary"
+              aria-label={`Previous ${view === 'month' ? 'month' : view === 'day' ? 'day' : 'week'}`}
+              onClick={() => move(-1)}
+            >
+              <ChevronLeft size={18} />
+            </Button>
+            <strong>
+              {view === 'month'
+                ? new Date(w.date + 'T00:00:00Z').toLocaleDateString('en', {
+                    month: 'long',
+                    year: 'numeric',
+                    timeZone: 'UTC',
+                  })
+                : view === 'day'
+                  ? calendarDateLabel(w.date)
+                  : `${calendarDateLabel(monday)} – ${calendarDateLabel(addDays(monday, 6))}`}
+            </strong>
+            <Button
+              variant="secondary"
+              aria-label={`Next ${view === 'month' ? 'month' : view === 'day' ? 'day' : 'week'}`}
+              onClick={() => move(1)}
+            >
+              <ChevronRight size={18} />
+            </Button>
+          </div>
+          <Button variant="secondary" onClick={() => w.change({ date: manilaToday() })}>
+            Today
           </Button>
         </div>
-        <Button variant="secondary" onClick={() => w.change({ date: manilaToday() })}>
-          Today
-        </Button>
-      </div>
-      <div className="student-schedule-actions">
         {w.periods.length > 1 && (
           <label className="student-period-select">
             Academic period
@@ -143,15 +185,6 @@ export function StudentSchedule() {
               ))}
             </select>
           </label>
-        )}
-        {w.context.mode === 'published' && (
-          <ExportIcsButton
-            records={records}
-            role="student"
-            view={view}
-            date={w.date}
-            disabledReason={exportBlocked}
-          />
         )}
       </div>
       {sample && (
@@ -330,6 +363,40 @@ export function StudentSchedule() {
             {agenda.length ? agenda.map((item) => event(item)) : <EmptyStateCard icon={CalendarX} title="No classes on this day" />}
           </section>
         </>
+      )}
+      {counted && w.data?.status !== 'not-published' && week.length > 0 && (
+        <section className="student-print" aria-hidden="true">
+          <p className="student-print__title">Class schedule</p>
+          <p>
+            {termLabel(w.data?.calendar)} · Week of {calendarDateLabel(monday)}
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Subject</th>
+                <th>Section</th>
+                <th>Days</th>
+                <th>Time</th>
+                <th>Room</th>
+                <th>Instructor</th>
+              </tr>
+            </thead>
+            <tbody>
+              {printRows(week).map((row) => (
+                <tr key={row.key}>
+                  <td>{row.item.subject.code}</td>
+                  <td>{row.item.subject.name}</td>
+                  <td>{row.item.section.name}</td>
+                  <td>{row.days.join(', ')}</td>
+                  <td>{timeRange(row.item.starts_at, row.item.ends_at)}</td>
+                  <td>{row.item.room.name}</td>
+                  <td>{row.item.teacher.name}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
       )}
       {current && !w.error && w.data && (
         <ClassSessionDetails

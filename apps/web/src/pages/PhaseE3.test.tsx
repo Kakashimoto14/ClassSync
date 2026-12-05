@@ -16,7 +16,8 @@ vi.mock('../config/runtime-config', async () => {
 });
 vi.mock('../lib/scheduling-api', () => ({ schedulingSandboxEnabled: false }));
 vi.mock('../lib/use-schedule-workspace', () => ({ useScheduleWorkspace: () => fixture.workspace }));
-vi.mock('../lib/use-published-room-directory', () => ({
+vi.mock('../lib/use-published-room-directory', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/use-published-room-directory')>()),
   usePublishedRoomDirectory: () => ({
     rooms: [
       { id: 'a', name: 'Lab 3', building: 'North', equipment: [], classes: [] },

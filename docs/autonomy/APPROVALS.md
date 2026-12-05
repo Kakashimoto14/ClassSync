@@ -594,3 +594,15 @@ push, PR, merge, deployment or live service call. Guardrails, quoted from the pl
 chunks, new environment variables documented in `.env.example`, no Sunday teaching window added
 silently, and `defense-kit/`, `docs/manuscript/`, `docs/reference/`, `scripts/build_manuscript_docx.py`
 and `var/` left alone. Migration 0031 is already applied on Neon (owner statement).
+
+## 5 December 2026 — Final cross-role UX architecture pass, PR #11 and merge
+
+Owner instruction in this session, quoted: "Create a fresh branch `feat/final-ux-architecture-all-roles` from
+`main`", "open **PR #11** against `main`", "Once all checks on PR #11 are 100% green, **merge PR #11 into
+`main`**" and, after the progress report, "Proceed straight through the rest of Phases 3 and 4". Scope: shared
+responsive primitives (capped navigation drawer, Filters sheet, chip rails) and data-first layouts across the
+Administrator, Teacher and Student workspaces; tests; a rendered check against a stubbed scratchpad harness;
+a lockfile-only `minimatch` patch bump to keep `npm audit --audit-level=low` at 0. Guardrails, quoted: main
+entry "`<= 98,000 B`", no unnecessary packages, `NFR-06` intact, server-side RBAC untouched, and
+`defense-kit/`, `docs/manuscript/ClassSync_Final_Manuscript.docx`, `docs/manuscript/ClassSync_Final_Manuscript.pdf`,
+`scripts/build_manuscript_docx.py` and `var/` never staged. No deployment or live service call.

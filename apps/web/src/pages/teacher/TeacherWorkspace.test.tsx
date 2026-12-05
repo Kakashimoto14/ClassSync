@@ -11,7 +11,8 @@ vi.mock('../../config/runtime-config', async () => {
 vi.mock('../../lib/scheduling-api', () => ({ schedulingSandboxEnabled: false }));
 vi.mock('../../lib/use-schedule-workspace', () => ({ useScheduleWorkspace: () => fixture.workspace }));
 vi.mock('../../lib/institutional-api', () => ({ institutionalRequest: fixture.request }));
-vi.mock('../../lib/use-published-room-directory', () => ({
+vi.mock('../../lib/use-published-room-directory', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/use-published-room-directory')>()),
   usePublishedRoomDirectory: () => ({
     rooms: [{ id: 'a', name: 'PRRC 304', building: 'PRRC', floor: 'Floor 3', room_type: 'lecture_classroom', capacity: 40, equipment: ['Projector'], location: null }],
     loading: false,
@@ -140,6 +141,26 @@ describe('Teacher dashboard', () => {
     expect(screen.queryByRole('article')).not.toBeInTheDocument();
   });
 
+  it('keeps today’s full timeline and highlights the ongoing class', () => {
+    clockAt('2026-12-07T08:00:00+08:00');
+    show(<TeacherHome />);
+    const timeline = screen.getByRole('region', { name: /teaching timeline/i });
+    const rows = within(timeline).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveAttribute('data-state', 'now');
+    expect(rows[0]).toHaveTextContent('Now');
+  });
+
+  it('previews the next teaching day on a free day instead of an empty box', () => {
+    clockAt('2026-12-08T09:00:00+08:00');
+    fixture.workspace = workspace({ date: '2026-12-08' });
+    show(<TeacherHome />);
+    const timeline = screen.getByRole('region', { name: /Next teaching day/ });
+    expect(within(timeline).getByRole('heading', { level: 2 })).toHaveTextContent('Wed');
+    expect(within(timeline).getByText('No classes today')).toBeInTheDocument();
+    expect(within(timeline).getByRole('button', { name: /Information Management/ })).toBeInTheDocument();
+  });
+
   it('opens the class detail from the timeline', () => {
     clockAt('2026-12-07T08:00:00+08:00');
     show(<TeacherHome />);
@@ -190,16 +211,41 @@ describe('Teacher rooms', () => {
     expect(screen.getByRole('option', { name: 'AY 2026-2027' })).toBeInTheDocument();
   });
 
-  it('offers quick presets, type chips and consistent KPIs', () => {
+  it('offers quick presets, type chips, a compact summary and a custom slot on demand', async () => {
     clockAt('2026-12-07T22:00:00+08:00');
+    fixture.request.mockResolvedValue({
+      restrictions_checked: true,
+      rooms: [{ id: 'a', name: 'PRRC 304', building: 'PRRC', floor: 'Floor 3', occupancy: 'free' }],
+    });
     show(<TeacherRoomsPage />);
     for (const name of ['Free right now', 'Next 90 min', 'Tomorrow morning', 'All', 'Lecture', 'Computer Lab', 'Science Lab', 'Athletic'])
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    // After class hours the page checks tomorrow morning instead of showing blank counts.
+    const summary = screen.getByRole('list', { name: 'Room summary' });
+    expect(await within(summary).findByText(/available/)).toBeInTheDocument();
+    expect(summary).toHaveTextContent('1 schedulable rooms');
+    expect(summary).not.toHaveTextContent('—');
+    expect(summary).not.toHaveTextContent('CdM inventory');
+    expect(fixture.request).toHaveBeenCalledWith(
+      expect.stringContaining('slot?date=2026-12-08&start=480&end=720'),
+      expect.objectContaining({ role: 'teacher' }),
+    );
+    expect(screen.queryByRole('button', { name: 'Check availability' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Custom time' }));
     expect(screen.getByRole('button', { name: 'Check availability' })).toBeInTheDocument();
-    const kpis = screen.getByRole('list', { name: 'Room summary' });
-    expect(kpis).toHaveTextContent('Schedulable rooms');
-    expect(kpis).toHaveTextContent('Available for slot');
-    expect(kpis).not.toHaveTextContent('CdM inventory');
+  });
+
+  it('puts the building filter behind a Filters button with an active count', async () => {
+    clockAt('2026-12-07T09:10:00+08:00');
+    fixture.request.mockResolvedValue({ restrictions_checked: true, rooms: [] });
+    show(<TeacherRoomsPage />, '/teacher/find-room?building=PRRC');
+    const toggle = screen.getByRole('button', { name: /Filters/ });
+    expect(toggle).toHaveTextContent('1');
+    fireEvent.click(toggle);
+    const sheet = screen.getByRole('dialog', { name: 'Room filters' });
+    expect(within(sheet).getByLabelText('Building')).toHaveValue('PRRC');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Clear all' }));
+    expect(within(sheet).getByLabelText('Building')).toHaveValue('');
   });
 
   it('marks rooms from a quick check and offers a prefilled request', async () => {

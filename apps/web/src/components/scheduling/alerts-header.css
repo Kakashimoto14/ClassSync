@@ -123,3 +123,15 @@
     padding: 12px;
   }
 }
+
+/* Titles never break mid-word; tools move below the title when the row is too narrow. */
+.alerts-header {
+  flex-wrap: wrap;
+}
+.alerts-header h1 {
+  flex: 1 0 auto;
+  min-width: max-content;
+}
+.alerts-header__tools .button {
+  white-space: nowrap;
+}

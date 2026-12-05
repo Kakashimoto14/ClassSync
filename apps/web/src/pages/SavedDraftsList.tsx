@@ -6,7 +6,7 @@ import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { MetaDetails } from '../components/layout/MetaDetails';
 import { StatusPill } from '../components/workspace/StatusPill';
 import { WorkspaceSelect } from '../components/workspace/WorkspaceSelect';
-import { FilterChips } from '../components/workspace/FilterChips';
+import { FilterChips, FilterDisclosure } from '../components/workspace/FilterChips';
 import { SlideOverDrawer } from '../components/workspace/SlideOverDrawer';
 import { EmptyPanel, ErrorPanel, WorkspaceHeader } from '../components/workspace/Panels';
 import { listSchedulingDrafts, schedulingSandboxEnabled, type DraftList } from '../lib/scheduling-api';
@@ -202,17 +202,19 @@ export function DraftListContent({
       {data && !empty && (
         <section className="ws-card ws-card--flush" aria-label="Saved drafts">
           <div className="ws-toolbar" style={{ padding: '16px 20px 8px' }}>
-            <WorkspaceSelect label="Academic period" value={period} options={periodOptions} onChange={choosePeriod} />
-            <WorkspaceSelect
-              label="Validation"
-              value={status}
-              options={[
-                { value: ALL, label: 'Any validation' },
-                { value: 'validated', label: 'Validated' },
-                { value: 'unvalidated', label: 'Not validated' },
-              ]}
-              onChange={setStatus}
-            />
+            <FilterDisclosure label="Draft filters" count={filters.length} onClear={clearAll}>
+              <WorkspaceSelect label="Academic period" value={period} options={periodOptions} onChange={choosePeriod} />
+              <WorkspaceSelect
+                label="Validation"
+                value={status}
+                options={[
+                  { value: ALL, label: 'Any validation' },
+                  { value: 'validated', label: 'Validated' },
+                  { value: 'unvalidated', label: 'Not validated' },
+                ]}
+                onChange={setStatus}
+              />
+            </FilterDisclosure>
           </div>
           <div style={{ padding: '0 20px 12px' }}>
             <FilterChips filters={filters} onClearAll={clearAll} count={`${shown.length} of ${drafts.length} drafts`} />
