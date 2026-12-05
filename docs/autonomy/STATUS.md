@@ -4963,3 +4963,10 @@ final fixes for Student/Teacher Rooms, Schedule, Scanner, Reports and the drawer
 
 **Not verified.** Live Auth, Gateway and PostgreSQL; print output not previewed on paper; manual screen-reader
 testing; 200 % zoom and 360/1024 px not swept this pass; full pytest left to CI.
+
+**PR #11 CI, first pass.** Push run 47488073541 green. Pull-request run 47488087495 failed one web test,
+`AccountOnboardingPanel.phase-f1 > shows an unmatched record as a focused alert beside the submit button`
+(`toHaveFocus`), in a file this PR does not touch; the same test failed on `main` run 47388497299 on 4 December.
+Focus moves to the alert after it renders, so the synchronous assertion raced the render under CI load. The test
+now waits for focus (`await waitFor(() => expect(alert).toHaveFocus())`); the assertion is unchanged. Passed
+locally 4/4.

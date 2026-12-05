@@ -73,7 +73,8 @@ it('shows an unmatched record as a focused alert beside the submit button', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Send verification code' }));
   const alert = await screen.findByRole('alert');
   expect(alert).toHaveTextContent(NOT_FOUND);
-  expect(alert).toHaveFocus();
+  // Focus moves to the alert after it renders; wait for it instead of racing the render.
+  await waitFor(() => expect(alert).toHaveFocus());
   const form = screen.getByRole('button', { name: 'Send verification code' }).closest('form')!;
   expect(form).toContainElement(alert);
   const button = within(form).getByRole('button', { name: 'Send verification code' });
