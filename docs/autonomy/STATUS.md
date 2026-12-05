@@ -4976,3 +4976,11 @@ same race in `InstitutionalEntrance.phase-e > never shows a raw error from an em
 timeout locally earlier). Searched every `toHaveFocus` assertion that follows an asynchronous find: the same race
 also exists in `PhaseD2`, `VerifyEmailScreen` and `WeeklySchedulingPage`. All four now await focus; assertions
 unchanged. The five files: 39/39 passed locally; eslint and tsc clean.
+
+**PR #11 merged** as `5566229` (5 December 2026). Post-merge `main` Quality run #132 (47490426625): python,
+linux-containers and dependency-security green; web 1 failure in `prefetch.phase-g3 > warms the Administrator
+sibling tabs once into the shared cache` (`listAcademicPeriods` called twice), a file PR #11 did not touch. Cause:
+the preceding test ends with `markAcademicWrite()` (module-level `writtenAt`); when the next test's first read
+lands in the same millisecond, `periodsStaleTime` (`dataUpdatedAt <= writtenAt`, deliberate) marks it stale and
+the second prefetch reads again. The test now lets the clock pass the earlier write first; product logic unchanged.
+Passed 3/3 locally.

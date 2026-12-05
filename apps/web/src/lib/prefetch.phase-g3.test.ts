@@ -72,6 +72,9 @@ describe('shared periods read', () => {
 
 describe('tab prefetching', () => {
   it('warms the Administrator sibling tabs once into the shared cache', async () => {
+    // The previous test ends with a write from this browser; a read finished in that same
+    // millisecond counts as stale, so let the clock move past it first.
+    await new Promise((done) => setTimeout(done, 5));
     const client = new QueryClient();
     await prefetchTabs(client, member, '/admin/dashboard');
     await prefetchTabs(client, member, '/admin/academic?period=a');
