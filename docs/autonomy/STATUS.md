@@ -4970,3 +4970,9 @@ testing; 200 % zoom and 360/1024 px not swept this pass; full pytest left to CI.
 Focus moves to the alert after it renders, so the synchronous assertion raced the render under CI load. The test
 now waits for focus (`await waitFor(() => expect(alert).toHaveFocus())`); the assertion is unchanged. Passed
 locally 4/4.
+
+**PR #11 CI, second pass.** Pull-request run 47488932831: 1,617/1,618 web tests passed; the one failure was the
+same race in `InstitutionalEntrance.phase-e > never shows a raw error from an email reset link` (also a load
+timeout locally earlier). Searched every `toHaveFocus` assertion that follows an asynchronous find: the same race
+also exists in `PhaseD2`, `VerifyEmailScreen` and `WeeklySchedulingPage`. All four now await focus; assertions
+unchanged. The five files: 39/39 passed locally; eslint and tsc clean.

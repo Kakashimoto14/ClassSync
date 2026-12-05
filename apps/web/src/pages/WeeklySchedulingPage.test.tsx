@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WeeklySchedulingPage } from './WeeklySchedulingPage';
@@ -68,7 +68,9 @@ describe('real scheduling workspace', () => {
     expect(screen.getAllByRole('button', { name: 'Working…' })[0]).toBeDisabled();
     await act(async () => complete(emptyResult));
     expect(await screen.findByText('Unschedulable — proven infeasible')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '4. Review generated result' })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: '4. Review generated result' })).toHaveFocus(),
+    );
     expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({
       block: 'start', behavior: 'instant',
     });
