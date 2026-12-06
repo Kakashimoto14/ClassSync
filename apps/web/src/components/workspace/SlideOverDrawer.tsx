@@ -14,6 +14,7 @@ export function SlideOverDrawer({
   onClose,
   cancelLabel = 'Cancel',
   primary,
+  back,
   busy = false,
   wide = false,
   children,
@@ -25,6 +26,8 @@ export function SlideOverDrawer({
   cancelLabel?: string;
   /** The one solid action, always last (bottom-right). Omit for read-only inspection. */
   primary?: ReactNode;
+  /** A step-back action kept on the left with Cancel, for a multi-step form. */
+  back?: ReactNode;
   busy?: boolean;
   /** A longer form (a record editor) gets a 640px panel instead of 480px. */
   wide?: boolean;
@@ -38,9 +41,18 @@ export function SlideOverDrawer({
           {children}
         </div>
         <footer className="slide-over__footer">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            {cancelLabel}
-          </Button>
+          {back ? (
+            <div className="slide-over__footer-start">
+              <Button type="button" variant="secondary" onClick={onClose}>
+                {cancelLabel}
+              </Button>
+              {back}
+            </div>
+          ) : (
+            <Button type="button" variant="secondary" onClick={onClose}>
+              {cancelLabel}
+            </Button>
+          )}
           {primary}
         </footer>
       </div>

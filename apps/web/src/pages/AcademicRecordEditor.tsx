@@ -16,6 +16,8 @@ import { FailureBanner, FieldError } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
 import { requiredGaps } from '../lib/academic-required';
 import { useFieldErrors } from '../lib/field-errors';
+import { Disclosure } from '../components/ui/Disclosure';
+import { FacultyWizard } from './FacultyWizard';
 
 const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const activityOptions: Array<{ value: ActivityType; label: string }> = [
@@ -92,11 +94,11 @@ export function WeeklyWindows({ label, value, onChange }: { label: string; value
 
 function ChoiceList({ label, options, value, onChange }: { label: string; options: Array<{ id: string; label: string }>; value: string[]; onChange: (value: string[]) => void }) {
   const [query, setQuery] = useState('');
-  return <details className="academic-choices"><summary>{label} · {value.length} selected</summary>
+  return <Disclosure className="academic-choices" label={label} count={value.length}>
     <label>Search {label.toLowerCase()}<input type="search" value={query} onChange={e => setQuery(e.target.value)}/></label>
     {!options.length && <p>No records available. Save the related records first.</p>}
     <fieldset className="academic-choice-options"><legend>{label}</legend>{options.filter(o => o.label.toLowerCase().includes(query.toLowerCase())).map(o => <label className="academic-checkbox" key={o.id}><input type="checkbox" checked={value.includes(o.id)} onChange={e => onChange(e.target.checked ? [...value, o.id] : value.filter(id => id !== o.id))}/>{o.label}</label>)}</fieldset>
-  </details>;
+  </Disclosure>;
 }
 
 function Patterns({ weekly, value, onChange }: { weekly: number | null; value: SessionPattern[]; onChange: (patterns: SessionPattern[]) => void }) {
@@ -149,9 +151,18 @@ function initialRecord(kind: AcademicKind, period: string): AcademicRecord {
   return { id: 'rules', kind, operating_windows: [], options: { time_limit_seconds: 15, seed: 42 } };
 }
 
-export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCancel, onReload, drawer = false }: {
+type EditorProps = {
   kind: AcademicKind; snapshot: AcademicSnapshot; existing?: AcademicSnapshot['records'][number]; onSaved: (snapshot: AcademicSnapshot) => void; onCancel: () => void; onReload?: () => void; drawer?: boolean;
-}) {
+};
+
+/** Faculty records in a drawer use the three-step wizard; every other record uses one form. */
+export function AcademicRecordEditor(props: EditorProps) {
+  if (props.drawer && props.kind === 'faculty')
+    return <FacultyWizard snapshot={props.snapshot} existing={props.existing} onSaved={props.onSaved} onCancel={props.onCancel} onReload={props.onReload}/>;
+  return <RecordEditor {...props}/>;
+}
+
+function RecordEditor({ kind, snapshot, existing, onSaved, onCancel, onReload, drawer = false }: EditorProps) {
   const [record, setRecord] = useState<AcademicRecord>(() => existing ? structuredClone(existing.record) as AcademicRecord : initialRecord(kind, snapshot.period.id));
   const [error, setError] = useFailure();
   const [busy, setBusy] = useState(false);
@@ -302,7 +313,7 @@ export function AcademicRecordEditor({ kind, snapshot, existing, onSaved, onCanc
         <div className="academic-field-grid">{text('Faculty name', 'name', record.name, true)}{text('Institutional faculty identifier (optional)', 'institutional_id', record.institutional_id)}</div>
         <ChoiceList label="Eligible teaching subjects" options={choices('subjects')} value={record.subject_ids ?? []} onChange={v => update('subject_ids', v)}/>
         <WeeklyWindows label="Faculty availability" value={record.availability ?? []} onChange={v => update('availability', v)}/>
-        <details><summary>Workload and unavailable times</summary><div className="academic-field-grid">{number('Weekly unit cap', 'weekly_unit_cap', record.weekly_unit_cap, 1, 1)}{number('Maximum weekly teaching minutes', 'max_weekly_minutes', record.max_weekly_minutes, 30)}{number('Maximum daily teaching minutes', 'max_daily_minutes', record.max_daily_minutes, 30)}</div><WeeklyWindows label="Faculty unavailable" value={record.unavailable ?? []} onChange={v => update('unavailable', v)}/></details>
+        <Disclosure label="Workload and unavailable times"><div className="academic-field-grid">{number('Weekly unit cap', 'weekly_unit_cap', record.weekly_unit_cap, 1, 1)}{number('Maximum weekly teaching minutes', 'max_weekly_minutes', record.max_weekly_minutes, 30)}{number('Maximum daily teaching minutes', 'max_daily_minutes', record.max_daily_minutes, 30)}</div><WeeklyWindows label="Faculty unavailable" value={record.unavailable ?? []} onChange={v => update('unavailable', v)}/></Disclosure>
         {check('Subject eligibility is verified', 'eligibility_verified', record.eligibility_verified)}{check('Availability is verified', 'availability_verified', record.availability_verified)}{check('Workload is verified', 'workload_verified', record.workload_verified)}{text('Verification source/reference', 'verification_reference', record.verification_reference, record.eligibility_verified || record.availability_verified || record.workload_verified)}
         {existing && <p>Referenced by {academicRecords(snapshot, 'offerings').filter(o => o.kind === 'offerings' && o.teacher_ids?.includes(record.id)).length} offerings in this period. Manage assignments in Subject Offerings.</p>}
       </>}

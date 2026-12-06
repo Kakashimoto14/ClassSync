@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
-import { useState, type FormEvent } from 'react';
+import { useCallback, useState } from 'react';
 import { Button } from '../components/ui/Button';
 import { accountRequest as requestAccount } from './account-actions';
-import { isValidAccountEmail, normalizeAccountEmail } from './student-number';
+import { Disclosure } from '../components/ui/Disclosure';
+import { TeacherInviteDrawer } from './TeacherInviteDrawer';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
 
@@ -30,8 +31,7 @@ export function AccountAdministrationPanel({ uid }: { uid: string }) {
   const [claims, setClaims] = useState<Claim[]>([]);
   const [faculty, setFaculty] = useState<{ id: string }[]>([]);
   const [selfVerified, setSelfVerified] = useState<SelfVerifiedStudent[]>([]);
-  const [selected, setSelected] = useState('');
-  const [email, setEmail] = useState('');
+  const [inviting, setInviting] = useState(false);
   const [reference, setReference] = useState('');
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [confirmRevokeUid, setConfirmRevokeUid] = useState('');
@@ -69,18 +69,20 @@ export function AccountAdministrationPanel({ uid }: { uid: string }) {
           : 'No pending student requests.',
     );
   };
-  const invite = (event: FormEvent) => {
-    event.preventDefault();
-    void run(async () => {
-      setInvitation(null);
-      const result = await accountRequest<Invitation>('faculty-invitations', 'POST', {
-        faculty_id: selected,
-        email: normalizeAccountEmail(email),
-        expires_in_hours: 48,
-      });
-      setInvitation(result);
-      setMessage('Invitation created. Share this code privately with the approved faculty member.');
+  const loadFaculty = useCallback(async () => {
+    setFaculty(await requestAccount<{ id: string }[]>('faculty-records', 'GET', undefined, undefined, uid));
+  }, [uid]);
+  const invite = async (facultyId: string, email: string, hours: number) => {
+    setInvitation(null);
+    const result = await accountRequest<Invitation>('faculty-invitations', 'POST', {
+      faculty_id: facultyId,
+      email,
+      expires_in_hours: hours,
     });
+    setInvitation(result);
+    setInviting(false);
+    setFailure('');
+    setMessage('Invitation created. Share this code privately with the approved faculty member.');
   };
   return (
     <section aria-label="University account management" aria-busy={busy}>
@@ -194,37 +196,21 @@ export function AccountAdministrationPanel({ uid }: { uid: string }) {
           </ul>
         </section>
       )}
-      <form onSubmit={invite}>
-        <h4>Invite a faculty member</h4>
-        <label htmlFor="faculty-record">Approved faculty record</label>
-        <select
-          id="faculty-record"
-          required
-          value={selected}
-          onChange={(e) => setSelected(e.target.value)}
-        >
-          <option value="">Choose a faculty record</option>
-          {faculty.map((record) => (
-            <option key={record.id} value={record.id}>
-              {record.id}
-            </option>
-          ))}
-        </select>
-        <label htmlFor="faculty-email">Approved email</label>
-        <input
-          id="faculty-email"
-          type="email"
-          required
-          maxLength={320}
-          autoCapitalize="none"
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <Button type="submit" disabled={busy || !selected || !isValidAccountEmail(email)}>
-          Create private invitation
+      <section className="account-invite" aria-labelledby="faculty-invite-heading">
+        <h4 id="faculty-invite-heading">Invite a faculty member</h4>
+        <p>Choose an approved faculty record, then send a private Teacher Portal invitation to its approved email.</p>
+        <Button type="button" disabled={busy} onClick={() => setInviting(true)}>
+          Invite a faculty member
         </Button>
-      </form>
+      </section>
+      {inviting && (
+        <TeacherInviteDrawer
+          faculty={faculty}
+          loadFaculty={loadFaculty}
+          onSend={invite}
+          onClose={() => setInviting(false)}
+        />
+      )}
       {invitation && (
         <div>
           <p>
@@ -251,8 +237,7 @@ export function AccountAdministrationPanel({ uid }: { uid: string }) {
           </Button>
         </div>
       )}
-      <details>
-        <summary>Revoke university membership</summary>
+      <Disclosure label="Revoke university membership">
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -285,7 +270,7 @@ export function AccountAdministrationPanel({ uid }: { uid: string }) {
             Revoke university access
           </Button>
         </form>
-      </details>
+      </Disclosure>
     </section>
   );
 }

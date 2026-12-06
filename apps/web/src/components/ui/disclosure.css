@@ -1,0 +1,75 @@
+/* Accessible disclosure: a full-width header button in place of a raw <details> triangle. */
+.disclosure {
+  border: 1px solid var(--border-subtle, #ebe0de);
+  border-radius: var(--radius-control, 10px);
+  background: var(--surface-primary, #fff);
+  min-width: 0;
+}
+.disclosure__toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--ink, #1f1f24);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+.disclosure__toggle:hover {
+  background: var(--brand-crimson-wash, rgb(153 27 46 / 8%));
+}
+.disclosure__toggle:focus-visible {
+  outline: 2px solid var(--focus-ring, #1e40af);
+  outline-offset: 2px;
+  box-shadow: var(--focus-shadow, 0 0 0 3px rgb(30 64 175 / 18%));
+}
+.disclosure__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.disclosure__count {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-crimson-soft, #fdf2f4);
+  color: var(--brand-crimson, #991b2e);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.disclosure__chevron {
+  flex: none;
+  color: var(--ink-muted, #5c5c66);
+}
+.disclosure.is-open > .disclosure__toggle .disclosure__chevron {
+  transform: rotate(180deg);
+}
+.disclosure.is-open > .disclosure__toggle {
+  border-bottom: 1px solid var(--border-subtle, #ebe0de);
+  border-radius: var(--radius-control, 10px) var(--radius-control, 10px) 0 0;
+}
+.disclosure__panel {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  min-width: 0;
+}
+.disclosure__panel[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='paused']) .disclosure__chevron {
+    transition: transform var(--dur-fast, 150ms) var(--ease-out, ease-out);
+  }
+  html:not([data-motion='paused']) .disclosure__toggle {
+    transition: background-color var(--dur-fast, 150ms) var(--ease-out, ease-out);
+  }
+}

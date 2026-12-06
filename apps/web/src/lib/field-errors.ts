@@ -14,7 +14,7 @@ export interface FieldProblem {
   message: string;
 }
 
-const controls = (form: HTMLFormElement) =>
+const controls = (form: HTMLElement) =>
   Array.from(form.querySelectorAll<Control>('input, select, textarea'));
 
 /** The rule a control breaks, or '' when it may be sent. */
@@ -82,6 +82,10 @@ function reveal(form: HTMLFormElement) {
     for (let node = control.closest('details'); node; node = node.parentElement?.closest('details') ?? null)
       node.open = true;
   const first = marked[0];
+  // Disclosure panels and wizard steps open themselves synchronously on this event.
+  if (first)
+    for (let host = first.closest('[data-reveal-host]'); host; host = host.parentElement?.closest('[data-reveal-host]') ?? null)
+      host.dispatchEvent(new CustomEvent('classsync:reveal'));
   if (!first) return;
   first.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
   first.focus({ preventScroll: true });
@@ -102,12 +106,12 @@ export function useFieldErrors() {
     form.current = node;
   }, []);
 
-  /** Marks every invalid field; true when the form may be sent. */
-  const check = useCallback(() => {
+  /** Marks every invalid field (only those inside `scope`, when given); true when valid. */
+  const check = useCallback((scope?: HTMLElement | null) => {
     const node = form.current;
     if (!node) return true;
     let valid = true;
-    for (const control of controls(node)) {
+    for (const control of controls(scope ?? node)) {
       clearField(control);
       const rule = ruleFor(control);
       if (!rule) continue;

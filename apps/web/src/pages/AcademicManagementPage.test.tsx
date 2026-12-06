@@ -563,7 +563,7 @@ describe('persisted academic data management', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Activity type' }), {
       target: { value: 'computer_lab_instruction' },
     });
-    fireEvent.click(screen.getByText('Activity-compatible schedulable rooms · 0 selected'));
+    fireEvent.click(screen.getByRole('button', { name: 'Activity-compatible schedulable rooms 0 selected' }));
     expect(screen.getByRole('checkbox', { name: /PRRC 302/ })).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /PRRC 101/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /PRRC 108/ })).not.toBeInTheDocument();
@@ -701,7 +701,7 @@ describe('persisted academic data management', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Subject name' }), {
       target: { value: 'Entered practice' },
     });
-    fireEvent.click(screen.getByText('Associated programs · 0 selected'));
+    fireEvent.click(screen.getByRole('button', { name: 'Associated programs 0 selected' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'BSIT · Information Technology' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'One 180-minute meeting' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
@@ -767,7 +767,7 @@ describe('persisted academic data management', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Faculty name' }), {
       target: { value: 'Entered instructor' },
     });
-    fireEvent.click(screen.getByText('Eligible teaching subjects · 0 selected'));
+    fireEvent.click(screen.getByRole('button', { name: 'Eligible teaching subjects 0 selected' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'USER-A · Entered subject' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add faculty availability window' }));
     expect(
