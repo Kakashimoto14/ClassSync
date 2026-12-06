@@ -35,7 +35,7 @@ from services.testing.postgres_cluster import cluster, execute, provision  # noq
 TENANT, PROJECT, ADMIN = "cdm", "demo-classsync-issues", "admin-uid"
 TEACHER, OTHER = "teacher-uid", "other-teacher-uid"
 BASE = "/api/v1/timetables/issues"
-PREVIOUS, HEAD = "0029_restrictions_and_period_lifecycle", "0031_late_student_enrollments"
+PREVIOUS, HEAD = "0029_restrictions_and_period_lifecycle", "0032_faculty_identity_provisioning"
 REPORTS = "classsync_scheduling.facility_issue_reports"
 EVENTS = "classsync_scheduling.facility_issue_events"
 TRANSITION = "classsync_scheduling.transition_facility_issue(uuid,integer,text,text,text)"

@@ -1,9 +1,8 @@
-import { Link } from 'react-router-dom';
 import { useCallback, useState } from 'react';
 import { Button } from '../components/ui/Button';
 import { accountRequest as requestAccount } from './account-actions';
 import { Disclosure } from '../components/ui/Disclosure';
-import { TeacherInviteDrawer } from './TeacherInviteDrawer';
+import { AccountWizard, type FacultyRecord, type Invitation, type ProvisionRequest, type ProvisionResult } from './AccountWizard';
 import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
 
@@ -19,17 +18,12 @@ interface SelfVerifiedStudent {
   verification_source: 'cor_self_verified';
   membership_revision: number;
 }
-interface Invitation {
-  id: string;
-  token: string;
-  expires_in_hours: number;
-}
 
 export function AccountAdministrationPanel({ uid }: { uid: string }) {
   const accountRequest = <T,>(path: string, method = 'GET', body?: unknown) =>
     requestAccount<T>(path, method, body, undefined, uid);
   const [claims, setClaims] = useState<Claim[]>([]);
-  const [faculty, setFaculty] = useState<{ id: string }[]>([]);
+  const [faculty, setFaculty] = useState<FacultyRecord[]>([]);
   const [selfVerified, setSelfVerified] = useState<SelfVerifiedStudent[]>([]);
   const [inviting, setInviting] = useState(false);
   const [reference, setReference] = useState('');
@@ -55,7 +49,7 @@ export function AccountAdministrationPanel({ uid }: { uid: string }) {
   const load = async () => {
     const [nextClaims, nextFaculty, nextSelfVerified] = await Promise.all([
       accountRequest<Claim[]>('student-claims'),
-      accountRequest<{ id: string }[]>('faculty-records'),
+      accountRequest<FacultyRecord[]>('faculty-records'),
       accountRequest<SelfVerifiedStudent[]>('self-verified-students'),
     ]);
     setClaims(nextClaims);
@@ -70,7 +64,7 @@ export function AccountAdministrationPanel({ uid }: { uid: string }) {
     );
   };
   const loadFaculty = useCallback(async () => {
-    setFaculty(await requestAccount<{ id: string }[]>('faculty-records', 'GET', undefined, undefined, uid));
+    setFaculty(await requestAccount<FacultyRecord[]>('faculty-records', 'GET', undefined, undefined, uid));
   }, [uid]);
   const invite = async (facultyId: string, email: string, hours: number) => {
     setInvitation(null);
@@ -80,9 +74,17 @@ export function AccountAdministrationPanel({ uid }: { uid: string }) {
       expires_in_hours: hours,
     });
     setInvitation(result);
-    setInviting(false);
     setFailure('');
-    setMessage('Invitation created. Share this code privately with the approved faculty member.');
+    setMessage(`Invitation created for ${email}${result.email_sent ? ' and emailed' : ''}. You can revoke it until it is accepted.`);
+    return result;
+  };
+  const provisionAccount = async (request: ProvisionRequest) => {
+    const result = await accountRequest<ProvisionResult>('accounts/provision', 'POST', request);
+    setFailure('');
+    setMessage(`${request.email} is ready to sign in.`);
+    // Link state changed: the picker reloads it next time.
+    setFaculty([]);
+    return result;
   };
   return (
     <section aria-label="University account management" aria-busy={busy}>
@@ -197,31 +199,27 @@ export function AccountAdministrationPanel({ uid }: { uid: string }) {
         </section>
       )}
       <section className="account-invite" aria-labelledby="faculty-invite-heading">
-        <h4 id="faculty-invite-heading">Invite a faculty member</h4>
-        <p>Choose an approved faculty record, then send a private Teacher Portal invitation to its approved email.</p>
+        <h4 id="faculty-invite-heading">Add a university account</h4>
+        <p>Invite a Teacher by email, or create a Teacher or Administrator account that can sign in at once. No one chooses or sees a password.</p>
         <Button type="button" disabled={busy} onClick={() => setInviting(true)}>
-          Invite a faculty member
+          Add a university account
         </Button>
       </section>
       {inviting && (
-        <TeacherInviteDrawer
+        <AccountWizard
           faculty={faculty}
           loadFaculty={loadFaculty}
-          onSend={invite}
+          onInvite={invite}
+          onProvision={provisionAccount}
           onClose={() => setInviting(false)}
         />
       )}
-      {invitation && (
+      {invitation && !inviting && (
         <div>
           <p>
-            This code expires in {invitation.expires_in_hours} hours and can be accepted once by the
-            approved email account.
+            The last invitation expires in {invitation.expires_in_hours} hours and can be accepted
+            once by the invited email account.
           </p>
-          <p>
-            <Link to="/auth/teacher-invite">Open the invitation sign-in page</Link>
-          </p>
-          <label htmlFor="private-invitation">Private invitation code</label>
-          <input id="private-invitation" readOnly value={invitation.token} />
           <Button
             disabled={busy}
             variant="secondary"

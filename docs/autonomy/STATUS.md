@@ -4994,3 +4994,47 @@ Passed 3/3 locally.
 badge is present: `.tw-class-row` has three grid columns and the badge is a fourth child. Rows with a state now
 use `76px minmax(0, 1fr) auto auto`; a style test pins it. `final-ux-styles` and the Teacher suites: 32/32 passed;
 re-rendered at 1440×900, chevron on the row.
+
+**PR #13 merged** as `d4c076c`. Final `main` Quality run **#138** (47493394413), 5 December 2026, 6 min 21 s, all
+four jobs green: web **1,619** Vitest tests in 150 files, 20 security and 5 artifact tests, main entry
+`/assets/index-Xgjca4EO.js` **97,775 bytes** (soft stop 98,000; limit 101,376); python **1,680** pytest; npm audit
+**0**; pip-audit none; linux-containers passed.
+
+**Phase 4 lock (untracked deliverables, not committed).** Seven `docs/manuscript-assets` screenshots replaced
+(01 CI run page for #138 at 1366×728; 11–14 at 1440×900, 15 Student week at 768×1024, 16 Student home at 390×844;
+stub harness, synthetic data, browser clock fixed at Monday 7 December 2026 09:20 Manila). Manuscript rebuilt with
+`scripts/build_manuscript_docx.py --pdf`: Word refreshed TOC, figures and tables; 125 pages, 40 figures, 76 tables,
+28 screenshots, none missing; PDF text has no `PENDING`, `Error!`, unresolved `{fig:}`/`{tab:}` or stale #125
+numbers (one intended historical mention). Title Page, Chapter 1, §3.4.2, §5.2, §5.7.1 and D.4 rendered and
+inspected. Deck Slide 12 (1,619 / 1,680 / 97.8 KB / 0) and notes synced and rendered without page errors; Slide 10
+notes already carried 31 / 27 / 244. Defense script Slides 10 and 12, Q3 and footer synced to the same figures.
+
+**Faculty identity provisioning, centered wizards and invite link** (branch `feat/centered-wizards-live-invite`,
+base `9dc0a34`, 7 December 2026). Cause of the hosted 409s: the runtime role has no INSERT on
+`classsync_identity.people`/`faculty`, so a saved faculty record never got the identity rows an invitation needs.
+Migration **0032** (head `0032_faculty_identity_provisioning`; 32 migrations, still **27 tables / 244 columns**)
+adds three SECURITY DEFINER functions (`ensure_faculty_identity`, `admin_provision_membership`,
+`faculty_directory`; pinned `search_path`, EXECUTE revoked from PUBLIC, granted to `classsync_app`) and one
+SELECT-only policy `membership_owner_read`, open only to the table owner while `faculty_directory()` holds the
+transaction-local flag `classsync.directory_read`. Gateway: faculty save syncs identity (best effort);
+`POST /api/v1/auth/faculty-invitations` syncs as a fallback (42883 → previous behaviour before 0032), returns a
+one-time `invite_url` (fragment `#invite=`, never logged, `no-store`) and `email_sent`; new admin-only
+`POST /api/v1/auth/accounts/provision` (verified email, 10-minute sign-in, per-UID and per-IP limits, strict
+contract, discarded random password, Firebase find-or-create, revision +1 with audit). Notification:
+`/internal/v1/faculty-invitation-email` (same-origin fragment link only). Web: both wizards are a centered
+720 px / 88vh modal (full screen ≤639 px), `CODE · ACR` subject labels, Employee / HR ID help and duplicate
+message, Copy invite link, two-step University Account wizard, invite code prefilled from the link.
+Found and fixed in the rendered pass: on the step before the last, **Next also submitted the form** (React
+reused the button and switched it to `type="submit"` before the browser's default action); Next and Save are
+now distinct elements in both wizards, pinned by tests.
+Evidence: `npm run typecheck` and `lint` clean; `test:web` **151 files / 1,637 tests** passed (before the
+key fix; wizard and onboarding files re-run after it, 16/16 and 12/12); CI-equivalent main entry
+**97,917 B** (local `npm run build` 98,066 B with the local env); rendered at 1440×900 and 390×844 (stub
+harness, removed): modal 720×792 and full screen 390×844, no horizontal overflow, 44 px footer buttons.
+Python full run (22 min): 1,712 passed, 7 failed → owner-read regression fixed by the flag gate (54/54 in the
+affected suites after it), one order-dependent log test fixed; `seed_all_programs` determinism fails alone on
+this machine (polish wall clock 1.0 s; solver untouched); two `docs/manuscript` parity tests and the database
+documentation head/policy test need the generated references regenerated (owner decision; not touched);
+the manuscript secret scan fails locally only on untracked binary files. Ruff clean on tracked and new files;
+scheduling contract parity in sync. 0032 one-liner (RUNBOOK §0b) dry-run on a throwaway cluster from 0031:
+8/8 `True`. Untracked owner files not staged. Not done here: Neon apply, Render deploy, merge.

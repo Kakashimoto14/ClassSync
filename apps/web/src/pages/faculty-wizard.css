@@ -1,4 +1,4 @@
-/* Faculty wizard drawer: sticky step bar, compact steps, no long single scroll. */
+/* Faculty and Account wizards: sticky step bar, compact steps, one scroll region. */
 .faculty-wizard {
   display: grid;
   gap: 16px;
@@ -100,10 +100,12 @@
 .faculty-wizard__step-title:focus {
   outline: none;
 }
+/* `start`: an error under one field never pushes its neighbour's input down. */
 .faculty-wizard__pair,
 .faculty-wizard__workload {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 12px;
 }
 .faculty-wizard__workload {
@@ -111,8 +113,15 @@
 }
 .faculty-wizard label {
   display: grid;
+  align-content: start;
   gap: 6px;
   min-width: 0;
+}
+.faculty-wizard__help {
+  margin: 0;
+  color: var(--ink-muted, #5c5c66);
+  font-size: 0.8125rem;
+  font-weight: 400;
 }
 .faculty-wizard label.academic-checkbox {
   display: flex;
@@ -367,11 +376,68 @@
 .faculty-wizard__invite-code input {
   font-family: var(--font-mono, monospace);
 }
+/* One-time invite link: status line, then a copy action that wraps under it on phones. */
+.invite-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle, #ebe0de);
+  border-radius: var(--radius-control, 10px);
+  background: var(--surface-subtle, #f6f3f3);
+}
+.invite-link p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+.invite-link .copy-value {
+  min-height: 44px;
+}
+.faculty-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+}
+.faculty-pick__id {
+  color: var(--ink-muted, #5c5c66);
+  font-size: 0.8125rem;
+}
+.faculty-pick__linked {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface-subtle, #f6f3f3);
+  color: var(--ink-muted, #5c5c66);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.account-wizard__notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--brand-crimson, #991b2e);
+  background: var(--brand-crimson-soft, #fdf2f4);
+  font-size: 0.875rem;
+}
+.account-wizard__choices {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.account-wizard__choices legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 700;
+}
 
-@media (max-width: 599px) {
+@media (max-width: 639px) {
   .faculty-wizard__nav {
+    top: -16px;
+    margin: -16px -16px 0;
     padding: 8px 12px;
-    margin-inline: -20px;
   }
   .faculty-wizard__tab {
     flex-direction: column;

@@ -151,4 +151,9 @@ def provision(cluster):
         execute(db, "GRANT SELECT ON ALL TABLES IN SCHEMA classsync_scheduling TO runtime")
         execute(db, "GRANT SELECT,INSERT,UPDATE,DELETE ON ALL TABLES IN SCHEMA "
                     "classsync_academic TO runtime")
+        # As migration 0032 grants `classsync_app`: functions only, no identity table writes.
+        for signature in ("ensure_faculty_identity(text)",
+                          "admin_provision_membership(text,text,text,text)",
+                          "faculty_directory()"):
+            execute(db, f"GRANT EXECUTE ON FUNCTION classsync_identity.{signature} TO runtime")
     return SimpleNamespace(engine=engine, engines=engines)

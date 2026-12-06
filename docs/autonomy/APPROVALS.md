@@ -606,3 +606,16 @@ a lockfile-only `minimatch` patch bump to keep `npm audit --audit-level=low` at 
 entry "`<= 98,000 B`", no unnecessary packages, `NFR-06` intact, server-side RBAC untouched, and
 `defense-kit/`, `docs/manuscript/ClassSync_Final_Manuscript.docx`, `docs/manuscript/ClassSync_Final_Manuscript.pdf`,
 `scripts/build_manuscript_docx.py` and `var/` never staged. No deployment or live service call.
+
+## 7 December 2026 — Faculty identity provisioning (migration 0032), centered wizards and invite link, PR #15
+
+Owner instruction in this session, quoted: "Go with **Option 1 + UI** (Migration `0032` + centered modals & UI
+fixes in one branch)", "create the new branch `feat/centered-wizards-live-invite` from `origin/main`", "Migration
+`0032` (Functions ONLY — zero new tables, zero new columns)", "`SET search_path = pg_catalog, classsync_identity,
+classsync_academic`, `REVOKE ALL FROM PUBLIC`, and `GRANT EXECUTE ... TO classsync_app`", "expose the one-time
+full redemption link cleanly in the API response (never logged)", "Keep main entry bundle **≤ 98,000 B**", "zero
+new npm packages", "Open PR #15, wait for all CI checks to pass green, and give me the exact 1-line command to
+apply Migration `0032` to Neon". Scope: three SECURITY DEFINER functions plus one owner-only SELECT policy on
+`memberships` (disclosed to the owner; no table or column), gateway invite/provision routes, notification
+invitation email, both wizards, tests, runbook §0b. Untracked local files are never staged. Not authorized here:
+applying 0032 to Neon, deploying Render, merging PR #15 — all owner actions.

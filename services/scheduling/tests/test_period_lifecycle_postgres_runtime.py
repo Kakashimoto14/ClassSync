@@ -38,7 +38,7 @@ from services.scheduling.app.postgres_publication_repository import PostgresPubl
 from services.testing.postgres_cluster import cluster, execute, provision  # noqa: F401
 
 TENANT, PROJECT, ADMIN = "cdm", "demo-classsync-lifecycle", "admin-uid"
-HEAD = "0031_late_student_enrollments"
+HEAD = "0032_faculty_identity_provisioning"
 
 
 @pytest.fixture(scope="module")

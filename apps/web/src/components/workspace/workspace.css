@@ -1263,3 +1263,58 @@ a.ws-metrics__cell:hover {
   border: 0;
   box-shadow: none;
 }
+
+/* ---------- Centred wizard dialog (Faculty and Account wizards) ---------- */
+/* One scroll region (the body) between a fixed header and a sticky footer. */
+.wizard-modal-overlay .modal {
+  max-width: 720px;
+  max-height: 88vh;
+  overflow: hidden;
+  border-radius: var(--radius-card, 16px);
+}
+.wizard-modal-overlay .dialog-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wizard-modal-overlay .modal {
+    animation: wizard-modal-in var(--dur-med, 180ms) var(--ease-out, ease-out);
+  }
+}
+@keyframes wizard-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+/* Phones: a plain full-screen form with 16px gutters and 44px targets. */
+@media (max-width: 639px) {
+  .wizard-modal-overlay {
+    align-items: stretch;
+    padding: 0;
+  }
+  .wizard-modal-overlay .modal {
+    max-width: none;
+    max-height: none;
+    height: 100%;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+  }
+  .wizard-modal-overlay .modal header {
+    padding: 12px 16px;
+  }
+  .wizard-modal-overlay .slide-over__body {
+    padding: 16px;
+  }
+  .wizard-modal-overlay .slide-over__footer {
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  }
+  .wizard-modal-overlay .slide-over__footer .button {
+    flex: 1 1 140px;
+    min-height: 44px;
+  }
+}

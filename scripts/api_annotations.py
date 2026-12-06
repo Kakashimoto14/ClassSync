@@ -43,8 +43,9 @@ GATEWAY = {
     "POST /api/v1/auth/complete-student-onboarding": ("Verified e-mail; recent sign-in; Turnstile; IP rate limit", "Set the student portal password", "", "`{data}`"),
     "POST /api/v1/auth/student-password-login": (BOT, "Student number and password sign-in", "", "`{data: {custom_token}}`; 401"),
     "GET /api/v1/auth/self-verified-students": (ACCOUNT_ADMIN, "Students verified from a registration form", "", "`{data: [student]}`"),
-    "GET /api/v1/auth/faculty-records": (ACCOUNT_ADMIN, "Faculty record ids for invitations", "", "`{data: [{id}]}`"),
-    "POST /api/v1/auth/faculty-invitations": (ACCOUNT_ADMIN, "Invite a faculty account", "", "201 `{data: {id, token, ...}}`"),
+    "GET /api/v1/auth/faculty-records": (ACCOUNT_ADMIN, "Faculty records for invitations, unlinked first", "", "`{data: [{id, display_name, has_active_account}]}`"),
+    "POST /api/v1/auth/faculty-invitations": (ACCOUNT_ADMIN, "Invite a faculty account and e-mail the link", "", "201 `{data: {id, token, invite_url, email_sent, ...}}`; 409"),
+    "POST /api/v1/auth/accounts/provision": (ACCOUNT_ADMIN + "; IP rate limit", "Create or extend a Teacher or Administrator account", "", "201 `{data: AccountProvisionResult}`; 403, 409"),
     "POST /api/v1/auth/faculty-invitations/accept": (VERIFIED, "Accept an invitation", "", "`{data}`; 403, 409"),
     "DELETE /api/v1/auth/faculty-invitations/{invitation_id}": (ACCOUNT_ADMIN, "Revoke an unused invitation", "", "`{data}`"),
     "PATCH /api/v1/auth/memberships/{uid}/revoke": (ACCOUNT_ADMIN, "Revoke university access", "", "`{data}`; 409"),
@@ -206,6 +207,7 @@ NOTIFICATION = {
     "POST /internal/v1/email-action": (SERVICE, "Send verify-e-mail or reset link", "", "202"),
     "POST /internal/v1/password-reset-email": (SERVICE, "Send a password-reset message", "", "202"),
     "POST /internal/v1/request-decision-email": (SERVICE, "Send a room-request decision", "", "202"),
+    "POST /internal/v1/faculty-invitation-email": (SERVICE, "Send a Teacher Portal invitation", "", "202"),
 }
 
 SERVICES = {

@@ -1,6 +1,117 @@
 {
   "components": {
     "schemas": {
+      "AccountProvisionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "faculty_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Faculty Id"
+          },
+          "role": {
+            "enum": [
+              "teacher",
+              "administrator"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "send_setup_email": {
+            "default": true,
+            "title": "Send Setup Email",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "role",
+          "email",
+          "display_name"
+        ],
+        "title": "AccountProvisionRequest",
+        "type": "object"
+      },
+      "AccountProvisionResult": {
+        "properties": {
+          "account_existed": {
+            "description": "The sign-in account already existed",
+            "title": "Account Existed",
+            "type": "boolean"
+          },
+          "email_sent": {
+            "description": "The mail service confirmed the setup email",
+            "title": "Email Sent",
+            "type": "boolean"
+          },
+          "faculty_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Faculty Id"
+          },
+          "membership_changed": {
+            "description": "False when the account already had this role (nothing written)",
+            "title": "Membership Changed",
+            "type": "boolean"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "roles": {
+            "items": {
+              "enum": [
+                "student",
+                "teacher",
+                "administrator"
+              ],
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "uid": {
+            "title": "Uid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uid",
+          "roles",
+          "revision",
+          "account_existed",
+          "membership_changed",
+          "email_sent"
+        ],
+        "title": "AccountProvisionResult",
+        "type": "object"
+      },
       "AdvisoryInput": {
         "additionalProperties": false,
         "properties": {
@@ -1708,6 +1819,72 @@
           }
         },
         "summary": "Sandbox Academic Write"
+      }
+    },
+    "/api/v1/auth/accounts/provision": {
+      "post": {
+        "operationId": "provision_account_api_v1_auth_accounts_provision_post",
+        "parameters": [
+          {
+            "description": "Select a granted workspace; verified by the server.",
+            "in": "header",
+            "name": "X-ClassSync-Role",
+            "required": false,
+            "schema": {
+              "enum": [
+                "student",
+                "teacher",
+                "administrator"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountProvisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/AccountProvisionResult"
+                  },
+                  "title": "Response Provision Account Api V1 Auth Accounts Provision Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "FirebaseBearer": []
+          }
+        ],
+        "summary": "Provision Account",
+        "tags": [
+          "Account onboarding"
+        ]
       }
     },
     "/api/v1/auth/complete-student-onboarding": {

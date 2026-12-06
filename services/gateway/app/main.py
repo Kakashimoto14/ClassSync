@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 
 import httpx
 from classync_contracts.cloud_run import service_headers
+from classync_contracts.identity import VerifiedPrincipal
 from classync_contracts.models import HealthResponse, UserRole
 from classync_contracts.request_authorization import install_identity_errors, request_identity
 from classync_contracts.scheduling_security import (
@@ -611,9 +612,34 @@ async def sandbox_academic_write(period_id: UUID, kind: str, record_id: str, req
     return await academic_proxy(academic_record_path(period_id, kind, record_id), request, True)
 
 
+async def sync_faculty_identity(request: Request, record_id: str) -> None:
+    """After a faculty save, create its identity rows so it can be invited at once.
+
+    Best effort: the record is already saved, and the invitation path syncs again.
+    """
+    repository = getattr(request.app.state, "onboarding_repository", None)
+    uid = (getattr(request.state, "verified_claims", None) or {}).get("uid")
+    if not uid or not hasattr(repository, "ensure_faculty_identity"):
+        return
+    try:
+        await run_in_threadpool(
+            repository.ensure_faculty_identity, VerifiedPrincipal(uid=uid), record_id
+        )
+    except Exception as error:
+        logger.warning(
+            "faculty_identity_sync_failed",
+            extra={"failure_type": type(error).__name__, "request_id": request.state.request_id},
+        )
+
+
 @app.put("/api/v1/academic/periods/{period_id}/records/{kind}/{record_id}")
 async def academic_write(period_id: UUID, kind: str, record_id: str, request: Request):
-    return await academic_proxy(academic_record_path(period_id, kind, record_id), request, False)
+    response = await academic_proxy(
+        academic_record_path(period_id, kind, record_id), request, False
+    )
+    if kind == "faculty" and response.status_code == 200:
+        await sync_faculty_identity(request, record_id)
+    return response
 
 
 # The Academic service refuses referenced, stale or archived records and re-checks the role.

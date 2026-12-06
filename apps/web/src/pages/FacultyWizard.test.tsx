@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -75,7 +77,7 @@ describe('FacultyWizard', () => {
     expect(tab(3)).toBeDisabled();
     expect(tab(1)).toHaveAttribute('aria-current', 'step');
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    const name = screen.getByRole('textbox', { name: /Faculty name/ });
+    const name = screen.getByRole('textbox', { name: /^Faculty name/ });
     expect(step(1)).toBeVisible();
     expect(name).toHaveAttribute('aria-invalid', 'true');
     expect(name).toHaveFocus();
@@ -85,7 +87,7 @@ describe('FacultyWizard', () => {
     expect(step(2)).toHaveFocus();
     expect(tab(3)).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByRole('textbox', { name: /Faculty name/ })).toHaveValue('New instructor');
+    expect(screen.getByRole('textbox', { name: /^Faculty name/ })).toHaveValue('New instructor');
   });
 
   it('searches subjects by code or title, filters by program and selects only the shown subjects', () => {
@@ -97,20 +99,20 @@ describe('FacultyWizard', () => {
     const search = within(picker).getByLabelText('Search subjects by code or title');
     expect(shown()).toHaveLength(3);
     fireEvent.change(search, { target: { value: 'network' } });
-    expect(shown()).toEqual(['ITE 210 · Networking Fundamentals']);
+    expect(shown()).toEqual(['ITE 210 · BSIT — Networking Fundamentals']);
     fireEvent.change(search, { target: { value: 'ite 1' } });
-    expect(shown()).toEqual(['ITE 101 · Computer Programming']);
+    expect(shown()).toEqual(['ITE 101 · BSIT — Computer Programming']);
     fireEvent.change(search, { target: { value: '' } });
     const programs = within(picker).getByRole('group', { name: 'Filter subjects by program' });
     fireEvent.click(within(programs).getByText('BSIT'));
     expect(within(programs).getByText('BSIT')).toHaveAttribute('aria-pressed', 'true');
-    expect(shown()).toEqual(['ITE 210 · Networking Fundamentals', 'ITE 101 · Computer Programming']);
+    expect(shown()).toEqual(['ITE 210 · BSIT — Networking Fundamentals', 'ITE 101 · BSIT — Computer Programming']);
     fireEvent.click(within(picker).getByText('Select shown'));
     expect(toggle).toHaveAccessibleName('Eligible teaching subjects 2 selected');
-    expect(within(picker).getByLabelText('ITE 210 · Networking Fundamentals')).toBeChecked();
+    expect(within(picker).getByLabelText('ITE 210 · BSIT — Networking Fundamentals')).toBeChecked();
     fireEvent.click(within(programs).getByText('All'));
-    expect(within(picker).getByLabelText('EDU 120 · Facilitating Learning')).not.toBeChecked();
-    fireEvent.click(within(picker).getByLabelText('Remove ITE 101'));
+    expect(within(picker).getByLabelText('EDU 120 · BSED — Facilitating Learning')).not.toBeChecked();
+    fireEvent.click(within(picker).getByLabelText('Remove ITE 101 · BSIT'));
     expect(toggle).toHaveAccessibleName('Eligible teaching subjects 1 selected');
     fireEvent.click(within(picker).getByText('Clear'));
     expect(toggle).toHaveAccessibleName('Eligible teaching subjects 0 selected');
@@ -147,7 +149,7 @@ describe('FacultyWizard', () => {
 
   it('blocks Next on an invalid window, focuses it, and saves the exact windows entered', async () => {
     const { onSaved } = wizard();
-    fireEvent.change(screen.getByLabelText(/Faculty name/), { target: { value: 'New instructor' } });
+    fireEvent.change(screen.getByRole('textbox', { name: /^Faculty name/ }), { target: { value: 'New instructor' } });
     fireEvent.click(screen.getByText('Next'));
     const builder = screen.getByRole('group', { name: 'Faculty availability' });
     expect(within(builder).getByText('No windows supplied.')).toBeInTheDocument();
@@ -162,9 +164,15 @@ describe('FacultyWizard', () => {
     expect(step(2)).toBeVisible();
     expect(within(builder).getByLabelText('Wednesday start')).toHaveFocus();
     fireEvent.change(within(builder).getByLabelText('Wednesday end'), { target: { value: '660' } });
-    fireEvent.change(screen.getByLabelText(/Maximum weekly teaching minutes/), { target: { value: '360' } });
-    fireEvent.click(screen.getByText('Next'));
+    fireEvent.change(screen.getByLabelText(/Max weekly mins/), { target: { value: '360' } });
+    const toLastStep = screen.getByRole('button', { name: 'Next' });
+    fireEvent.click(toLastStep);
     expect(step(3)).toBeVisible();
+    // A browser runs a click's default action after React re-renders: had Next become the
+    // submit button in place, the click that reached step 3 would also save the record.
+    expect(screen.getByRole('button', { name: 'Save record' })).not.toBe(toLastStep);
+    expect(toLastStep).not.toBeInTheDocument();
+    expect(api.saveAcademicRecord).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('Save record'));
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(withFaculty));
     const sent = vi.mocked(api.saveAcademicRecord).mock.calls[0];
@@ -190,7 +198,7 @@ describe('FacultyWizard', () => {
     fireEvent.click(tab(2));
     expect(screen.getByRole('combobox', { name: 'Monday start' })).toHaveValue('480');
     fireEvent.click(tab(1));
-    expect(screen.getByRole('textbox', { name: /Faculty name/ })).toHaveValue('Entered instructor');
+    expect(screen.getByRole('textbox', { name: /^Faculty name/ })).toHaveValue('Entered instructor');
     expect(screen.getByRole('button', { name: 'Eligible teaching subjects 1 selected' })).toBeInTheDocument();
   });
 
@@ -219,16 +227,20 @@ describe('FacultyWizard', () => {
 
   it('jumps to the step holding a field the server rejects and focuses it', async () => {
     vi.mocked(api.saveAcademicRecord).mockRejectedValueOnce(Object.assign(
-      new Error('A faculty record with this institutional identifier already exists in this period. Edit that record instead.'),
+      new Error('This Employee / HR ID is already assigned to another faculty record in this period. Leave it blank or enter a unique ID.'),
       { status: 409 },
     ));
     wizard({ existing, snapshot: withFaculty });
+    fireEvent.change(screen.getByRole('textbox', { name: /Employee \/ HR ID/ }), { target: { value: 'CDM-FAC-014' } });
     fireEvent.click(tab(3));
     fireEvent.click(screen.getByRole('button', { name: 'Save record' }));
-    const identifier = await screen.findByRole('textbox', { name: /Institutional faculty identifier/ });
+    const identifier = await screen.findByRole('textbox', { name: /Employee \/ HR ID/ });
     await waitFor(() => expect(identifier).toHaveFocus());
     expect(step(1)).toBeVisible();
     expect(identifier).toHaveAttribute('aria-invalid', 'true');
+    expect(identifier).toHaveAccessibleDescription(
+      expect.stringContaining("Employee / HR ID 'CDM-FAC-014' is already assigned to another faculty record in this period. Leave it blank or enter a unique ID."),
+    );
 
     vi.mocked(api.saveAcademicRecord).mockRejectedValueOnce(Object.assign(
       new Error('body.record.availability.0.end: Value error, window end must follow start'),
@@ -242,17 +254,25 @@ describe('FacultyWizard', () => {
   });
 
   it('sends the Teacher Portal invitation after the save and keeps the record when it is refused', async () => {
-    account.request.mockResolvedValueOnce({ id: 'inv-1', token: 'private-token', expires_in_hours: 48 });
+    account.request.mockResolvedValueOnce({
+      id: 'inv-1', token: 'private-token', expires_in_hours: 48, email_sent: true,
+      invite_url: 'https://classsync.example.edu/auth/teacher-invite#invite=private-token',
+    });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     const { onSaved } = wizard({ existing, snapshot: withFaculty, teacherInvites: true });
     fireEvent.click(tab(3));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Also send Teacher Portal invitation after saving' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Also invite to Teacher Portal after saving' }));
     fireEvent.change(screen.getByRole('textbox', { name: /Teacher email/ }), { target: { value: 'not-an-email' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save record' }));
     expect(screen.getByRole('textbox', { name: /Teacher email/ })).toHaveAttribute('aria-invalid', 'true');
     expect(api.saveAcademicRecord).not.toHaveBeenCalled();
     fireEvent.change(screen.getByRole('textbox', { name: /Teacher email/ }), { target: { value: ' Teacher@Example.edu ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save record' }));
-    expect(await screen.findByRole('textbox', { name: 'Private invitation code' })).toHaveValue('private-token');
+    expect(await screen.findByText(/Invitation emailed to teacher@example.edu\./)).toBeInTheDocument();
+    expect(screen.queryByText('private-token')).not.toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Copy invite link' })));
+    expect(writeText).toHaveBeenCalledWith('https://classsync.example.edu/auth/teacher-invite#invite=private-token');
     expect(account.request).toHaveBeenCalledWith('faculty-invitations', 'POST', { faculty_id: 'faculty-1', email: 'teacher@example.edu', expires_in_hours: 48 });
     expect(api.saveAcademicRecord).toHaveBeenCalledTimes(1);
     expect(onSaved).not.toHaveBeenCalled();
@@ -264,49 +284,155 @@ describe('FacultyWizard', () => {
     account.request.mockRejectedValueOnce(Object.assign(new Error('Sign in again before managing university accounts'), { status: 403 }));
     const { onSaved } = wizard({ existing, snapshot: withFaculty, teacherInvites: true });
     fireEvent.click(tab(3));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Also send Teacher Portal invitation after saving' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Also invite to Teacher Portal after saving' }));
     fireEvent.change(screen.getByRole('textbox', { name: /Teacher email/ }), { target: { value: 'teacher@example.edu' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save record' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('sign-in within the last 10 minutes');
     expect(screen.getByText('Faculty record saved.')).toBeInTheDocument();
-    account.request.mockResolvedValueOnce({ id: 'inv-2', token: 'second-token', expires_in_hours: 48 });
+    account.request.mockResolvedValueOnce({ id: 'inv-2', token: 'second-token', expires_in_hours: 48, email_sent: false });
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Retry invitation' })));
-    expect(await screen.findByRole('textbox', { name: 'Private invitation code' })).toHaveValue('second-token');
+    expect(await screen.findByText(/the email was not confirmed\. Share the link below privately/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copy invite link' })).toBeInTheDocument();
     expect(api.saveAcademicRecord).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onSaved).toHaveBeenCalledWith(withFaculty);
   });
 });
 
-describe('Teacher invitation drawer', () => {
-  it('selects a searched faculty record, then sends the invitation with the chosen expiry', async () => {
+describe('Faculty wizard layout', () => {
+  it('opens as a centred dialog with one scroll region and a sticky footer', () => {
+    wizard();
+    const dialog = screen.getByRole('dialog', { name: 'New faculty member' });
+    expect(dialog).toHaveClass('modal');
+    expect(dialog.parentElement).toHaveClass('wizard-modal-overlay');
+    expect(dialog.querySelectorAll('.slide-over__body')).toHaveLength(1);
+    expect(dialog.querySelector('.slide-over__footer')).toBeInTheDocument();
+  });
+
+  it('names the program on every subject row and chip so shared codes never look duplicated', () => {
+    const shared: AcademicSnapshot = {
+      period,
+      records: [
+        snapshot.records[0],
+        snapshot.records[1],
+        { ...meta, record: { kind: 'subjects', id: 'pe-it', code: 'PAHFIT1', name: 'Movement Competency Training', required_weekly_minutes: 120, patterns: [{ id: 'one', durations: [120] }], program_ids: ['bsit'] } },
+        { ...meta, record: { kind: 'subjects', id: 'pe-ed', code: 'PAHFIT1', name: 'Movement Competency Training', required_weekly_minutes: 120, patterns: [{ id: 'one', durations: [120] }], program_ids: ['bsed'] } },
+      ],
+    };
+    wizard({ snapshot: shared });
+    fireEvent.click(screen.getByLabelText('PAHFIT1 · BSIT — Movement Competency Training'));
+    fireEvent.click(screen.getByLabelText('PAHFIT1 · BSED — Movement Competency Training'));
+    const chips = screen.getByRole('list', { name: 'Selected subjects' });
+    expect(Array.from(chips.querySelectorAll('button'), (b) => b.textContent)).toEqual(['PAHFIT1 · BSIT', 'PAHFIT1 · BSED']);
+    fireEvent.click(within(chips).getByRole('button', { name: 'Remove PAHFIT1 · BSED' }));
+    expect(screen.getByLabelText('PAHFIT1 · BSIT — Movement Competency Training')).toBeChecked();
+    expect(screen.getByLabelText('PAHFIT1 · BSED — Movement Competency Training')).not.toBeChecked();
+  });
+
+  it('labels the HR ID plainly and keeps paired fields top-aligned when one shows an error', () => {
+    wizard();
+    expect(screen.getByRole('textbox', { name: /Employee \/ HR ID/ })).toHaveAccessibleDescription(
+      'Must be unique per teacher (e.g., CDM-FAC-014). Put titles like LPT or MIT in Faculty name.',
+    );
+    const css = readFileSync(resolve(__dirname, 'faculty-wizard.css'), 'utf8').replace(/\r/g, '');
+    expect(css).toMatch(/\.faculty-wizard__pair,\n\.faculty-wizard__workload \{[^}]*align-items: start;/);
+    expect(css).toMatch(/\.faculty-wizard label \{[^}]*align-content: start;/);
+    const workspace = readFileSync(resolve(__dirname, '../components/workspace/workspace.css'), 'utf8').replace(/\r/g, '');
+    expect(workspace).toMatch(/\.wizard-modal-overlay \.modal \{\n {2}max-width: 720px;\n {2}max-height: 88vh;/);
+    expect(workspace).toMatch(/@media \(max-width: 639px\) \{\n {2}\.wizard-modal-overlay \{/);
+  });
+});
+
+describe('University account wizard', () => {
+  const panel = () => render(<MemoryRouter><AccountAdministrationPanel uid="admin-uid" /></MemoryRouter>);
+  const faculty = [
+    { id: 'fac-beta', display_name: 'Beta, Bea', has_active_account: false },
+    { id: 'fac-alpha', display_name: 'Alpha, Al', has_active_account: true },
+  ];
+
+  it('invites a Teacher by name, skips linked records and offers a one-time copy link', async () => {
     account.request.mockImplementation(async (path: string) => {
-      if (path === 'faculty-records') return [{ id: 'fac-alpha' }, { id: 'fac-beta' }];
-      if (path === 'faculty-invitations') return { id: 'inv-9', token: 'code-9', expires_in_hours: 72 };
+      if (path === 'faculty-records') return faculty;
+      if (path === 'faculty-invitations') return { id: 'inv-9', token: 'code-9', expires_in_hours: 72, email_sent: true, invite_url: 'https://x.test/auth/teacher-invite#invite=code-9' };
       return [];
     });
-    render(<MemoryRouter><AccountAdministrationPanel uid="admin-uid" /></MemoryRouter>);
-    expect(document.querySelector('details, summary')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Invite a faculty member' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Invite a faculty member' });
-    expect(within(dialog).getByText(/Administrator accounts are provisioned through the secure server CLI/)).toBeInTheDocument();
-    await within(dialog).findByRole('radio', { name: 'fac-alpha' });
+    panel();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a university account' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a university account' });
+    expect(dialog).toHaveClass('modal');
+    const beta = await within(dialog).findByRole('radio', { name: /Beta, Bea/ });
+    expect(within(dialog).getByRole('radio', { name: /Alpha, Al/ })).toBeDisabled();
+    expect(within(dialog).getByText('Has account')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Next' })).toBeDisabled();
-    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search faculty records' }), { target: { value: 'beta' } });
-    expect(within(dialog).queryByRole('radio', { name: 'fac-alpha' })).not.toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('radio', { name: 'fac-beta' }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    fireEvent.change(within(dialog).getByRole('searchbox', { name: 'Search faculty' }), { target: { value: 'bea' } });
+    expect(within(dialog).queryByRole('radio', { name: /Alpha/ })).not.toBeInTheDocument();
+    fireEvent.click(beta);
+    const next = within(dialog).getByRole('button', { name: 'Next' });
+    fireEvent.click(next);
     expect(within(dialog).getByRole('heading', { name: /Step 2 of 2/ })).toHaveFocus();
+    expect(next).not.toBeInTheDocument(); // a new submit button, so Next cannot also submit
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
     expect(within(dialog).getByText('Enter a valid email address.')).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByLabelText('Approved email'), { target: { value: 'Beta@Example.edu' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Email address' }), { target: { value: 'Beta@Example.edu' } });
     fireEvent.change(within(dialog).getByLabelText('Invitation expires after'), { target: { value: '72' } });
-    expect(within(dialog).getByText('beta@example.edu')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
     await waitFor(() => expect(account.request).toHaveBeenCalledWith(
       'faculty-invitations', 'POST', { faculty_id: 'fac-beta', email: 'beta@example.edu', expires_in_hours: 72 }, undefined, 'admin-uid',
     ));
-    expect(await screen.findByLabelText('Private invitation code')).toHaveValue('code-9');
+    expect(await within(dialog).findByText(/Invitation emailed to beta@example.edu\./)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Copy invite link' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Invitation created' })).toHaveFocus();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Revoke invitation' })).toBeInTheDocument();
+  });
+
+  it('creates a Teacher account now, prefilled from the faculty record, with no password', async () => {
+    account.request.mockImplementation(async (path: string) => {
+      if (path === 'faculty-records') return faculty;
+      if (path === 'accounts/provision') return { uid: 'u1', roles: ['teacher'], revision: 1, faculty_id: 'fac-beta', account_existed: false, membership_changed: true, email_sent: true };
+      return [];
+    });
+    panel();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a university account' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a university account' });
+    fireEvent.click(within(dialog).getByRole('radio', { name: /Create the account now/ }));
+    fireEvent.click(await within(dialog).findByRole('radio', { name: /Beta, Bea/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    expect(within(dialog).getByRole('textbox', { name: 'Display name' })).toHaveValue('Beta, Bea');
+    expect(within(dialog).queryByLabelText(/password/i, { selector: 'input:not([type="checkbox"])' })).not.toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Email address' }), { target: { value: 'bea@example.edu' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(account.request).toHaveBeenCalledWith('accounts/provision', 'POST', {
+      role: 'teacher', email: 'bea@example.edu', display_name: 'Beta, Bea', faculty_id: 'fac-beta', send_setup_email: true,
+    }, undefined, 'admin-uid'));
+    expect(await within(dialog).findByText(/bea@example.edu now has Teacher access/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/A password-setup link was emailed/)).toBeInTheDocument();
+  });
+
+  it('creates an Administrator after the audit notice and explains a stale sign-in', async () => {
+    account.request.mockImplementation(async (path: string) => {
+      if (path === 'faculty-records') return faculty;
+      if (path === 'accounts/provision') throw Object.assign(new Error('Sign in again before managing university accounts'), { status: 403 });
+      return [];
+    });
+    panel();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a university account' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add a university account' });
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Administrator' }));
+    expect(within(dialog).getByText(/recorded in the membership audit log/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('searchbox')).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create account' }));
+    expect(within(dialog).getByText("Enter the person's name.")).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Email address' }), { target: { value: 'registrar@example.edu' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Display name' }), { target: { value: 'Registrar Office' } });
+    fireEvent.click(within(dialog).getByLabelText(/Email a password-setup link/));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create account' }));
+    await waitFor(() => expect(account.request).toHaveBeenCalledWith('accounts/provision', 'POST', {
+      role: 'administrator', email: 'registrar@example.edu', display_name: 'Registrar Office', send_setup_email: false,
+    }, undefined, 'admin-uid'));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('sign-in within the last 10 minutes');
+    expect(within(dialog).getByRole('button', { name: 'Create account' })).toBeEnabled();
   });
 });
