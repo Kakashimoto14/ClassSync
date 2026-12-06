@@ -134,6 +134,8 @@ export function InstitutionalEntrance() {
               ? '/auth/signup'
               : '/auth/login',
           search: invited ? '?returnTo=%2Fauth%2Fteacher-invite' : search,
+          // A Teacher invite link's code rides in the fragment (never sent to a server).
+          hash: location.hash,
         }}
       />
     );
@@ -144,11 +146,13 @@ export function InstitutionalEntrance() {
         to={{
           pathname: verifyPath,
           search: invited ? '?returnTo=%2Fauth%2Fteacher-invite' : search,
+          // A Teacher invite link's code rides in the fragment (never sent to a server).
+          hash: location.hash,
         }}
       />
     );
   if (state.status === 'denied' && path !== onboardingPath && path !== invitePath)
-    return <Navigate replace to={{ pathname: invited ? invitePath : onboardingPath, search }} />;
+    return <Navigate replace to={{ pathname: invited ? invitePath : onboardingPath, search, hash: location.hash }} />;
   if (state.status === 'role-required' && path !== accountPath)
     return <Navigate replace to={{ pathname: accountPath, search }} />;
 

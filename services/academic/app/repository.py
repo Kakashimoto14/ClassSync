@@ -59,8 +59,8 @@ class AcademicRepository:
                 raise AcademicError(
                     409,
                     "faculty_identity_duplicate",
-                    "A faculty record with this institutional identifier already "
-                    "exists in this period. Edit that record instead.",
+                    "This Employee / HR ID is already assigned to another faculty record "
+                    "in this period. Leave it blank or enter a unique ID.",
                 ) from error
             raise AcademicError(
                 409,

@@ -295,3 +295,33 @@ it('re-syncs the student-code cooldown when the Firebase profile email changes',
   act(() => updateProfile({ ...profile('student-a'), email: 'new.address@example.com' }));
   expect(await screen.findByRole('button', { name: 'Send verification code in 23s' })).toBeDisabled();
 });
+
+it('fills the invitation code from a Teacher invite link and clears it from the address', async () => {
+  const code = 'a'.repeat(43);
+  window.history.replaceState(null, '', `/auth/teacher-invite#invite=${code}`);
+  source.observe.mockImplementation(async (listener) => {
+    listener(profile('teacher-a'));
+    return vi.fn();
+  });
+  render(panel());
+  await screen.findByLabelText('Student number');
+  fireEvent.click(screen.getByText('Have a Teacher invitation?'));
+  expect(screen.getByLabelText('Invitation code')).toHaveValue(code);
+  expect(window.location.hash).toBe('');
+  expect(window.location.pathname).toBe('/auth/teacher-invite');
+  window.history.replaceState(null, '', '/');
+});
+
+it('ignores a malformed invite fragment', async () => {
+  window.history.replaceState(null, '', '/auth/teacher-invite#invite=short');
+  source.observe.mockImplementation(async (listener) => {
+    listener(profile('teacher-b'));
+    return vi.fn();
+  });
+  render(panel());
+  await screen.findByLabelText('Student number');
+  fireEvent.click(screen.getByText('Have a Teacher invitation?'));
+  expect(screen.getByLabelText('Invitation code')).toHaveValue('');
+  expect(window.location.hash).toBe('');
+  window.history.replaceState(null, '', '/');
+});

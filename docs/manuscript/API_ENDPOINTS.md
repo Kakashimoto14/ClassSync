@@ -72,10 +72,10 @@ Content-Type: application/json
 
 | Service | Local port | Operations |
 | --- | --- | --- |
-| gateway | 8000 | 84 |
+| gateway | 8000 | 85 |
 | academic | 8001 | 25 |
 | scheduling | 8002 | 56 |
-| notification | 8003 | 5 |
+| notification | 8003 | 6 |
 
 ## Gateway (public)
 
@@ -104,11 +104,12 @@ Content-Type: application/json
 | PUT | `/api/v1/academic/sandbox/periods/{period_id}/calendar` | Save sandbox calendar | None; only when the local sandbox flag is set (off in production) | - | `{data}` |
 | PUT | `/api/v1/academic/sandbox/periods/{period_id}/records/{kind}/{record_id}` | Save sandbox record | None; only when the local sandbox flag is set (off in production) | - | `{data}` |
 | DELETE | `/api/v1/academic/sandbox/periods/{period_id}/records/{kind}/{record_id}` | Delete sandbox record | None; only when the local sandbox flag is set (off in production) | `expected_revision` | `{data}` |
+| POST | `/api/v1/auth/accounts/provision` | Create or extend a Teacher or Administrator account | Administrator; verified e-mail; signed in within 10 minutes; IP rate limit | AccountProvisionRequest | 201 `{data: AccountProvisionResult}`; 403, 409 |
 | POST | `/api/v1/auth/complete-student-onboarding` | Set the student portal password | Verified e-mail; recent sign-in; Turnstile; IP rate limit | StudentPasswordCompletion | `{data}` |
-| POST | `/api/v1/auth/faculty-invitations` | Invite a faculty account | Administrator; verified e-mail; signed in within 10 minutes | FacultyInvitation | 201 `{data: {id, token, ...}}` |
+| POST | `/api/v1/auth/faculty-invitations` | Invite a faculty account and e-mail the link | Administrator; verified e-mail; signed in within 10 minutes | FacultyInvitation | 201 `{data: {id, token, invite_url, email_sent, ...}}`; 409 |
 | POST | `/api/v1/auth/faculty-invitations/accept` | Accept an invitation | Firebase ID token, verified e-mail | InvitationAccept | `{data}`; 403, 409 |
 | DELETE | `/api/v1/auth/faculty-invitations/{invitation_id}` | Revoke an unused invitation | Administrator; verified e-mail; signed in within 10 minutes | - | `{data}` |
-| GET | `/api/v1/auth/faculty-records` | Faculty record ids for invitations | Administrator; verified e-mail; signed in within 10 minutes | - | `{data: [{id}]}` |
+| GET | `/api/v1/auth/faculty-records` | Faculty records for invitations, unlinked first | Administrator; verified e-mail; signed in within 10 minutes | - | `{data: [{id, display_name, has_active_account}]}` |
 | POST | `/api/v1/auth/google-sign-in` | Accept a Google sign-in | Firebase ID token; Turnstile check and IP rate limit | GoogleSignIn | `{data: {accepted}}` |
 | GET | `/api/v1/auth/me` | Current identity, role and workspaces | Active member (any role) | - | `{data: identity}` |
 | PATCH | `/api/v1/auth/memberships/{uid}/revoke` | Revoke university access | Administrator; verified e-mail; signed in within 10 minutes | RevokeMembership | `{data}`; 409 |
@@ -263,6 +264,7 @@ Content-Type: application/json
 | --- | --- | --- | --- | --- | --- |
 | GET | `/health` | Liveness | Public | - | 200 HealthResponse |
 | POST | `/internal/v1/email-action` | Send verify-e-mail or reset link | `X-ClassSync-Service-Token` (service to service) | EmailAction | 202 |
+| POST | `/internal/v1/faculty-invitation-email` | Send a Teacher Portal invitation | `X-ClassSync-Service-Token` (service to service) | FacultyInvitationEmail | 202 |
 | POST | `/internal/v1/password-reset-email` | Send a password-reset message | `X-ClassSync-Service-Token` (service to service) | PasswordResetEmail | 202 |
 | POST | `/internal/v1/request-decision-email` | Send a room-request decision | `X-ClassSync-Service-Token` (service to service) | RequestDecisionEmail | 202 |
 | POST | `/internal/v1/verification-email` | Send a student one-time code | `X-ClassSync-Service-Token` (service to service) | VerificationEmail | 202 |
@@ -271,6 +273,8 @@ Content-Type: application/json
 
 | Model | Required fields | Optional fields |
 | --- | --- | --- |
+| AccountProvisionRequest | `role`, `email`, `display_name` | `faculty_id`, `send_setup_email` |
+| AccountProvisionResult | `uid`, `roles`, `revision`, `account_existed`, `membership_changed`, `email_sent` | `faculty_id` |
 | AdvisoryInput | `topic` | - |
 | ClaimDecision | `approve`, `verification_reference` | - |
 | DemoUpload | `text`, `purpose` | - |
@@ -325,6 +329,7 @@ Content-Type: application/json
 | DraftSummary | `id`, `title`, `period_id`, `created_at`, `creator`, `source`, `run_id`, `input_hash`, `data_version`, `solver_status`, `session_count`, `offerings_requested`, `offerings_scheduled`, `required_minutes`, `allocated_minutes` | `schema_version`, `status`, `published`, `hard_conflict_count`, `validated` |
 | EmailAction | `email`, `mode`, `action_url` | - |
 | Enrollment | `student_id`, `offering_ids` | `entry_cohort_year`, `curriculum_version_id` |
+| FacultyInvitationEmail | `email`, `invite_url`, `expires_in_hours` | - |
 | Finding | `id`, `kind`, `title`, `detail` | `assignment_id`, `rationale` |
 | FixtureRequest | `calendar` | `program_ids`, `year_levels`, `section_letters`, `certificate_groups` |
 | Fulfill | `expected_revision` | - |

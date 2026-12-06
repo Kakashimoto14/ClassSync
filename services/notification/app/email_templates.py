@@ -152,3 +152,38 @@ def render_request_decision_email(
         f"Administrator note: {note} View the request: {link}"
     )
     return html, text
+
+
+def render_faculty_invitation_email(invite_url: str, expires_in_hours: int) -> tuple[str, str]:
+    safe_url = escape(invite_url, quote=True)
+    days = expires_in_hours // 24
+    expiry = (
+        f"{days} day{'' if days == 1 else 's'}" if expires_in_hours % 24 == 0
+        else f"{expires_in_hours} hours"
+    )
+    explanation = (
+        "Your university invited you to the ClassSync Teacher Portal. Sign in with this email "
+        "address (Continue with Google works), then the invitation activates your Teacher "
+        f"access. The link works once and expires in {expiry}."
+    )
+    closing = "If you were not expecting this, you can ignore this email."
+    html = f"""<!doctype html>
+<html lang="en"><body style="margin:0;padding:24px 12px;background:#F8FAFC;color:#1E293B;font-family:Arial,Helvetica,sans-serif">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F8FAFC"><tr><td align="center">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden">
+<tr><td style="height:5px;background:#7A1C32;font-size:0">&nbsp;</td></tr>
+<tr><td style="padding:24px 28px;border-bottom:1px solid #F1F5F9"><strong style="font-size:20px;color:#0F172A">Class<span style="color:#7A1C32">Sync</span></strong>
+<div style="margin-top:4px;color:#64748B;font-size:11px;letter-spacing:1px;text-transform:uppercase">Colegio de Montalban · Campus Scheduling</div></td></tr>
+<tr><td style="padding:28px"><h1 style="margin:0 0 10px;font-size:22px;color:#0F172A">Your Teacher Portal invitation</h1>
+<p style="margin:0 0 22px;color:#475569;font-size:14px;line-height:1.6">{escape(explanation)}</p>
+<p style="margin:0 0 18px;text-align:center"><a href="{safe_url}" style="display:inline-block;padding:12px 26px;border-radius:9px;background:#7A1C32;color:#FFFFFF;font-size:14px;font-weight:bold;text-decoration:none">Accept invitation</a></p>
+<p style="margin:0 0 10px;color:#475569;font-size:12px;line-height:1.6">Button not working? <a href="{safe_url}" style="color:#7A1C32">Open your ClassSync Teacher Portal invitation</a></p>
+<p style="margin:0;color:#475569;font-size:12px;line-height:1.6">{closing}</p></td></tr>
+<tr><td align="center" style="padding:17px 24px;background:#F8FAFC;border-top:1px solid #F1F5F9;color:#64748B;font-size:11px">ClassSync · Academic &amp; Scheduling Services<br/>Need help? Contact the Office of the Registrar.</td></tr>
+</table></td></tr></table></body></html>"""
+    text = (
+        f"Your Teacher Portal invitation\n\n{explanation}\n\n"
+        f"Open your ClassSync Teacher Portal invitation:\n{invite_url}\n\n"
+        f"{closing}\nClassSync · Colegio de Montalban"
+    )
+    return html, text

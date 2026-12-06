@@ -35,6 +35,38 @@
         "title": "EmailAction",
         "type": "object"
       },
+      "FacultyInvitationEmail": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          },
+          "expires_in_hours": {
+            "maximum": 168.0,
+            "minimum": 1.0,
+            "title": "Expires In Hours",
+            "type": "integer"
+          },
+          "invite_url": {
+            "format": "password",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Invite Url",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "email",
+          "invite_url",
+          "expires_in_hours"
+        ],
+        "title": "FacultyInvitationEmail",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -316,6 +348,60 @@
           }
         },
         "summary": "Email Action"
+      }
+    },
+    "/internal/v1/faculty-invitation-email": {
+      "post": {
+        "operationId": "faculty_invitation_email_internal_v1_faculty_invitation_email_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-classsync-service-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Classsync-Service-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FacultyInvitationEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Faculty Invitation Email"
       }
     },
     "/internal/v1/password-reset-email": {

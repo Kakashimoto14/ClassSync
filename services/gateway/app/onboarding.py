@@ -12,6 +12,10 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from uuid import UUID, uuid4
 
 import httpx
+from classync_contracts.account_provisioning import (
+    AccountProvisionRequest,
+    AccountProvisionResult,
+)
 from classync_contracts.cloud_run import service_headers
 from classync_contracts.email_address import normalize_email
 from classync_contracts.firebase import initialize_firebase
@@ -208,6 +212,96 @@ async def _send_firebase_action_email(config, email: str, mode: str) -> None:
         raise EmailDeliveryError(
             "notification_unavailable", failure_type=type(error).__name__
         ) from error
+
+
+async def _post_notification(config, path: str, payload: dict) -> None:
+    """Hand one email to the Notification service; raises EmailDeliveryError on failure."""
+    if not config.notification_service_token:
+        raise EmailDeliveryError("notification_not_configured")
+    try:
+        notification_url = config.notification_service_url
+        headers = await asyncio.to_thread(
+            service_headers,
+            config.cloud_run_iam_enabled,
+            notification_url,
+            {"X-ClassSync-Service-Token":
+             config.notification_service_token.get_secret_value()},
+        )
+        async with httpx.AsyncClient(timeout=18.0, trust_env=False) as client:
+            sent = await client.post(notification_url + path, json=payload, headers=headers)
+            sent.raise_for_status()
+    except httpx.HTTPStatusError as error:
+        raise EmailDeliveryError(
+            f"notification_http_{error.response.status_code}",
+            failure_type=type(error).__name__,
+        ) from error
+    except httpx.TimeoutException as error:
+        raise EmailDeliveryError(
+            "notification_timeout", unconfirmed=True, failure_type=type(error).__name__
+        ) from error
+    except (httpx.HTTPError, ValueError) as error:
+        raise EmailDeliveryError(
+            "notification_unavailable", failure_type=type(error).__name__
+        ) from error
+
+
+async def confirmed_delivery(request: Request, action: str, send) -> bool:
+    """True only when the mail service confirmed the send. Never logs the address or link."""
+    try:
+        try:
+            await asyncio.wait_for(send(), EMAIL_DELIVERY_TIMEOUT_SECONDS)
+        except TimeoutError as error:
+            raise EmailDeliveryError("email_delivery_deadline", unconfirmed=True) from error
+    except EmailDeliveryError as failure:
+        logger.warning(
+            "email_delivery_failed",
+            extra={
+                "reason_code": failure.reason_code,
+                "failure_type": failure.failure_type,
+                "action": action,
+                "request_id": request.state.request_id,
+            },
+        )
+        return False
+    return True
+
+
+def teacher_invite_url(config, token: str) -> str:
+    # The token rides in the fragment, which browsers never send to a server or its logs.
+    return f"{config.classsync_web_url}/auth/teacher-invite#invite={token}"
+
+
+def _setup_password() -> str:
+    """32 random characters with all four classes; used once to create the account, then lost."""
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!#$%&*+-=?@^_"
+    while True:
+        candidate = "".join(secrets.choice(alphabet) for _ in range(32))
+        if (re.search(r"[A-Z]", candidate) and re.search(r"[a-z]", candidate)
+                and re.search(r"[0-9]", candidate) and re.search(r"[^A-Za-z0-9]", candidate)):
+            return candidate
+
+
+def find_or_create_sign_in(config, email: str, display_name: str) -> tuple[str, bool]:
+    """Return (uid, existed). A new account is created verified with a discarded password.
+
+    An existing account keeps its own verification state: marking it verified here could hand
+    a membership to whoever registered the address without owning it.
+    """
+    firebase_app = initialize_firebase(config)
+    try:
+        user = firebase_auth.get_user_by_email(email, app=firebase_app)
+    except firebase_auth.UserNotFoundError:
+        try:
+            created = firebase_auth.create_user(
+                email=email, email_verified=True, display_name=display_name,
+                password=_setup_password(), app=firebase_app,
+            )
+            return created.uid, False
+        except firebase_auth.EmailAlreadyExistsError:
+            user = firebase_auth.get_user_by_email(email, app=firebase_app)
+    if user.disabled:
+        raise HTTPException(409, "This sign-in account is disabled; enable it before provisioning")
+    return user.uid, True
 
 
 async def deliver_account_email(
@@ -613,12 +707,72 @@ def onboarding_router(settings):
         }
 
     @router.post("/faculty-invitations", status_code=201)
-    def invite(body: FacultyInvitation, request: Request, response: Response):
+    async def invite(body: FacultyInvitation, request: Request, response: Response):
         principal, repository = context(request, privileged=True, write=True)
         response.headers["Cache-Control"] = "no-store"
-        return {
-            "data": repository.invite(principal, body.faculty_id, body.email, body.expires_in_hours)
-        }
+        created = await run_in_threadpool(
+            repository.invite, principal, body.faculty_id, body.email, body.expires_in_hours
+        )
+        config = settings()
+        # Shown once to this Administrator as a backup if the email is slow; never logged.
+        invite_url = teacher_invite_url(config, created["token"])
+        email_sent = await confirmed_delivery(
+            request, "faculty_invitation",
+            lambda: _post_notification(config, "/internal/v1/faculty-invitation-email", {
+                "email": body.email, "invite_url": invite_url,
+                "expires_in_hours": created["expires_in_hours"],
+            }),
+        )
+        return {"data": {**created, "invite_url": invite_url, "email_sent": email_sent}}
+
+    @router.post("/accounts/provision", status_code=201)
+    async def provision_account(
+        body: AccountProvisionRequest, request: Request, response: Response
+    ) -> dict[str, AccountProvisionResult]:
+        principal, repository = context(request, privileged=True, write=True)
+        _limit_ip_bucket(request, "/api/v1/auth/accounts/provision")
+        response.headers["Cache-Control"] = "no-store"
+        if not hasattr(repository, "provision"):
+            raise HTTPException(503, "Account provisioning is unavailable; try again later")
+        config = settings()
+        if body.email == (principal.email or "").casefold():
+            raise HTTPException(409, "Use another Administrator to change your own membership")
+        try:
+            uid, existed = await run_in_threadpool(
+                find_or_create_sign_in, config, body.email, body.display_name
+            )
+        except HTTPException:
+            raise
+        except Exception as error:
+            logger.warning(
+                "account_provision_identity_failed",
+                extra={"failure_type": type(error).__name__,
+                       "request_id": request.state.request_id},
+            )
+            raise HTTPException(503, "Sign-in account service unavailable; nothing changed") \
+                from error
+        membership = await run_in_threadpool(
+            lambda: repository.provision(
+                principal, uid=uid, role=body.role, faculty_id=body.faculty_id,
+                display_name=body.display_name,
+            )
+        )
+        email_sent = False
+        if body.send_setup_email:
+            email_sent = await confirmed_delivery(
+                request, "account_setup",
+                lambda: _send_firebase_action_email(config, body.email, "resetPassword"),
+            )
+        logger.info(
+            "account_provisioned",
+            extra={"role": body.role, "membership_changed": membership["changed"],
+                   "request_id": request.state.request_id},
+        )
+        return {"data": AccountProvisionResult(
+            uid=uid, roles=membership["roles"], revision=membership["revision"],
+            faculty_id=membership["faculty_id"], account_existed=existed,
+            membership_changed=membership["changed"], email_sent=email_sent,
+        )}
 
     @router.post("/faculty-invitations/accept")
     def accept(body: InvitationAccept, request: Request):

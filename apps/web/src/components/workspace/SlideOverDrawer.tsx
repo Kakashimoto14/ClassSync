@@ -17,6 +17,7 @@ export function SlideOverDrawer({
   back,
   busy = false,
   wide = false,
+  centered = false,
   children,
 }: {
   title: string;
@@ -31,10 +32,13 @@ export function SlideOverDrawer({
   busy?: boolean;
   /** A longer form (a record editor) gets a 640px panel instead of 480px. */
   wide?: boolean;
+  /** A multi-step wizard: a centred 720px dialog on desktop, a full-screen form on phones. */
+  centered?: boolean;
   children: ReactNode;
 }) {
   return (
-    <DialogSurface variant="drawer" title={title} onClose={onClose} className={wide ? 'slide-over-overlay slide-over-overlay--wide' : 'slide-over-overlay'}>
+    <DialogSurface variant={centered ? 'modal' : 'drawer'} title={title} onClose={onClose}
+      className={centered ? 'wizard-modal-overlay' : wide ? 'slide-over-overlay slide-over-overlay--wide' : 'slide-over-overlay'}>
       <div className="slide-over" aria-busy={busy}>
         <div className="slide-over__body">
           {eyebrow && <p className="slide-over__eyebrow">{eyebrow}</p>}

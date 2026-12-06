@@ -18,11 +18,25 @@ from classync_persistence.membership_changes import audit_actor
 from classync_persistence.memberships import identity_context, invalidate_membership
 from fastapi import HTTPException
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.exc import DBAPIError, IntegrityError, SQLAlchemyError
 
 from .onboarding import STUDENT_VERIFICATION_ERROR
 
 STUDENT_ID_PATTERN = re.compile(r"^[0-9]{2}-[0-9]{5}$")
+# Refusals raised by the 0032 identity functions; any other database error stays a 503.
+FACULTY_RECORD_UNAVAILABLE = (
+    "No active faculty record with this ID exists in your academic records. "
+    "Save the faculty record first, then invite or provision the account."
+)
+FUNCTION_REFUSALS = {
+    "P0002": (409, FACULTY_RECORD_UNAVAILABLE),
+    "22023": (422, "The account request is invalid"),
+}
+UNDEFINED_FUNCTION = "42883"
+
+
+def _sqlstate(error):
+    return getattr(getattr(error, "orig", None), "sqlstate", None)
 
 
 def student_record_matches(row, student_id, email):
@@ -52,7 +66,9 @@ class OnboardingRepository:
     def session(self, principal, *, admin=False):
         try:
             with transaction(self.engine) as db:
-                identity_context(db, tenant_id=self.tenant, uid=principal.uid)
+                identity_context(
+                    db, tenant_id=self.tenant, uid=principal.uid, project=self.project
+                )
                 db.execute(text("SELECT set_config('classsync.onboarding_admin','false',true)"))
                 if not db.scalar(
                     text(
@@ -84,6 +100,15 @@ class OnboardingRepository:
             raise HTTPException(
                 409, "Account or academic record is already linked or unavailable"
             ) from error
+        except DBAPIError as error:
+            state = _sqlstate(error)
+            if state in FUNCTION_REFUSALS:
+                raise HTTPException(*FUNCTION_REFUSALS[state]) from error
+            if state == "55000":
+                # Fixed wording raised by admin_provision_membership; never user data.
+                detail = getattr(getattr(error.orig, "diag", None), "message_primary", None)
+                raise HTTPException(409, detail or "Membership state conflict") from error
+            raise HTTPException(503, "Account service unavailable; no change confirmed") from error
         except SQLAlchemyError as error:
             raise HTTPException(503, "Account service unavailable; no change confirmed") from error
 
@@ -507,9 +532,23 @@ class OnboardingRepository:
             """), self.params(principal)).mappings()]
 
     def faculty_records(self, principal):
+        """Faculty for the picker: names, link state, unlinked first; `id` is unchanged."""
         with self.session(principal, admin=True) as db:
+            try:
+                with db.begin_nested():
+                    return [
+                        dict(row)
+                        for row in db.execute(
+                            text("SELECT id,display_name,has_active_account "
+                                 "FROM classsync_identity.faculty_directory()")
+                        ).mappings()
+                    ]
+            except DBAPIError as error:
+                if _sqlstate(error) != UNDEFINED_FUNCTION:
+                    raise
+            # Before migration 0032 is applied: identity rows only, link state unknown.
             return [
-                dict(row)
+                {**row, "display_name": None, "has_active_account": False}
                 for row in db.execute(
                     text(
                         "SELECT id FROM classsync_identity.faculty WHERE tenant_id=:tenant "
@@ -518,6 +557,42 @@ class OnboardingRepository:
                     self.params(principal),
                 ).mappings()
             ]
+
+    @staticmethod
+    def _ensure_faculty(db, faculty_id):
+        """Sync identity rows from the caller's academic faculty record (migration 0032).
+
+        Returns False only when the function is not deployed yet, so existing identities keep
+        working. A faculty ID with neither an identity nor an active record raises P0002 (409).
+        """
+        try:
+            with db.begin_nested():
+                db.execute(
+                    text("SELECT classsync_identity.ensure_faculty_identity(:faculty)"),
+                    {"faculty": faculty_id},
+                )
+            return True
+        except DBAPIError as error:
+            if _sqlstate(error) != UNDEFINED_FUNCTION:
+                raise
+            return False
+
+    def ensure_faculty_identity(self, principal, faculty_id):
+        with self.session(principal, admin=True) as db:
+            return {"synced": self._ensure_faculty(db, faculty_id)}
+
+    def provision(self, principal, *, uid, role, faculty_id, display_name):
+        """Create or extend one membership through admin_provision_membership (0032)."""
+        with self.session(principal, admin=True) as db:
+            result = db.scalar(
+                text(
+                    "SELECT classsync_identity.admin_provision_membership("
+                    ":subject,:role,:faculty,:name)"
+                ),
+                {"subject": uid, "role": role, "faculty": faculty_id, "name": display_name},
+            )
+        invalidate_membership(self.tenant, uid)
+        return result
 
     def link(self, db, principal, *, uid, record, kind):
         table, column, role = (
@@ -580,6 +655,9 @@ class OnboardingRepository:
     def invite(self, principal, faculty_id, email, hours):
         token, invitation_id = secrets.token_urlsafe(32), str(uuid4())
         with self.session(principal, admin=True) as db:
+            # Records saved before this sync existed (or saved while it failed) get their
+            # identity rows here; invented IDs still end in 409.
+            self._ensure_faculty(db, faculty_id)
             db.execute(
                 text(
                     "INSERT INTO classsync_identity.faculty_invitations "

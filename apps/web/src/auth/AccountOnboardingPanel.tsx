@@ -102,7 +102,13 @@ function PendingAccount({
   // Resume an in-progress code or password step after the tab was left (mail app) or reloaded.
   const [saved] = useState(() => readOnboardingProgress(profile.uid));
   const [studentId, setStudentId] = useState(saved?.studentId ?? '');
-  const [token, setToken] = useState('');
+  // A Teacher invite link (/auth/teacher-invite#invite=…) keeps its code in the fragment
+  // through the sign-in redirects (InstitutionalEntrance); fill it in, then clear the address.
+  const [token, setToken] = useState(() => /^#invite=([\w-]{40,128})$/.exec(window.location.hash)?.[1] ?? '');
+  useEffect(() => {
+    if (window.location.hash.startsWith('#invite='))
+      history.replaceState(history.state, '', window.location.pathname + window.location.search);
+  }, []);
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState<{ at: Area; value: Failure; sent?: boolean } | null>(null);
   const [reload, setReload] = useState(0);

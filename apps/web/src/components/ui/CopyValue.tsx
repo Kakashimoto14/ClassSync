@@ -23,7 +23,7 @@ async function writeClipboard(text: string) {
 }
 
 /** One-click copy with instant, announced confirmation and an honest failure message. */
-export function CopyValue({ value, label }: { value: string; label: string }) {
+export function CopyValue({ value, label, text = 'Copy' }: { value: string; label: string; text?: string }) {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const timer = useRef<number>(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -50,7 +50,7 @@ export function CopyValue({ value, label }: { value: string; label: string }) {
       >
         {state === 'copied' ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
         <span aria-hidden="true">
-          {state === 'copied' ? 'Copied' : state === 'failed' ? 'Press Ctrl+C' : 'Copy'}
+          {state === 'copied' ? 'Copied' : state === 'failed' ? 'Press Ctrl+C' : text}
         </span>
       </button>
       <span role="status" className="visually-hidden">

@@ -134,6 +134,34 @@ class EmailAction(BaseModel):
         return value
 
 
+class FacultyInvitationEmail(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    email: str = Field(min_length=3, max_length=320)
+    invite_url: SecretStr = Field(min_length=1, max_length=2048)
+    expires_in_hours: int = Field(strict=True, ge=1, le=168)
+
+    @field_validator("email")
+    @classmethod
+    def valid_email(cls, value: str) -> str:
+        normalized = normalize_email(value)
+        if not normalized:
+            raise ValueError("Email address is invalid")
+        return normalized
+
+    @field_validator("invite_url")
+    @classmethod
+    def same_origin_invite_url(cls, value: SecretStr) -> SecretStr:
+        parsed = urlsplit(value.get_secret_value())
+        origin = urlsplit(settings.classsync_web_url)
+        if (
+            parsed.scheme != origin.scheme or parsed.netloc != origin.netloc
+            or parsed.path != "/auth/teacher-invite" or parsed.query
+            or not re.fullmatch(r"invite=[A-Za-z0-9_-]{40,128}", parsed.fragment)
+        ):
+            raise ValueError("Invitation link is invalid")
+        return value
+
+
 class RequestDecisionEmail(BaseModel):
     """Teacher-only decision notice; never sent to student roster rows."""
 
@@ -279,6 +307,25 @@ async def password_reset_email(
 
     html, text = render_password_reset_email(body.reset_url.get_secret_value())
     await deliver_email(body.email, "Reset your ClassSync password", text, html)
+    return {"data": {"accepted": True}}
+
+
+@app.post("/internal/v1/faculty-invitation-email", status_code=202)
+async def faculty_invitation_email(
+    body: FacultyInvitationEmail,
+    x_classsync_service_token: str | None = Header(default=None),
+):
+    token = settings.notification_service_token
+    if token is None or not x_classsync_service_token or not hmac.compare_digest(
+        token.get_secret_value(), x_classsync_service_token
+    ):
+        raise HTTPException(403, "Service authorization required")
+    from .email_templates import render_faculty_invitation_email
+
+    html, text = render_faculty_invitation_email(
+        body.invite_url.get_secret_value(), body.expires_in_hours
+    )
+    await deliver_email(body.email, "Your ClassSync Teacher Portal invitation", text, html)
     return {"data": {"accepted": True}}
 
 

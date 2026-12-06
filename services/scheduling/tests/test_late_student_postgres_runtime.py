@@ -33,7 +33,7 @@ from services.testing.postgres_cluster import cluster, execute, provision  # noq
 TENANT, PROJECT, ADMIN = "cdm", "demo-classsync-late", "admin-uid"
 LATE, OTHER = "late-student-uid", "other-student-uid"
 LATE_ID, OTHER_ID = "26-90001", "26-90002"
-PREVIOUS, HEAD = "0030_facility_issue_reports", "0031_late_student_enrollments"
+PREVIOUS, HEAD = "0030_facility_issue_reports", "0032_faculty_identity_provisioning"
 TABLE = "classsync_scheduling.publication_late_enrollments"
 
 

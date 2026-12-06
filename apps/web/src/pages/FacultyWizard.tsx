@@ -14,6 +14,7 @@ import { useFailure } from '../lib/failure';
 import { useFieldErrors } from '../lib/field-errors';
 import { isValidAccountEmail, normalizeAccountEmail } from '../auth/student-number';
 import { accountRequest } from '../auth/account-actions';
+import { CopyValue } from '../components/ui/CopyValue';
 
 type Faculty = AcademicFaculty & { id: string; kind: 'faculty' };
 type Entry = AcademicSnapshot['records'][number];
@@ -102,22 +103,32 @@ export function SubjectPicker({ snapshot, value, onChange, defaultOpen = true }:
       p.kind === 'programs' && subjects.some((s) => s.program_ids?.includes(p.id)) ? [p] : []),
     [snapshot, subjects],
   );
+  // Programs share subject codes (PAHFIT1 in every program): the acronym tells copies apart.
+  const acronyms = useMemo(() => {
+    const names = new Map(academicRecords(snapshot, 'programs').flatMap((p) => (p.kind === 'programs' ? [[p.id, p.acronym] as const] : [])));
+    return new Map(subjects.map((s) => [s.id, (s.program_ids ?? []).map((id) => names.get(id)).filter(Boolean).join('/')]));
+  }, [snapshot, subjects]);
+  const tag = (id: string) => {
+    const subject = subjects.find((s) => s.id === id);
+    const acronym = acronyms.get(id);
+    return subject ? (acronym ? `${subject.code} · ${acronym}` : subject.code) : id;
+  };
   const needle = query.trim().toLowerCase();
   const shown = subjects.filter((s) =>
     (!program || s.program_ids?.includes(program)) &&
-    (!needle || s.code.toLowerCase().includes(needle) || s.name.toLowerCase().includes(needle)));
-  const byId = new Map(subjects.map((s) => [s.id, s]));
+    (!needle || s.code.toLowerCase().includes(needle) || s.name.toLowerCase().includes(needle) ||
+      (acronyms.get(s.id) ?? '').toLowerCase().includes(needle)));
   const toggle = (id: string, on: boolean) => onChange(on ? [...value, id] : value.filter((v) => v !== id));
   return (
     <Disclosure label="Eligible teaching subjects" count={value.length} defaultOpen={defaultOpen} className="subject-picker">
       {value.length > 0 && (
         <ul className="subject-picker__chips" aria-label="Selected subjects">
           {value.map((id) => {
-            const subject = byId.get(id);
+            const label = tag(id);
             return (
               <li key={id}>
-                <button type="button" className="subject-picker__chip" aria-label={`Remove ${subject ? subject.code : id}`} onClick={() => toggle(id, false)}>
-                  <span>{subject ? subject.code : id}</span>
+                <button type="button" className="subject-picker__chip" aria-label={`Remove ${label}`} onClick={() => toggle(id, false)}>
+                  <span>{label}</span>
                   <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
                 </button>
               </li>
@@ -150,7 +161,7 @@ export function SubjectPicker({ snapshot, value, onChange, defaultOpen = true }:
         {shown.map((s) => (
           <label className="academic-checkbox" key={s.id}>
             <input type="checkbox" checked={value.includes(s.id)} onChange={(e) => toggle(s.id, e.target.checked)} />
-            {s.code} · {s.name}
+            {tag(s.id)} — {s.name}
           </label>
         ))}
       </fieldset>
@@ -263,7 +274,7 @@ export function WindowBuilder({ label, prefix, value, onChange, presets = false 
 type InviteState =
   | { status: 'idle' }
   | { status: 'sending' }
-  | { status: 'sent'; id: string; token: string; hours: number }
+  | { status: 'sent'; url: string; emailed: boolean; hours: number }
   | { status: 'failed'; message: string };
 
 function inviteFailure(error: unknown): string {
@@ -271,14 +282,14 @@ function inviteFailure(error: unknown): string {
   if (failure?.status === 403 && /sign in again/i.test(failure.message ?? ''))
     return 'For security, invitations need a sign-in within the last 10 minutes. Sign out and sign in again, then send the invitation from University accounts. The faculty record is already saved.';
   if (failure?.status === 409)
-    return 'The faculty record is saved, but no invitation was created: this record has no Teacher Portal identity yet or is already linked. Use University accounts once its identity exists.';
+    return `The faculty record is saved, but no invitation was created: ${failure.message || 'this faculty record already has a Teacher account.'}`;
   if (failure?.status === 429) return 'Too many account requests. Wait a minute, then retry the invitation. The faculty record is already saved.';
   return `${failure?.message || 'Account service unavailable.'} The faculty record is already saved.`;
 }
 
 /**
- * New or edit faculty record as a three-step drawer: identity and subjects, availability and
- * workload, then readiness verification with an optional Teacher Portal invitation.
+ * New or edit faculty record as a three-step centred dialog (a full-screen form on phones):
+ * identity and subjects, availability and workload, then readiness and an optional invitation.
  */
 export function FacultyWizard({ snapshot, existing, onSaved, onCancel, onReload, teacherInvites = appMode === 'institutional' }: {
   snapshot: AcademicSnapshot;
@@ -367,12 +378,12 @@ export function FacultyWizard({ snapshot, existing, onSaved, onCancel, onReload,
   async function sendInvitation() {
     setInvite({ status: 'sending' });
     try {
-      const result = await accountRequest<{ id: string; token: string; expires_in_hours: number }>('faculty-invitations', 'POST', {
+      const result = await accountRequest<{ token: string; expires_in_hours: number; invite_url?: string; email_sent?: boolean }>('faculty-invitations', 'POST', {
         faculty_id: record.id,
         email: normalizeAccountEmail(inviteEmail),
         expires_in_hours: 48,
       });
-      setInvite({ status: 'sent', id: result.id, token: result.token, hours: result.expires_in_hours });
+      setInvite({ status: 'sent', url: result.invite_url ?? `${location.origin}/auth/teacher-invite#invite=${result.token}`, emailed: !!result.email_sent, hours: result.expires_in_hours });
     } catch (failure) {
       setInvite({ status: 'failed', message: inviteFailure(failure) });
     }
@@ -397,8 +408,8 @@ export function FacultyWizard({ snapshot, existing, onSaved, onCancel, onReload,
     } catch (failure) {
       const problem = failure as { status?: number; message?: string; fields?: Array<{ field: string }> };
       if (fields.place(failure)) return;
-      if (problem.status === 409 && /institutional identifier/i.test(problem.message ?? '')) {
-        fields.reject([{ name: 'institutional_id', message: problem.message! }]);
+      if (problem.status === 409 && /Employee \/ HR ID|institutional identifier/i.test(problem.message ?? '')) {
+        fields.reject([{ name: 'institutional_id', message: `Employee / HR ID '${record.institutional_id ?? ''}' is already assigned to another faculty record in this period. Leave it blank or enter a unique ID.` }]);
         return;
       }
       setError(failure, 'Record save failed.');
@@ -437,24 +448,28 @@ export function FacultyWizard({ snapshot, existing, onSaved, onCancel, onReload,
   const primary = saved ? (
     <Button type="button" disabled={invite.status === 'sending'} onClick={finish}>Done</Button>
   ) : step < STEPS.length - 1 ? (
-    <Button type="button" disabled={busy} onClick={next}>Next</Button>
+    <Button key="next" type="button" disabled={busy} onClick={next}>Next</Button>
   ) : (
-    <Button type="submit" form="faculty-wizard-form" disabled={busy} loading={busy}>{busy ? 'Saving academic record…' : 'Save record'}</Button>
+    <Button key="save" type="submit" form="faculty-wizard-form" disabled={busy} loading={busy}>{busy ? 'Saving academic record…' : 'Save record'}</Button>
   );
   const back = !saved && step > 0 ? <Button type="button" variant="secondary" disabled={busy} onClick={() => go(step - 1)}>Back</Button> : undefined;
 
   return (
-    <SlideOverDrawer wide title={noun} eyebrow="Faculty record" busy={busy || invite.status === 'sending'} back={back} primary={primary}
+    <SlideOverDrawer centered title={noun} eyebrow="Faculty record" busy={busy || invite.status === 'sending'} back={back} primary={primary}
       cancelLabel={saved ? 'Close' : 'Cancel'}
       onClose={() => { if (busy || invite.status === 'sending') return; if (saved) finish(); else onCancel(); }}>
       {saved ? (
         <div className="faculty-wizard__result">
           <p className="faculty-wizard__saved" role="status">Faculty record saved.{invite.status === 'sending' ? ' Sending Teacher Portal invitation…' : ''}</p>
           {invite.status === 'sent' && (
-            <div className="faculty-wizard__invite-code">
-              <p>Invitation created for {normalizeAccountEmail(inviteEmail)}. It expires in {invite.hours} hours and can be accepted once by that email account. Share this code privately.</p>
-              <label htmlFor="faculty-wizard-invite-code">Private invitation code</label>
-              <input id="faculty-wizard-invite-code" readOnly value={invite.token} onFocus={(e) => e.currentTarget.select()} />
+            <div className="invite-link">
+              <p role="status">
+                {invite.emailed
+                  ? `Invitation emailed to ${normalizeAccountEmail(inviteEmail)}.`
+                  : `Invitation created for ${normalizeAccountEmail(inviteEmail)}, but the email was not confirmed. Share the link below privately.`}
+                {` It works once, only for that email account, and expires in ${invite.hours} hours. The link is shown only now.`}
+              </p>
+              <CopyValue value={invite.url} label="invite link" text="Copy invite link" />
             </div>
           )}
           {invite.status === 'failed' && (
@@ -487,10 +502,11 @@ export function FacultyWizard({ snapshot, existing, onSaved, onCancel, onReload,
               {record.synthetic && <p role="status">Synthetic candidate · cannot satisfy institutional scheduling or publication.</p>}
               <div className="faculty-wizard__pair">
                 <label>Faculty name <span className="academic-field-indicator" aria-hidden="true">Required</span>
-                  <input name="name" required value={record.name} placeholder="Enter faculty name" onChange={(e) => update('name', e.target.value)} />
+                  <input name="name" required value={record.name} placeholder="e.g. Dela Cruz, Maria, LPT" onChange={(e) => update('name', e.target.value)} />
                 </label>
-                <label>Institutional faculty identifier <span className="academic-field-indicator" aria-hidden="true">Optional</span>
-                  <input name="institutional_id" value={record.institutional_id ?? ''} placeholder="e.g. HR or employee number" onChange={(e) => update('institutional_id', e.target.value || null)} />
+                <label>Employee / HR ID <span className="academic-field-indicator" aria-hidden="true">Optional</span>
+                  <input name="institutional_id" value={record.institutional_id ?? ''} placeholder="e.g. CDM-FAC-014" aria-describedby="faculty-hr-id-help" onChange={(e) => update('institutional_id', e.target.value || null)} />
+                  <span id="faculty-hr-id-help" className="faculty-wizard__help" aria-hidden="true">Must be unique per teacher (e.g., CDM-FAC-014). Put titles like LPT or MIT in Faculty name.</span>
                 </label>
               </div>
               <SubjectPicker snapshot={snapshot} value={record.subject_ids ?? []} onChange={(ids) => update('subject_ids', ids)} />
@@ -502,13 +518,14 @@ export function FacultyWizard({ snapshot, existing, onSaved, onCancel, onReload,
                 <label>Weekly unit cap <span className="academic-field-indicator" aria-hidden="true">Optional</span>
                   <input name="weekly_unit_cap" type="number" min={1} step={1} value={record.weekly_unit_cap ?? ''} onChange={(e) => update('weekly_unit_cap', e.target.value === '' ? null : Number(e.target.value))} />
                 </label>
-                <label>Maximum weekly teaching minutes <span className="academic-field-indicator" aria-hidden="true">Optional</span>
+                <label>Max weekly mins <span className="academic-field-indicator" aria-hidden="true">Optional</span>
                   <input name="max_weekly_minutes" type="number" min={0} step={30} value={record.max_weekly_minutes ?? ''} onChange={(e) => update('max_weekly_minutes', e.target.value === '' ? null : Number(e.target.value))} />
                 </label>
-                <label>Maximum daily teaching minutes <span className="academic-field-indicator" aria-hidden="true">Optional</span>
+                <label>Max daily mins <span className="academic-field-indicator" aria-hidden="true">Optional</span>
                   <input name="max_daily_minutes" type="number" min={0} step={30} value={record.max_daily_minutes ?? ''} onChange={(e) => update('max_daily_minutes', e.target.value === '' ? null : Number(e.target.value))} />
                 </label>
               </div>
+              <p className="faculty-wizard__help">Weekly and daily limits are teaching minutes, in 30-minute steps.</p>
               <Disclosure label="Unavailable times" count={record.unavailable?.length ?? 0} countLabel="blocked">
                 <WindowBuilder label="Faculty unavailable" prefix="unavailable" value={record.unavailable ?? []} onChange={(v) => update('unavailable', v)} />
               </Disclosure>
@@ -551,14 +568,14 @@ export function FacultyWizard({ snapshot, existing, onSaved, onCancel, onReload,
                 <section className="faculty-wizard__invite" aria-label="Teacher Portal invitation">
                   <label className="academic-checkbox">
                     <input type="checkbox" checked={inviteOn} onChange={(e) => setInviteOn(e.target.checked)} />
-                    Also send Teacher Portal invitation after saving
+                    Also invite to Teacher Portal after saving
                   </label>
                   {inviteOn && (
                     <>
                       <label>Teacher email <span className="academic-field-indicator" aria-hidden="true">Required</span>
                         <input name="invite_email" type="email" required maxLength={320} autoCapitalize="none" autoComplete="off" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
                       </label>
-                      <p className="muted">The invitation is created right after the record saves and expires in 48 hours. It needs a sign-in within the last 10 minutes; if that has lapsed, the record still saves and you can invite from University accounts.</p>
+                      <p className="muted">Right after the record saves, ClassSync emails a one-time invitation (valid 48 hours) and shows a copyable link as a backup. Invitations need a sign-in within the last 10 minutes; if it has lapsed, the record still saves and you can retry after signing in again.</p>
                     </>
                   )}
                 </section>

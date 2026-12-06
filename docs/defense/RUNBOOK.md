@@ -10,8 +10,9 @@ Administrator account is never modified by these steps.
 
 ## 0. Prerequisites
 
-- The migration head is current (`0031_late_student_enrollments`). Apply it with section 0a
-  **before** deploying services built for Slice C3. The deployed services never migrate. Use the
+- The migration head is current (`0032_faculty_identity_provisioning`). Apply 0031 with section
+  0a and 0032 with section 0b **before** deploying the matching services. The deployed services
+  never migrate. Use the
   migration owner role (`classsync_migrator`), never the runtime role.
 - The Administrator who will approve requests is the same Administrator who publishes the
   timetable. Publication heads are owner-scoped, and a different Admin's approval returns a clear
@@ -107,6 +108,30 @@ restoring the Neon restore point; the Alembic downgrade is refused once any faci
 restriction cancel, period archive or clone, roster import or late-student addition has been
 recorded. After applying,
 deploy backend and web together.
+
+## 0b. Apply migration 0032 and check grants (faculty identity provisioning)
+
+Migration 0032 adds three SECURITY DEFINER functions in `classsync_identity`
+(`ensure_faculty_identity`, `admin_provision_membership`, `faculty_directory`) and one SELECT-only
+policy on `memberships` (`membership_owner_read`: the table owner, and only while
+`faculty_directory()` sets a transaction-local flag). It adds no table
+or column: the schema stays at 27 tables and 244 columns. `classsync_app` gets `EXECUTE` on the
+three functions and no new table privilege. Take a Neon branch or restore point first; upgrading
+to `0032` also applies `0031` if it is still pending.
+
+Run from the repository root with the migration owner URL (port `:5432`). The single line prints
+the connected role and new head, then eight values that **must all be `True`**: `classsync_app`
+can execute each function (3), PUBLIC cannot (3), 27 tables, 244 columns.
+
+```powershell
+$env:PYTHONPATH='packages/api-contracts;packages/persistence;.'; $env:MIGRATION_DATABASE_URL='postgresql://classsync_migrator:<password>@<neon-host>:5432/<database>'; .venv\Scripts\python.exe -c "import os,certifi;from pydantic import SecretStr;from sqlalchemy import text;from sqlalchemy.engine import make_url;from classync_persistence.configuration import postgres_configuration as pc;from classync_persistence.database import postgres_engine as pe;from classync_persistence.schema import migrate;t=make_url(os.environ['MIGRATION_DATABASE_URL']).set(drivername='postgresql+psycopg',query={});u,o=pc(SecretStr(t.render_as_string(hide_password=False)),transport='verify-full',environment='production',firebase_project_id='classsync-8af14',tenant_id='cdm',application_name='classsync-migrate',tls_root_cert=certifi.where());e=pe(u,connect_args=o,pool_size=1,max_overflow=0);db=e.connect();tx=db.begin();migrate(db,target='0032_faculty_identity_provisioning');tx.commit();print(db.execute(text('SELECT current_user, version_num FROM public.alembic_version')).one());F=['classsync_identity.ensure_faculty_identity(text)','classsync_identity.admin_provision_membership(text,text,text,text)','classsync_identity.faculty_directory()'];q=text('SELECT has_function_privilege(:r,:f,:p)');print([db.execute(q,dict(r='classsync_app',f=f,p='EXECUTE')).scalar() for f in F]+[not db.execute(q,dict(r='public',f=f,p='EXECUTE')).scalar() for f in F]+[db.execute(text('SELECT count(*) FROM information_schema.tables WHERE table_schema LIKE :s AND table_type=:t'),dict(s='classsync%',t='BASE TABLE')).scalar()==27,db.execute(text('SELECT count(*) FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema,table_name) WHERE c.table_schema LIKE :s AND t.table_type=:t'),dict(s='classsync%',t='BASE TABLE')).scalar()==244]);db.close();e.dispose()"
+```
+
+The line holds the password, so clear it from PowerShell history afterwards
+(`Clear-History`, and remove it from `(Get-PSReadLineOption).HistorySavePath`). Before 0032 is
+applied, a deployed gateway falls back to the earlier behaviour (no identity sync, directory
+without names), so apply it, then redeploy Render. Roll back by restoring the Neon restore point
+(the Alembic downgrade drops the three functions and the policy and writes no data).
 
 ## 1. Seed (or re-seed) the defense dataset
 
