@@ -1085,6 +1085,21 @@ a.ws-metrics__cell:hover {
 .slide-over-overlay--wide .drawer {
   max-width: 640px;
 }
+/* Cancel and Back sit together on the left; the one solid action stays bottom-right. */
+.slide-over__footer-start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline-end: auto;
+}
+@media (max-width: 599px) {
+  .slide-over__footer-start {
+    flex: 1 1 100%;
+  }
+  .slide-over__footer-start .button {
+    flex: 1 1 120px;
+  }
+}
 .academic-record-form--drawer {
   display: grid;
   gap: 16px;
