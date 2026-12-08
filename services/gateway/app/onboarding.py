@@ -425,6 +425,12 @@ def validate_strong_password(value: SecretStr) -> None:
         raise ValueError("Password does not meet the security requirements")
 
 
+class ProfileEmailSync(BaseModel):
+    """No fields: everything this call needs is in the verified ID token."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
 def onboarding_router(settings):
     router = APIRouter(prefix="/api/v1/auth", tags=["Account onboarding"])
     buckets, lock = OrderedDict(), Lock()
@@ -501,6 +507,20 @@ def onboarding_router(settings):
         request_principal(request, settings())
         await verify_turnstile_token(body.turnstile_token.get_secret_value(), settings())
         return {"data": {"accepted": True}}
+
+    @router.post("/profile/email-sync")
+    def sync_profile_email(body: ProfileEmailSync, request: Request, response: Response):
+        """Copy the verified sign-in email from the ID token to the caller's student record.
+
+        The address comes only from the verified token, never the body; the body accepts no
+        fields, so a payload naming a student number, section or role is refused.
+        """
+        response.headers["Cache-Control"] = "no-store"
+        principal, repository = context(request, write=True)
+        result = repository.sync_student_email(principal)
+        if result["status"] == "updated":
+            logger.info("student_roster_email_synced")
+        return {"data": result}
 
     @router.get("/onboarding")
     def status(request: Request, response: Response):

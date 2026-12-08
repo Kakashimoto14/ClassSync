@@ -21,6 +21,7 @@ import { FailureBanner } from '../components/ui/AlertBanner';
 import { useFailure } from '../lib/failure';
 import { EmailLink } from '../components/ui/CopyValue';
 import { useMotionPreference } from './motion-preference';
+import { EmailChangeForm, InstitutionalRecord } from './AccountProfileParts';
 
 /** The one "Pause motion" choice, shared with the public overview and every workspace. */
 function MotionSetting() {
@@ -157,21 +158,8 @@ export function AccountProfilePage({
                 </dd>
                 <dt>Email status</dt>
                 <dd>{profile.emailVerified ? 'Verified' : 'Verification required'}</dd>
-                <dt>University access</dt>
-                <dd>
-                  {role === 'administrator'
-                    ? 'Administrator'
-                    : role === 'teacher'
-                      ? 'Teacher'
-                      : 'Student'}{' '}
-                  · Active
-                </dd>
-                {role === 'student' && university.state.status === 'authorized' && (
-                  <>
-                    <dt>Linked student record</dt>
-                    <dd>{university.state.membership.student_id}</dd>
-                  </>
-                )}
+                <dt>Account</dt>
+                <dd>Active</dd>
               </dl>
               <form onSubmit={save} className="account-form">
                 <label htmlFor="account-display-name">Account name</label>
@@ -190,6 +178,10 @@ export function AccountProfilePage({
               </form>
             </section>
           )}
+          {!settings && university.state.status === 'authorized' && (
+            <InstitutionalRecord role={role} membership={university.state.membership} />
+          )}
+          {!settings && role !== 'administrator' && <EmailChangeForm profile={profile} role={role} />}
           {settings && (
             <>
               <section className="account-card" aria-labelledby="account-security-heading">

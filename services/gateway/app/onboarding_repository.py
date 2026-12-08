@@ -115,6 +115,46 @@ class OnboardingRepository:
     def params(self, principal, **extra):
         return {"tenant": self.tenant, "uid": principal.uid, **extra}
 
+    def sync_student_email(self, principal):
+        """Make the caller's roster email match their verified Firebase sign-in email.
+
+        Student-number sign-in resolves this address, so after a verified email change it must
+        follow. Only the caller's own active student record changes, and never to an address
+        another student already registered.
+        """
+        email = normalize_email(principal.email)
+        if email is None or not principal.email_verified:
+            raise HTTPException(403, "Verify your email before continuing")
+        with self.session(principal) as db:
+            row = db.execute(text("""
+                SELECT s.id AS student_id, s.registered_email
+                FROM classsync_identity.memberships m
+                JOIN classsync_identity.students s
+                  ON s.tenant_id=m.tenant_id AND s.id=m.student_id
+                WHERE m.tenant_id=:tenant AND m.uid=:uid AND m.state='active'
+                  AND 'student'=ANY(m.roles)
+                FOR UPDATE OF s
+            """), self.params(principal)).mappings().first()
+            if row is None:
+                return {"status": "not_student"}
+            if normalize_email(row["registered_email"]) == email:
+                return {"status": "unchanged"}
+            if db.scalar(text("""
+                SELECT 1 FROM classsync_identity.students
+                WHERE tenant_id=:tenant AND lower(registered_email)=:email AND id<>:student
+                LIMIT 1
+            """), self.params(principal, email=email, student=row["student_id"])):
+                raise HTTPException(
+                    409,
+                    "That email already belongs to another student record. "
+                    "Contact your administrator.",
+                )
+            db.execute(text("""
+                UPDATE classsync_identity.students SET registered_email=:email
+                WHERE tenant_id=:tenant AND id=:student
+            """), self.params(principal, email=email, student=row["student_id"]))
+            return {"status": "updated"}
+
     def status(self, principal):
         with self.session(principal) as db:
             state = db.scalar(

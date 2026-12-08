@@ -20,6 +20,21 @@ export async function applyEmailVerificationCode(code: string) {
   }
 }
 
+/**
+ * Confirms an email change (`verifyAndChangeEmail`) or its undo (`recoverEmail`). Firebase then
+ * ends the sessions that used the previous address, so this browser signs out as well.
+ */
+export async function applyEmailChangeCode(code: string) {
+  if (!code || code.length > 2048) throw new Error('This link is invalid or expired.');
+  const { auth, sdk } = await provider();
+  try {
+    await sdk.applyActionCode(auth, code);
+  } catch {
+    throw new Error('This link is invalid or expired.');
+  }
+  await sdk.signOut(auth).catch(() => undefined);
+}
+
 export async function resendVerification(expectedUid?: string) {
   await accountRequest('send-verification-email', 'POST', {}, AUTH_TIMEOUT_MS, expectedUid);
 }
