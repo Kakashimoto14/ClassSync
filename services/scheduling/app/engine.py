@@ -48,7 +48,10 @@ class SolverLimits(BaseSettings):
     SOLVER_MAX_WALL_SECONDS caps the wall-clock ceiling above (the Gateway waits 45 s for the
     whole request, including model building and polish). SOLVER_MAX_MEMORY_MB refuses to build
     or search while this process's resident memory is already above it, so a run reports
-    "unknown" instead of growing until the host kills the container; 0 turns the check off.
+    "unknown" instead of growing until the host kills the container. It is off (0) unless set:
+    it measures the whole process, which keeps memory after earlier runs and, under pytest,
+    holds every service at once (274-308 MB in CI), so a fixed default refused healthy runs.
+    Set it only after measuring the deployed process's resident memory between runs.
     CP-SAT's own max_memory_in_mb is not used: OR-Tools 9.15 applies it only to its pure SAT
     solver, and a campus solve measured with a 1 MB limit ran to completion.
     """
@@ -57,7 +60,7 @@ class SolverLimits(BaseSettings):
         env_file=Path(__file__).resolve().parents[3] / ".env", extra="ignore"
     )
     solver_max_wall_seconds: float = Field(default=25.0, gt=0, le=90)
-    solver_max_memory_mb: int = Field(default=250, ge=0, le=16384)
+    solver_max_memory_mb: int = Field(default=0, ge=0, le=16384)
 
 
 def resident_mb():

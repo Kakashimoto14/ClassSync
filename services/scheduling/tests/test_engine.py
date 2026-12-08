@@ -370,10 +370,13 @@ def test_memory_ceiling_stops_before_building_or_searching(monkeypatch):
     assert "400 MB" in result.diagnostics[0].message and not built
 
 
-def test_memory_ceiling_is_off_at_zero_or_where_memory_is_unknown(monkeypatch):
+def test_memory_ceiling_is_off_unless_set_at_zero_or_where_memory_is_unknown(monkeypatch):
     from services.scheduling.app import engine
 
     monkeypatch.setattr(engine, "resident_mb", lambda: 400.0)
+    monkeypatch.delenv("SOLVER_MAX_MEMORY_MB", raising=False)
+    assert engine.SolverLimits(_env_file=None).solver_max_memory_mb == 0
+    assert engine.generate_week(tiny()).solver_status in {"feasible", "optimal"}
     monkeypatch.setenv("SOLVER_MAX_MEMORY_MB", "0")
     assert engine.generate_week(tiny()).solver_status in {"feasible", "optimal"}
     monkeypatch.setattr(engine, "resident_mb", lambda: None)
