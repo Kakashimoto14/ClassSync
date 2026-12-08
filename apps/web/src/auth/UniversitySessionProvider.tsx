@@ -7,8 +7,8 @@ import { UniversitySessionContext } from './university-session-context';
 import { loadUniversitySessionDriver } from './university-session-driver';
 
 /** Saved and shared reads are dropped at sign-out; both modules load only when needed. */
-function forgetSession() {
-  void import('../lib/query-persist').then((saved) => saved.forget());
+function forgetSession(explicit = false) {
+  void import('../lib/query-persist').then((saved) => saved.forgetSignedIn(explicit));
   void import('../lib/institutional-api').then((api) => api.clearReadCache(true));
 }
 
@@ -93,7 +93,7 @@ function ConnectedSessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(() => {
     // Shared campus computers: drop every cached record before anything else happens.
     queryClient.clear();
-    forgetSession();
+    forgetSession(true);
     void current.current?.signOut();
   }, [queryClient]);
   const value = useMemo(
