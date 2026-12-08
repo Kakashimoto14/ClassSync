@@ -35,6 +35,7 @@ GATEWAY = {
     "POST /api/v1/auth/send-verification-email": ("Firebase ID token; IP rate limit and cooldown", "Send the verification e-mail", "", "202 `{data: {accepted}}`"),
     "POST /api/v1/auth/google-sign-in": ("Firebase ID token; Turnstile check and IP rate limit", "Accept a Google sign-in", "", "`{data: {accepted}}`"),
     "GET /api/v1/auth/onboarding": (TOKEN, "Account linking status", "", "`{data: status}`"),
+    "POST /api/v1/auth/profile/email-sync": (MEMBER, "Copy a Student's verified sign-in e-mail to their roster record", "", "`{data: {status}}`; 409, 503"),
     "GET /api/v1/auth/student-claims": (ACCOUNT_ADMIN, "List pending student claims", "", "`{data: [claim]}`"),
     "POST /api/v1/auth/student-claims": (VERIFIED, "Claim a student record", "", "201 `{data}`; 409"),
     "PATCH /api/v1/auth/student-claims/{uid}": (ACCOUNT_ADMIN, "Approve or reject a claim", "", "`{data}`; 403, 409"),

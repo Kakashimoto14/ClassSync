@@ -72,7 +72,7 @@ Content-Type: application/json
 
 | Service | Local port | Operations |
 | --- | --- | --- |
-| gateway | 8000 | 85 |
+| gateway | 8000 | 86 |
 | academic | 8001 | 25 |
 | scheduling | 8002 | 56 |
 | notification | 8003 | 6 |
@@ -114,6 +114,7 @@ Content-Type: application/json
 | GET | `/api/v1/auth/me` | Current identity, role and workspaces | Active member (any role) | - | `{data: identity}` |
 | PATCH | `/api/v1/auth/memberships/{uid}/revoke` | Revoke university access | Administrator; verified e-mail; signed in within 10 minutes | RevokeMembership | `{data}`; 409 |
 | GET | `/api/v1/auth/onboarding` | Account linking status | Firebase ID token | - | `{data: status}` |
+| POST | `/api/v1/auth/profile/email-sync` | Copy a Student's verified sign-in e-mail to their roster record | Active member (any role) | ProfileEmailSync | `{data: {status}}`; 409, 503 |
 | POST | `/api/v1/auth/registration-documents` | Upload a registration form for local OCR | Firebase ID token, verified e-mail; inactive or revoked members refused | multipart file | 201 `{data: scan}`; 413, 422 |
 | POST | `/api/v1/auth/registration-documents/manual` | Start a manual review | Firebase ID token, verified e-mail; inactive or revoked members refused | - | 201 `{data: scan}` |
 | GET | `/api/v1/auth/registration-documents/{scan_id}` | Read your scan | Firebase ID token, verified e-mail; inactive or revoked members refused | - | `{data: scan}`; 404 |
@@ -287,6 +288,7 @@ Content-Type: application/json
 | PasswordResetRequest | `email`, `turnstile_token` | - |
 | PreferencePatch | `expected_revision`, `expected_generation` | `calendar_view`, `compact` |
 | Preferences | - | `calendar_view`, `compact` |
+| ProfileEmailSync | - | - |
 | RevokeMembership | `expected_revision` | - |
 | StudentClaim | `student_id` | - |
 | StudentPasswordCompletion | `student_id`, `challenge_id` | `password`, `turnstile_token` |
