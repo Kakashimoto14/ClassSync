@@ -16,6 +16,8 @@ import { presentationEnabled, presentationOnlyBuild } from '../lib/presentation-
 import { schedulingSandboxEnabled } from '../lib/scheduling-api';
 import { ClassSessionDetails } from '../components/scheduling/ClassSessionDetails';
 import { ExportIcsButton } from '../components/scheduling/ExportIcsButton';
+import { CopyWeekButton } from '../components/scheduling/CopyWeekButton';
+import { useToast } from '../components/workspace/Toast';
 import { Button } from '../components/ui/Button';
 import { StudentPageHeader } from '../components/ui/StudentPageHeader';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
@@ -41,6 +43,7 @@ function printRows(items: CalendarOccurrence[]) {
 
 export function StudentSchedule() {
   const w = useScheduleWorkspace('student');
+  const [actionToast, actionToaster] = useToast(5000);
   const [params, setParams] = useSearchParams();
   useEffect(() => {
     if (!params.has('date')) {
@@ -116,12 +119,16 @@ export function StudentSchedule() {
               <span className="student-btn-text">Print schedule</span>
             </button>
             {w.context.mode === 'published' && (
+              <CopyWeekButton records={records} date={w.date} disabledReason={exportBlocked} onResult={actionToast} />
+            )}
+            {w.context.mode === 'published' && (
               <ExportIcsButton
                 records={records}
                 role="student"
                 view={view}
                 date={w.date}
                 disabledReason={exportBlocked}
+                onResult={actionToast}
               />
             )}
           </div>
@@ -408,6 +415,7 @@ export function StudentSchedule() {
           onClose={() => setSelected(null)}
         />
       )}
+      {actionToaster}
     </section>
   );
 }

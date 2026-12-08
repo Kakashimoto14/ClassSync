@@ -31,7 +31,14 @@ export function useToast(duration = 6000): [(message: ToastMessage) => void, Rea
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const Icon = ICONS[message?.tone ?? 'success'];
   const node = (
-    <div className="ws-toast-region" role="status" aria-live="polite">
+    // The live region is always mounted so a new message is announced; it takes the status
+    // role only while it holds one, so an idle page has no empty status landmarks.
+    <div
+      className="ws-toast-region"
+      role={message ? 'status' : undefined}
+      aria-live="polite"
+      aria-atomic="true"
+    >
       {message && (
         <div className="ws-toast" data-tone={message.tone ?? 'success'} key={message.id}>
           <Icon size={18} aria-hidden="true" />

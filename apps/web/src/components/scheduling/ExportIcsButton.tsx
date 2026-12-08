@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { Button } from '../ui/Button';
-import { useToast } from '../workspace/Toast';
+import { useToast, type ToastMessage } from '../workspace/Toast';
 import type { CalendarRange } from '../../lib/calendar-ics';
 import type { CalendarOccurrence } from '../../lib/calendar-model';
 import type { UserRole } from '../../types/ui';
@@ -17,6 +17,7 @@ export function ExportIcsButton({
   date,
   disabledReason,
   label,
+  onResult,
 }: {
   records: readonly CalendarOccurrence[];
   role: UserRole;
@@ -26,9 +27,12 @@ export function ExportIcsButton({
   disabledReason?: string;
   /** Visible text; defaults to `Export .ics (day|week)`. */
   label?: string;
+  /** A page toast to share, so several actions keep one status region. */
+  onResult?: (message: ToastMessage) => void;
 }) {
   const reason = useId();
-  const [toast, toaster] = useToast(5000);
+  const [ownToast, toaster] = useToast(5000);
+  const toast = onResult ?? ownToast;
   async function save() {
     try {
       const { exportSchedule } = await import('../../lib/calendar-ics');
@@ -61,7 +65,7 @@ export function ExportIcsButton({
           {disabledReason}
         </span>
       )}
-      {toaster}
+      {!onResult && toaster}
     </>
   );
 }

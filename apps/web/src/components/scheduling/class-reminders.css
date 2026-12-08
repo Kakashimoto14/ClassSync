@@ -169,3 +169,8 @@
     transition: none;
   }
 }
+.reminder-toggle__permission {
+  display: block;
+  margin-top: 2px;
+  font-weight: 600;
+}

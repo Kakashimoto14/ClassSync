@@ -204,8 +204,12 @@ describe('useToast', () => {
   }
   it('confirms politely, can be dismissed and clears itself', () => {
     vi.useFakeTimers();
-    render(<Harness />);
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    const { container } = render(<Harness />);
+    // Idle: an empty polite live region, without an empty status landmark.
+    const region = container.querySelector('.ws-toast-region');
+    expect(region).toHaveAttribute('aria-live', 'polite');
+    expect(region).toBeEmptyDOMElement();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('status')).toHaveTextContent('Saved');
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss message' }));
