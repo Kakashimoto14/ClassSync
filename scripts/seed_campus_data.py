@@ -14,6 +14,7 @@ import re
 import sys
 from collections import defaultdict
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -626,9 +627,10 @@ def apply_seed(repo) -> tuple[int, int]:
             )
             from services.academic.app.record_rules import initial_records
 
-            for initial in initial_records(True):
-                repo.write_in(db, period_id, RecordWrite(expected_revision=0, record=initial))
+            # The column default; the same batch create-period uses.
+            repo.seed_new_period(db, period_id, initial_records(True), "institutional")
             snapshot = repo.snapshot_in(db, period_id)
+        _progress(f"period ready with {len(snapshot.records)} records")
         if snapshot.period.calendar is None:
             repo.calendar_in(db, period_id, calendar)
             repo.bump(db, period_id)
@@ -642,17 +644,9 @@ def apply_seed(repo) -> tuple[int, int]:
         records, remapped_ids = _reconcile_seed_records(records, snapshot)
         # Students whose identity row this run creates; only their enrollments may be added
         # to existing constraints, so later Administrator removals are never undone.
-        new_students = {
-            student["id"]
-            for student in students
-            if not db.scalar(
-                text(
-                    "SELECT 1 FROM classsync_identity.students "
-                    "WHERE tenant_id=:tenant AND id=:student"
-                ),
-                {**repo.keys, "student": student["id"]},
-            )
-        }
+        new_students = {student["id"] for student in students} - _existing_ids(
+            db, repo, "students", [student["id"] for student in students]
+        )
         students = [
             {
                 **student,
@@ -662,6 +656,46 @@ def apply_seed(repo) -> tuple[int, int]:
         ]
         index, _ = _record_indexes(snapshot)
         written = 0
+        # Every statement is a cross-region round trip in the hosted layout. New records go
+        # in batches, and the index is kept current in memory: re-reading the whole period
+        # after each write made the run quadratic and kept a Neon seed open for 20 minutes.
+        pending = []
+        data_mode = (
+            db.scalar(
+                text(
+                    "SELECT data_mode FROM classsync_academic.period_metadata "
+                    "WHERE tenant_id=:tenant AND owner_uid=:owner AND id=:period"
+                ),
+                repo.params(period_id),
+            )
+            or "institutional"
+        )
+
+        def stored(kind, identity):
+            entry = index.get((kind, identity))
+            return entry.record if entry else None
+
+        def flush():
+            if not pending:
+                return
+            repo.seed_new_period(db, period_id, pending, data_mode, existing=stored)
+            for new in pending:
+                index[(new.kind, new.id)] = SimpleNamespace(record=new, revision=1)
+            _progress(f"records written: {written}")
+            pending.clear()
+
+        def update(previous, changed):
+            # Records waiting in the batch may be what this update refers to.
+            flush()
+            repo.write_in(
+                db,
+                period_id,
+                RecordWrite(expected_revision=previous.revision, record=changed),
+            )
+            index[(changed.kind, changed.id)] = SimpleNamespace(
+                record=changed, revision=previous.revision + 1
+            )
+
         for record in records:
             previous = index.get((record.kind, record.id))
             if previous:
@@ -677,25 +711,14 @@ def apply_seed(repo) -> tuple[int, int]:
                 ):
                     record = merge_room_defaults(previous.record, record)
                     if not _same(previous.record, record):
-                        repo.write_in(
-                            db,
-                            period_id,
-                            RecordWrite(expected_revision=previous.revision, record=record),
-                        )
+                        update(previous, record)
                         written += 1
-                        # Refresh revisions after each successful record write.
-                        index, _ = _record_indexes(repo.snapshot_in(db, period_id))
                 elif record.kind == "constraints" and any(
                     _same(previous.record, untouched)
                     for untouched in (AcademicConstraints(), default_constraints())
                 ):
-                    repo.write_in(
-                        db,
-                        period_id,
-                        RecordWrite(expected_revision=previous.revision, record=record),
-                    )
+                    update(previous, record)
                     written += 1
-                    index, _ = _record_indexes(repo.snapshot_in(db, period_id))
                 elif record.kind == "constraints":
                     present = {e.student_id for e in previous.record.enrollments}
                     added = [
@@ -707,37 +730,24 @@ def apply_seed(repo) -> tuple[int, int]:
                         merged = previous.record.model_copy(
                             update={"enrollments": [*previous.record.enrollments, *added]}
                         )
-                        repo.write_in(
-                            db,
-                            period_id,
-                            RecordWrite(expected_revision=previous.revision, record=merged),
-                        )
+                        update(previous, merged)
                         written += 1
-                        index, _ = _record_indexes(repo.snapshot_in(db, period_id))
                 elif not _same(previous.record, record) and record.kind != "resources":
                     # Existing records belong to the administrator; never overwrite edits.
                     continue
                 continue
-            repo.write_in(db, period_id, RecordWrite(expected_revision=0, record=record))
+            pending.append(record)
             written += 1
-            index, _ = _record_indexes(repo.snapshot_in(db, period_id))
-        inserted_students = 0
+        flush()
+        _progress(f"records written: {written}")
+        # Each student once, in source order, as the one-row-at-a-time loop inserted them.
+        first_seen = {}
         for student in students:
-            if db.scalar(
-                text(
-                    "SELECT 1 FROM classsync_identity.students "
-                    "WHERE tenant_id=:tenant AND id=:student"
-                ),
-                {**repo.keys, "student": student["id"]},
-            ):
-                continue
-            db.execute(
-                text(
-                    "INSERT INTO classsync_identity.people "
-                    "(tenant_id,id,display_name) VALUES (:tenant,:person,:name)"
-                ),
-                {**repo.keys, "person": student["person_id"], "name": student["display_name"]},
-            )
+            if student["id"] in new_students:
+                first_seen.setdefault(student["id"], student)
+        fresh = list(first_seen.values())
+        _insert_people(db, repo, [(s["person_id"], s["display_name"]) for s in fresh])
+        if fresh:
             db.execute(
                 text(
                     "INSERT INTO classsync_identity.students "
@@ -745,41 +755,73 @@ def apply_seed(repo) -> tuple[int, int]:
                     "verification_source) "
                     "VALUES (:tenant,:student,:person,:email,'unverified','unverified')"
                 ),
-                {
-                    **repo.keys,
-                    "student": student["id"],
-                    "person": student["person_id"],
-                    "email": student["registered_email"],
-                },
+                [
+                    {
+                        **repo.keys,
+                        "student": student["id"],
+                        "person": student["person_id"],
+                        "email": student["registered_email"],
+                    }
+                    for student in fresh
+                ],
             )
-            inserted_students += 1
+        inserted_students = len(fresh)
+        _progress(f"students inserted: {inserted_students}")
         # Faculty identities let an operator bind a Teacher login later
         # (provision_live_accounts.py requires one). No membership or user is created.
+        faculty = {}
         for record in records:
-            if record.kind != "faculty" or db.scalar(
-                text(
-                    "SELECT 1 FROM classsync_identity.faculty "
-                    "WHERE tenant_id=:tenant AND id=:faculty"
-                ),
-                {**repo.keys, "faculty": record.id},
-            ):
-                continue
-            person = stable_uuid("faculty-person", record.id)
-            db.execute(
-                text(
-                    "INSERT INTO classsync_identity.people "
-                    "(tenant_id,id,display_name) VALUES (:tenant,:person,:name)"
-                ),
-                {**repo.keys, "person": person, "name": record.name},
-            )
+            if record.kind == "faculty":
+                faculty.setdefault(record.id, record)
+        known = _existing_ids(db, repo, "faculty", list(faculty))
+        missing = [record for identity, record in faculty.items() if identity not in known]
+        people = [(stable_uuid("faculty-person", record.id), record) for record in missing]
+        _insert_people(db, repo, [(person, record.name) for person, record in people])
+        if people:
             db.execute(
                 text(
                     "INSERT INTO classsync_identity.faculty (tenant_id,id,person_id) "
                     "VALUES (:tenant,:faculty,:person)"
                 ),
-                {**repo.keys, "faculty": record.id, "person": person},
+                [
+                    {**repo.keys, "faculty": record.id, "person": person}
+                    for person, record in people
+                ],
             )
+        _progress(f"faculty identities inserted: {len(people)}")
     return written, inserted_students
+
+
+def _progress(message):
+    print(f"seed: {message}", file=sys.stderr, flush=True)
+
+
+def _existing_ids(db, repo, table, identities):
+    """Which of these identity-row IDs the tenant already holds, in one statement."""
+    if not identities:
+        return set()
+    return set(
+        db.execute(
+            text(
+                f"SELECT id FROM classsync_identity.{table} "  # noqa: S608 - fixed table names
+                "WHERE tenant_id=:tenant AND id = ANY(:ids)"
+            ),
+            {**repo.keys, "ids": list(identities)},
+        )
+        .scalars()
+        .all()
+    )
+
+
+def _insert_people(db, repo, people):
+    if people:
+        db.execute(
+            text(
+                "INSERT INTO classsync_identity.people "
+                "(tenant_id,id,display_name) VALUES (:tenant,:person,:name)"
+            ),
+            [{**repo.keys, "person": person, "name": name} for person, name in people],
+        )
 
 
 def _archive_legacy_period(db, repo) -> bool:
