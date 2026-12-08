@@ -127,6 +127,8 @@ def validate_rows(rows, sections, *, enrolled, existing, existing_emails):
         seen_ids.add(student)
         if not 1 <= len(name) <= 160 or any(ord(char) < 32 for char in name):
             errors.append("Full name must be 1 to 160 characters on one line.")
+        elif not any(char.isalpha() for char in name):
+            errors.append("Full name must contain letters.")
         if email is None:
             errors.append("Email address is not valid.")
         elif email in seen_emails:

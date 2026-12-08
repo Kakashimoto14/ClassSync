@@ -23,6 +23,9 @@ interface Props {
   disabled?: boolean;
   id?: string;
   className?: string;
+  /** Id of a message that explains the field, such as its validation error. */
+  describedBy?: string;
+  invalid?: boolean;
 }
 
 const GAP = 6;
@@ -44,6 +47,8 @@ export function WorkspaceSelect({
   disabled = false,
   id,
   className = '',
+  describedBy,
+  invalid = false,
 }: Props) {
   const base = useId();
   const triggerId = id ?? `${base}-trigger`;
@@ -163,6 +168,8 @@ export function WorkspaceSelect({
         className="ws-select__trigger"
         aria-labelledby={`${base}-label ${triggerId}`}
         aria-haspopup="listbox"
+        aria-describedby={describedBy}
+        aria-invalid={invalid || undefined}
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-activedescendant={open && active >= 0 ? `${base}-opt-${active}` : undefined}

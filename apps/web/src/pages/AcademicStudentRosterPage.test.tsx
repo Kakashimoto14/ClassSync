@@ -92,6 +92,43 @@ describe('connected academic student roster', () => {
     expect(await screen.findByText('Student 26-00102 added to the roster.')).toBeInTheDocument();
   });
 
+  it('normalizes the fields and shows a duplicate email on the email field', async () => {
+    vi.mocked(createAcademicRosterStudent).mockRejectedValue(Object.assign(
+      new Error('That email already belongs to another roster student.'),
+      { status: 409, serverCode: 'student_email_conflict' },
+    ));
+    render(<MemoryRouter><AcademicStudentRosterPage /></MemoryRouter>);
+    expect(await screen.findByText('Aira Santos')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add Student' }));
+    const form = screen.getByRole('form', { name: 'Add student' });
+    const inputs = form.querySelectorAll('input');
+    expect(inputs[1]).toHaveAttribute('placeholder', '24-00001');
+    fireEvent.change(inputs[0], { target: { value: ' Juan  Dela Cruz ' } });
+    fireEvent.change(inputs[1], { target: { value: '2600103' } });
+    expect(inputs[1]).toHaveValue('26-00103');
+    fireEvent.change(inputs[2], { target: { value: ' Juan.DelaCruz@Gmail.com ' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Add Student' }));
+    await waitFor(() => expect(createAcademicRosterStudent).toHaveBeenCalledWith('period', expect.objectContaining({
+      student_id: '26-00103', full_name: 'Juan Dela Cruz', email: 'juan.delacruz@gmail.com',
+    })));
+    await waitFor(() => expect(inputs[2]).toHaveAttribute('aria-invalid', 'true'));
+    expect(within(form).getByText('That email already belongs to another roster student.')).toBeInTheDocument();
+  });
+
+  it('refuses a name without letters before sending', async () => {
+    render(<MemoryRouter><AcademicStudentRosterPage /></MemoryRouter>);
+    expect(await screen.findByText('Aira Santos')).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add Student' }));
+    const form = screen.getByRole('form', { name: 'Add student' });
+    const inputs = form.querySelectorAll('input');
+    fireEvent.change(inputs[0], { target: { value: '12345' } });
+    fireEvent.change(inputs[1], { target: { value: '26-00104' } });
+    fireEvent.change(inputs[2], { target: { value: 'numbers@example.com' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Add Student' }));
+    expect(await within(form).findByText('Enter the student’s name in letters.')).toBeInTheDocument();
+    expect(createAcademicRosterStudent).not.toHaveBeenCalled();
+  });
+
   it('edits a student and moves the enrollment to a different year section', async () => {
     render(<MemoryRouter><AcademicStudentRosterPage /></MemoryRouter>);
     expect(await screen.findByText('Aira Santos')).toBeInTheDocument();

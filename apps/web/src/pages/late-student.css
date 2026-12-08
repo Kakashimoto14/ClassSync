@@ -1,0 +1,32 @@
+/* Add late student drawer: one column of evenly sized fields, errors directly below each. */
+.late-student-form {
+  display: grid;
+  gap: var(--space-4, 16px);
+}
+.late-student-group {
+  display: grid;
+  gap: var(--space-2, 8px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.late-student-group legend {
+  padding: 0;
+  margin-bottom: var(--space-2, 8px);
+  font-weight: 600;
+}
+.late-student-group > label {
+  margin-top: var(--space-2, 8px);
+  font-weight: 500;
+}
+.late-student-group > input,
+.late-student-group .ws-select__trigger {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.late-student-group > small,
+.late-student-group > .field-error {
+  margin-top: calc(-1 * var(--space-1, 4px));
+}

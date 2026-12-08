@@ -11,6 +11,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from classync_contracts.academic import RosterStudentWrite
 from classync_contracts.identity import MembershipAuthorizationError, VerifiedPrincipal
 from classync_contracts.publication import PublicationCommand
 from classync_contracts.scheduling import SaveDraftRequest
@@ -37,13 +38,19 @@ PREVIOUS, HEAD = "0030_facility_issue_reports", "0032_faculty_identity_provision
 TABLE = "classsync_scheduling.publication_late_enrollments"
 
 
-def _member(engine, uid, person, role, student=None):
+def _member(engine, uid, person, role, student=None, *, on_roster=False):
     with transaction(engine("boot")) as db:
         identity_context(db, tenant_id=TENANT, uid=uid)
         audit_actor(db, VerifiedPrincipal(uid="synthetic-provisioner"))
-        execute(db, "INSERT INTO classsync_identity.people(tenant_id,id) VALUES (:t,:p)",
-                t=TENANT, p=person)
-        if student:
+        if on_roster:
+            # The roster already created this student's identity; link the account to it.
+            person = db.scalar(text(
+                "SELECT person_id FROM classsync_identity.students "
+                "WHERE tenant_id=:t AND id=:s"), {"t": TENANT, "s": student})
+        else:
+            execute(db, "INSERT INTO classsync_identity.people(tenant_id,id) VALUES (:t,:p)",
+                    t=TENANT, p=person)
+        if student and not on_roster:
             execute(db, "INSERT INTO classsync_identity.students(tenant_id,id,person_id) "
                         "VALUES (:t,:s,:p)", t=TENANT, s=student, p=person)
         execute(db, "INSERT INTO classsync_identity.memberships "
@@ -75,8 +82,6 @@ def world(cluster):  # noqa: F811
         execute(db, f"GRANT SELECT,INSERT ON {TABLE} TO runtime")
         execute(db, "INSERT INTO classsync_identity.tenants VALUES (:t,:p)", t=TENANT, p=PROJECT)
     _member(engine, ADMIN, "p-admin", "administrator")
-    _member(engine, LATE, "p-late", "student", LATE_ID)
-    _member(engine, OTHER, "p-other", "student", OTHER_ID)
 
     def repository(user, kind, uid=ADMIN):
         return kind(engine(user), tenant_id=TENANT, firebase_project_id=PROJECT,
@@ -100,9 +105,20 @@ def world(cluster):  # noqa: F811
     ), commit=True)
     enrolled = {e.student_id for e in inputs.enrollments}
     assert LATE_ID not in enrolled and OTHER_ID not in enrolled
-    section = sorted(inputs.sections, key=lambda item: item.id)[0]
+    section, other_section = sorted(inputs.sections, key=lambda item: item.id)[:2]
     offerings = {o.id for o in inputs.offerings if o.section_id == section.id}
     assert offerings
+    # Late enrollment after publication: the roster gets the students first, as the drawer does.
+    academic = repository("runtime", PostgresAcademicRepository)
+    for student_id, placed in ((LATE_ID, section), (OTHER_ID, other_section)):
+        academic.create_roster_student(PERIOD_ID, RosterStudentWrite(
+            expected_period_revision=academic.snapshot(PERIOD_ID).period.revision,
+            student_id=student_id, full_name="Late Runtime",
+            email=f"late{student_id.replace('-', '')}@student.example.edu",
+            year_level=placed.year_level or 1, section_id=placed.id, enrollment_status="active",
+        ))
+    _member(engine, LATE, "p-late", "student", LATE_ID, on_roster=True)
+    _member(engine, OTHER, "p-other", "student", OTHER_ID, on_roster=True)
     try:
         yield SimpleNamespace(
             engine=engine, repository=repository, section=section.id, offerings=offerings,
@@ -214,3 +230,15 @@ def test_runbook_grant_check_is_all_true_for_the_hosted_runtime_role(world):
             (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid=l::regclass)
             FROM (VALUES ('classsync_scheduling.publication_late_enrollments')) AS t(l)''')).one()
     assert tuple(row) == (True,) * 7
+
+
+def test_only_a_roster_student_of_that_section_can_be_added(world):
+    admin = world.repository("runtime", PostgresPublicationRepository)
+    with pytest.raises(DraftError) as missing:
+        admin.add_late_student("institutional", PERIOD_ID, "26-90009", world.section, ADMIN)
+    assert (missing.value.status, missing.value.code) == (422, "late_student_not_on_roster")
+    # The roster places OTHER in a different section; the timetable must not disagree with it.
+    with pytest.raises(DraftError) as elsewhere:
+        admin.add_late_student("institutional", PERIOD_ID, OTHER_ID, world.section, ADMIN)
+    assert (elsewhere.value.status, elsewhere.value.code) == (409, "late_student_section_mismatch")
+    assert not [r for r in _rows(world) if r[0] in {OTHER_ID, "26-90009"}]

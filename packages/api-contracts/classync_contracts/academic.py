@@ -241,6 +241,11 @@ class RosterStudentWrite(Contract):
     section_id: str = Field(min_length=1, max_length=80)
     enrollment_status: Literal["active", "inactive", "unverified"] = "unverified"
 
+    @field_validator("student_id", mode="before")
+    @classmethod
+    def trim_student_id(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
     @field_validator("full_name", "section_id")
     @classmethod
     def trim_required_text(cls, value: str) -> str:
@@ -248,6 +253,13 @@ class RosterStudentWrite(Contract):
         if not result:
             raise ValueError("Enter a value")
         return result
+
+    @field_validator("full_name")
+    @classmethod
+    def name_has_letters(cls, value: str) -> str:
+        if not any(char.isalpha() for char in value):
+            raise ValueError("Enter the student's name in letters")
+        return " ".join(value.split())
 
     @field_validator("email")
     @classmethod

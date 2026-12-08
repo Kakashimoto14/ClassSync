@@ -542,3 +542,35 @@ def test_a_record_outside_your_periods_cannot_be_enrolled(database):
     assert refused.value.code == "student_id_conflict"
     assert "not in any of your academic periods" in str(refused.value)
     assert not runtime.roster_page(PERIOD_ID, search="94-00001")["items"]
+
+
+def test_an_email_already_on_the_roster_is_refused_on_create_and_update(database):
+    runtime = database.repository("runtime")
+    section = _section(runtime)
+    runtime.create_roster_student(PERIOD_ID, _student(runtime, section, "29-00011"))
+    runtime.create_roster_student(PERIOD_ID, _student(runtime, section, "29-00012"))
+    taken = "s2900011@student.example.edu"
+
+    def page():
+        return runtime.roster_page(PERIOD_ID, search="29-0001")["items"]
+
+    before = runtime.snapshot(PERIOD_ID).period.revision
+    duplicate = _student(runtime, section, "29-00013").model_copy(update={"email": taken})
+    with pytest.raises(AcademicError) as created:
+        runtime.create_roster_student(PERIOD_ID, duplicate)
+    assert created.value.status == 409 and created.value.code == "student_email_conflict"
+    moved = _student(runtime, section, "29-00012").model_copy(update={"email": taken})
+    with pytest.raises(AcademicError) as updated:
+        runtime.update_roster_student(PERIOD_ID, "29-00012", moved)
+    assert updated.value.code == "student_email_conflict"
+    # Nothing was written: no new student, no address change, no revision bump.
+    assert runtime.snapshot(PERIOD_ID).period.revision == before
+    assert {item["student_id"] for item in page()} == {"29-00011", "29-00012"}
+    # The same address in a different case is the same address.
+    upper = _student(runtime, section, "29-00013").model_copy(update={"email": taken.upper()})
+    with pytest.raises(AcademicError):
+        runtime.create_roster_student(PERIOD_ID, RosterStudentWrite(**upper.model_dump()))
+    # Keeping one's own address is not a conflict.
+    runtime.update_roster_student(
+        PERIOD_ID, "29-00011", _student(runtime, section, "29-00011", name="Runtime Renamed")
+    )

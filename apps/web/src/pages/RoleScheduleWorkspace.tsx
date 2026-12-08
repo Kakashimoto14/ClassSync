@@ -525,6 +525,8 @@ export function RoleScheduleWorkspace({
           period={context.period}
           sections={data.sections.map((section) => ({
             id: section.id,
+            program: section.program_id,
+            year: section.year_level ?? null,
             label:
               section.custom_label ??
               `${section.program_id.toUpperCase()} ${section.year_level ?? ''}${section.section_letter ?? ''}`,
