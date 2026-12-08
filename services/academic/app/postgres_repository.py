@@ -295,13 +295,18 @@ class PostgresAcademicRepository(RosterOperations):
             )
             return self.snapshot_in(db, period_id)
 
-    def seed_new_period(self, db, period_id, records, data_mode):
-        """Write the first records of a period created earlier in this same transaction.
+    def seed_new_period(self, db, period_id, records, data_mode, existing=None):
+        """Write records that do not exist yet in a period, in one batch.
 
         Same rules, payload encoding, SHA-256 checksums, row-level audit triggers and final
         period revision as one write_in per record, in a fixed number of statements: each
         statement is a cross-region round trip, and 63 catalog records one at a time took
         about 300 of them and outran the gateway's 45 s wait.
+
+        `existing(kind, id)` returns a record already stored in this transaction's view of
+        the period, for references to records outside the batch; without it the period
+        holds only what the batch has validated so far. A record that is already stored
+        fails on the table's unique key and rolls the transaction back.
         """
         if any(r.kind == "constraints" and r.enrollments for r in records):
             # Enrollments bind student cohorts through their own per-student statements.
@@ -319,8 +324,12 @@ class PostgresAcademicRepository(RosterOperations):
                     "This record changed. Reload before saving; the newer data was not "
                     "overwritten.",
                 )
-            # A new period holds only what this batch has validated so far.
-            validate_record(record, period_id, lambda kind, identity: written.get((kind, identity)))
+            validate_record(
+                record,
+                period_id,
+                lambda kind, identity: written.get((kind, identity))
+                or (existing(kind, identity) if existing else None),
+            )
             written[(record.kind, record.id)] = record
             payload = encode(record.model_dump(mode="json"))
             params = self.params(

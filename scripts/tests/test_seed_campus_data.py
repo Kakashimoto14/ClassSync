@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
+from classync_contracts.academic import RecordWrite
 
 from scripts.seed_campus_data import (
     ARCHIVED_LEGACY_TITLE,
@@ -144,7 +145,15 @@ class MemoryDB:
 
     def execute(self, statement, params=None):
         sql = str(statement)
+        if isinstance(params, list):  # executemany: one row at a time, as Postgres would
+            for row in params:
+                self.execute(statement, row)
+            return MemoryResult()
         params = params or {}
+        if "SELECT id FROM classsync_identity.students" in sql:
+            return MemoryResult(sorted(set(params["ids"]) & self.repo.students))
+        if "SELECT id FROM classsync_identity.faculty" in sql:
+            return MemoryResult(sorted(set(params["ids"]) & set(self.repo.faculty)))
         if "SELECT id FROM classsync_academic.period_metadata" in sql:
             return MemoryResult([self.repo.period_id])
         if "id=:legacy" in sql and "period_metadata" in sql:
@@ -166,6 +175,8 @@ class MemoryDB:
 
     def scalar(self, statement, params=None):
         params = params or {}
+        if "SELECT data_mode" in str(statement):
+            return "institutional"
         if "classsync_identity.faculty" in str(statement):
             return int(params.get("faculty") in self.repo.faculty)
         return int(params.get("student") in self.repo.students)
@@ -238,6 +249,12 @@ class MemoryRepo:
             allow_cohort_change=allow_cohort_change,
         )
         self.store(record, revision + 1)
+
+    def seed_new_period(self, db, period_id, records, data_mode, existing=None):
+        # Postgres validates in memory, then writes the batch; the fake writes record by record.
+        for record in records:
+            assert (record.kind, record.id) not in self.records
+            self.write_in(db, period_id, RecordWrite(expected_revision=0, record=record))
 
     def bump(self, period_id):
         return None

@@ -5083,3 +5083,48 @@ generation failure (OOM vs CPU starvation vs edge timeout) was not inspected; wh
 generation cannot complete inside the 45 s request; it now fails fast and honestly. Completing it needs
 ≥ 0.5 CPU (a paid Render plan, owner decision) or a deeper model-build optimisation.
 Next: owner review, commit/PR on approval, Render deploy and log check.
+
+### 2026-12-09 — Defense seed: batched writes, no per-record period re-read (base 7bda738, uncommitted)
+Cause: `apply_seed` re-read the whole period (`snapshot_in`) after every record write, so a first
+seed of the new Oregon Neon project (`late-voice-57362530`) sat ~20 minutes in one open
+transaction. It was stopped; it had committed nothing (single transaction, rolled back).
+Change: `scripts/seed_campus_data.py` writes the initial catalog with `seed_new_period`, queues
+new records and writes them in batches (flushed before any update of an existing record), keeps
+the record index current in memory, and inserts students, faculty identities and their people
+rows with one existence check and `executemany` each. `seed_new_period` takes an optional
+`existing(kind, id)` lookup so batched records can reference stored ones; validation, checksums,
+audit triggers and revision accounting are unchanged. Room updates and the constraints/cohort
+write still use the app's `write_in`.
+Evidence: new `services/academic/tests/test_seed_statement_budget_postgres_runtime.py`: first run
+**1,854 statements** (ceiling 2,000), rerun **9** (ceiling 30), 247 offerings / 36 sections /
+53 resources / 57 faculty / 432 students / 1 period, period revision = 1 + calendar + sum of record
+revisions (672). The 11 Postgres seed-dependent test files: 82 passed and the new test failed on
+its own assumed revision baseline (the column starts at 1); after that fix it passed alone. In-memory seed tests 26 passed. Ruff clean on the changed files.
+Neon apply: dry run clean (615 planned records, 432 roster rows); `--apply` exit 0 in **349 s**.
+Read-back as the Neon owner: 1 period `AY 2026-2027 · 1st Semester` (revision 672), records
+constraints 1 / faculty 57 / offerings 247 / programs 9 / resources 53 / sections 36 /
+subjects 225, 1 calendar, 432 cohort bindings, 432 students, 57 faculty identities,
+1 membership (Administrator), no open seed session.
+Next: publish run, Teacher/Student links, final read-back, Render env vars (Part 2 remainder).
+### 2026-12-09 — Oregon Neon (`late-voice-57362530`): publish, account links, read-back
+Publish as the Administrator (`classsync_app`, direct host): generation feasible **247/247, 262
+sessions, 0 hard conflicts**; draft saved; first publish failed with
+`permission denied for function lock_publication_authority`. Migration 0008 revokes it from
+PUBLIC and grants no role; the test cluster, fixtures and qualification script grant it to the
+runtime role explicitly, and the new database had not. Granted
+`EXECUTE ON FUNCTION classsync_scheduling.lock_publication_authority() TO classsync_app` (as
+`classsync_migrator`); no other non-trigger ClassSync function was missing for `classsync_app`.
+The saved draft was then published (sequence 1, 5,688 occurrences, 36 sections, 57 teachers,
+35 rooms); one saved draft remains for AI Review.
+Links (database-only `bind_membership`, no Firebase calls): Teacher -> faculty-06 Ramon Dela
+Cruz; second Teacher -> faculty-02 Jose Reyes; roster 24-00101 set to `active` with the
+owner-supplied email through `update_roster_student` (section BSIT-3A unchanged), then the
+Student UID linked.
+Read-back as owner: PostgreSQL 18.7, alembic head `0032_faculty_identity_provisioning`,
+27 tables / 27 with forced RLS, `classsync_app` and `classsync_migrator` without superuser or
+BYPASSRLS, tenant `cdm` -> `classsync-8af14`, 1 period (revision 674), 4 active memberships
+(Administrator, 2 Teachers, Student 24-00101), 1 published version, 1 publication head,
+1 saved draft. Secret scan: no Neon host, password or `neon.ts` in tracked or untracked files;
+`.env.local` ignored by `.env.*`.
+Open: the runbook/bootstrap should record the `lock_publication_authority` grant for any new
+database; Render variables are the owner's step; seed patch not yet committed.

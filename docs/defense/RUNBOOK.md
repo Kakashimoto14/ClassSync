@@ -133,6 +133,31 @@ applied, a deployed gateway falls back to the earlier behaviour (no identity syn
 without names), so apply it, then redeploy Render. Roll back by restoring the Neon restore point
 (the Alembic downgrade drops the three functions and the policy and writes no data).
 
+## 0c. New database only: grant the publication check
+
+Migration 0008 revokes `classsync_scheduling.lock_publication_authority()` from PUBLIC and grants
+it to no role. Without the grant, every Publish fails with
+`permission denied for function lock_publication_authority` (the user sees "Publication storage
+is unavailable"). The function only checks that the caller is an active Administrator of the
+tenant and returns true or false. Databases set up earlier already carry the grant. A database
+created from scratch (as the Oregon Neon project was on 9 December 2026) needs it once, run as
+`classsync_migrator`:
+
+```sql
+GRANT EXECUTE ON FUNCTION classsync_scheduling.lock_publication_authority() TO classsync_app;
+SELECT has_function_privilege('classsync_app',
+    'classsync_scheduling.lock_publication_authority()', 'EXECUTE');  -- must be true
+```
+
+To check for any other missing grant, list the non-trigger functions in the `classsync_*`
+schemas where `has_function_privilege('classsync_app', oid, 'EXECUTE')` is false; after this
+grant there should be none.
+
+Render's `IDENTITY_`, `ACADEMIC_` and `SCHEDULING_DATABASE_URL` must use the
+`postgresql+psycopg://` scheme, the direct (non-`-pooler`) host with `:5432`, and no query string;
+`postgres_configuration` rejects anything else, and the Neon pooler refuses the
+`statement_timeout` startup option.
+
 ## 1. Seed (or re-seed) the defense dataset
 
 The seed is idempotent and preserves Administrator edits. It also creates one
