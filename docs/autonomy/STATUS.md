@@ -5128,3 +5128,25 @@ BYPASSRLS, tenant `cdm` -> `classsync-8af14`, 1 period (revision 674), 4 active 
 `.env.local` ignored by `.env.*`.
 Open: the runbook/bootstrap should record the `lock_publication_authority` grant for any new
 database; Render variables are the owner's step; seed patch not yet committed.
+### 2026-12-09 — Profile, security and late-student polish (branch `feat/profile-security-polish`, base 64ae87a, head 4d92f92, local commits only)
+Scope approved 9 Dec as "option C": no profile picture, **zero new migrations**, main entry < 98,000 B, NFR-06 (no schedule/PII in Cache Storage or localStorage; clear client state on sign-out/timeout).
+Commits: 51e91a5 entry trim (account actions used only when signed in moved to `auth/account-profile-actions.ts`; entry 98,066 -> 96,866 B);
+fab5231 roster/late student (`^\d{2}-\d{5}$` and "name must contain letters" in `RosterStudentWrite`, import rows and the UI; 409 `student_email_conflict` on create/update;
+late add requires roster membership, 422 `late_student_not_on_roster`, 409 `late_student_section_mismatch`; Program -> Year -> Section cascade with child reset and inline server-code errors);
+233ca75 .ics export feedback in a toast; b5e5d78 profile (read-only role / student number / program-section / faculty ID; email change = re-auth + `verifyBeforeUpdateEmail`;
+`POST /api/v1/auth/profile/email-sync` copies the verified token email to the Student's roster row, `extra="forbid"`, 409 on a taken address);
+094340c student week export, copy week, reminder toggle shows browser permission; 49c9cf1 + 0d4d5c0 idle timeout (lazy `SessionGuards` chunk; `VITE_IDLE_TIMEOUT_MINUTES` 5-240, default 30;
+2-minute alertdialog "Stay signed in" / "Sign out now"; cross-tab activity and sign-out via localStorage timestamps + reason only; sign-out clears TanStack cache, saved reads and per-person
+session/local keys; sign-in shows "Signed out due to inactivity"); 4d92f92 next-class hero on narrow phones (countdown overlapped the time below 420 px, pre-existing).
+Gates (this machine): lint 0 warnings; typecheck clean; vitest **156 files / 1,674 tests passed** (run directly: the `test:web` wrapper hit its 10-minute bound under load, its
+failures were 2 load timeouts plus 2 real AppShell failures, fixed in 0d4d5c0); pytest services+packages **1,662 passed**, 0 skipped (13 m 47 s), incl. Postgres runtime tests for roster email
+conflict, late-student mismatch and email sync (sync returns 503 with no change when the column grant is missing); `test:security` 20/20; `test:artifacts` 5/5; `npm audit --audit-level=low`
+0 vulnerabilities; ruff clean on CI paths and changed files; bundle main entry **97,519 B** (< 98,000).
+Rendered (stubbed Vite harness, headless Chrome, scratchpad only): late-student drawer 360/375/390/430/768/1440 and inline errors; roster add; student home + export toast 360/390/430;
+student schedule; student/teacher profiles; idle warning 360/768/1440 (focus on "Stay signed in"); timeout -> `/auth/login`, saved cache removed, inactivity notice. No page-level horizontal
+overflow at any width. Not verified: screen reader, 200 % zoom, live Firebase `verifyBeforeUpdateEmail` delivery, hosted deploy.
+Owner steps (not done): Neon `GRANT UPDATE (registered_email) ON classsync_identity.students TO classsync_app;` (check `has_column_privilege(...,'UPDATE')`); optional Render/Vercel
+`VITE_IDLE_TIMEOUT_MINUTES`; push/PR/deploy.
+Open risks: duplicate-email rule is app-level (no unique index, race possible); self-service email sync is logged (`student_roster_email_synced`) but not in `administrator_activity`
+(would need a migration); Faculty has no department field, so none is shown.
+Data preservation: no original database touched; Postgres tests used disposable clusters.
