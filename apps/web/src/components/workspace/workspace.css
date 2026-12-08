@@ -835,6 +835,18 @@ a.ws-metrics__cell:hover {
   margin-top: 1px;
   color: var(--status-success);
 }
+.ws-toast[data-tone='info'] {
+  border-color: var(--border-subtle, var(--status-success-border));
+}
+.ws-toast[data-tone='info'] > svg {
+  color: var(--ink-secondary);
+}
+.ws-toast[data-tone='error'] {
+  border-color: var(--status-danger-border, var(--status-danger));
+}
+.ws-toast[data-tone='error'] > svg {
+  color: var(--status-danger);
+}
 .ws-toast strong {
   font-size: 0.875rem;
 }

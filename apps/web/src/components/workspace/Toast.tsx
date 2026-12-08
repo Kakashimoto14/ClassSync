@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { CheckCircle2, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import './workspace.css';
 
 export interface ToastMessage {
   title: string;
   detail?: string;
+  /** `success` (default) confirms a change; `info` reports a result; `error` a failure. */
+  tone?: 'success' | 'info' | 'error';
 }
+
+const ICONS = { success: CheckCircle2, info: Info, error: AlertTriangle };
 
 /**
  * Confirmation after a change: `const [toast, toaster] = useToast()`, call `toast({ title })`
@@ -25,11 +29,12 @@ export function useToast(duration = 6000): [(message: ToastMessage) => void, Rea
     [dismiss, duration],
   );
   useEffect(() => () => window.clearTimeout(timer.current), []);
+  const Icon = ICONS[message?.tone ?? 'success'];
   const node = (
     <div className="ws-toast-region" role="status" aria-live="polite">
       {message && (
-        <div className="ws-toast" key={message.id}>
-          <CheckCircle2 size={18} aria-hidden="true" />
+        <div className="ws-toast" data-tone={message.tone ?? 'success'} key={message.id}>
+          <Icon size={18} aria-hidden="true" />
           <div>
             <strong>{message.title}</strong>
             {message.detail && <p>{message.detail}</p>}
