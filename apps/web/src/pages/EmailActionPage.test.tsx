@@ -6,6 +6,7 @@ import { UniversitySessionContext } from '../auth/university-session-context';
 import { passwordResetProblem } from '../auth/password-reset';
 
 const actions = vi.hoisted(() => ({ verify: vi.fn(), complete: vi.fn(), email: vi.fn() }));
+vi.mock('../auth/account-profile-actions', () => import('../auth/account-actions'));
 vi.mock('../auth/account-actions', () => ({
   verifyPasswordResetCode: actions.verify,
   completePasswordReset: actions.complete,

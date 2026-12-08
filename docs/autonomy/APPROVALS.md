@@ -619,3 +619,19 @@ apply Migration `0032` to Neon". Scope: three SECURITY DEFINER functions plus on
 `memberships` (disclosed to the owner; no table or column), gateway invite/provision routes, notification
 invitation email, both wizards, tests, runbook §0b. Untracked local files are never staged. Not authorized here:
 applying 0032 to Neon, deploying Render, merging PR #15 — all owner actions.
+
+## 9 December 2026 — UI/UX and security polish (late student, export row, profile email, student utilities, idle timeout)
+
+Owner instruction in this session, quoted: "Approve, option C" in answer to the Phase A plan (option C: the
+profile picture is left out of this pass, so **zero new migrations**). Scope: (1) the Add late student form —
+`24-00001` student-number format enforced on frontend and backend, trimmed names with at least one letter,
+lowercase email, Program → Year → Section cascading selectors, inline duplicate student-number/email errors,
+the same validation for every roster add/edit path, and a server check that a late student is on the roster in
+that section; (2) export feedback moved out of the action row; (3) Teacher/Student profile settings with read-only
+institutional fields and a secure email change (recent re-authentication + Firebase `verifyBeforeUpdateEmail`)
+whose verified address is synced from the ID token into the student roster; (4) student week `.ics`, copy and
+print utilities and the reminder permission state; (5) an idle timeout (`VITE_IDLE_TIMEOUT_MINUTES`, 2-minute
+warning) and complete client-state clearing on sign-out. Guardrails, quoted: main web entry "strictly `< 98,000`
+bytes", new UI only in lazy authenticated chunks, NFR-06 ("Never cache schedule data, announcements, or PII in
+Service Worker Cache Storage or `localStorage`"). Local commits are authorized; no push, PR, merge, Neon change,
+Render change or deployment. Untracked defense/manuscript files and the modified manuscript assets are never staged.

@@ -12,6 +12,7 @@ const source = vi.hoisted(() => ({
   refresh: vi.fn(),
   mounts: 0,
 }));
+vi.mock('./account-profile-actions', () => import('./account-actions'));
 vi.mock('./account-actions', () => ({
   accountRequest: source.request,
   observeAccountProfile: source.observe,

@@ -5,6 +5,7 @@ import { InstitutionalEntrance } from './InstitutionalEntrance';
 import { UniversitySessionContext } from '../auth/university-session-context';
 
 const actions = vi.hoisted(() => ({ request: vi.fn(), resend: vi.fn(), refresh: vi.fn() }));
+vi.mock('../auth/account-profile-actions', () => import('../auth/account-actions'));
 vi.mock('../auth/account-actions', async (original) => ({
   ...(await original<typeof import('../auth/account-actions')>()),
   accountRequest: actions.request,

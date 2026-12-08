@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, FileText, ShieldCheck, UploadCloud, X } from 'lucide-react';
-import { accountRequest, observeAccount, type OnboardingStatus } from '../auth/account-actions';
+import { accountRequest, type OnboardingStatus } from '../auth/account-actions';
+import { observeAccount } from '../auth/account-profile-actions';
 import { useUniversitySession } from '../auth/university-session-context';
 import { appMode } from '../config/runtime-config';
 import { Button } from '../components/ui/Button';

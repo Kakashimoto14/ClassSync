@@ -2,12 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { LogOut, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react';
 import { ReminderAlertsToggle } from '../components/scheduling/ClassReminders';
+import { recoverPassword } from '../auth/account-actions';
 import {
   observeAccountProfile,
   updateAccountName,
-  recoverPassword,
   type AccountProfile,
-} from '../auth/account-actions';
+} from '../auth/account-profile-actions';
 import { useUniversitySession } from '../auth/university-session-context';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { Button } from '../components/ui/Button';

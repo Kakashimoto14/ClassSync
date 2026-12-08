@@ -8,7 +8,7 @@ import { recordVerificationDelivery } from './verification-delivery';
 import * as firebaseAuthSdk from 'firebase/auth';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, type User } from 'firebase/auth';
 
-const AUTH_TIMEOUT_MS = 45_000;
+export const AUTH_TIMEOUT_MS = 45_000;
 const GOOGLE_CHALLENGE_KEY = 'classsync.google.challenge';
 
 // A send the server already answered for is not repeated: it could mail twice or spend a check twice.
@@ -29,7 +29,7 @@ async function fetchAuthWithRetry(input: RequestInfo | URL, init: RequestInit) {
   }
 }
 
-async function provider() {
+export async function provider() {
   if (appMode !== 'institutional') throw new Error('University access is not connected.');
   if (!firebaseApp) throw new Error('University access is not connected.');
   return { auth: getAuth(firebaseApp), sdk: firebaseAuthSdk };
@@ -192,20 +192,6 @@ export async function verifyPasswordResetCode(code: string) {
   }
 }
 
-export async function applyEmailVerificationCode(code: string) {
-  if (!code || code.length > 2048) throw new Error('This verification link is invalid or expired.');
-  const { auth, sdk } = await provider();
-  try {
-    await sdk.applyActionCode(auth, code);
-    if (auth.currentUser) {
-      await sdk.reload(auth.currentUser);
-      await auth.currentUser.getIdToken(true);
-    }
-  } catch {
-    throw new Error('This verification link is invalid or expired.');
-  }
-}
-
 /**
  * Firebase saves the password itself, with the same code and web key that checked the link.
  * Firebase owns the code's lifetime and single use, and any project password policy.
@@ -222,19 +208,7 @@ export async function completePasswordReset(code: string, password: string) {
   }
 }
 
-export async function resendVerification(expectedUid?: string) {
-  await accountRequest('send-verification-email', 'POST', {}, AUTH_TIMEOUT_MS, expectedUid);
-}
-
-export async function refreshVerifiedAccount(expectedUid?: string) {
-  const { auth, sdk } = await provider();
-  const user = currentAccount(auth, expectedUid);
-  await sdk.reload(user);
-  if (auth.currentUser !== user) throw new Error('Your account changed. Sign in again.');
-  await user.getIdToken(true);
-}
-
-function currentAccount(auth: import('firebase/auth').Auth, expectedUid?: string) {
+export function currentAccount(auth: import('firebase/auth').Auth, expectedUid?: string) {
   const user = auth.currentUser;
   if (!user) throw new Error('Sign in to continue.');
   if (expectedUid && user.uid !== expectedUid)
@@ -271,44 +245,6 @@ export interface OnboardingStatus {
   membership_state: 'active' | 'inactive' | 'revoked' | null;
   status: string;
   verification_mode?: 'cor_or_roster' | 'strict_roster';
-}
-
-export async function observeAccount(next: (uid: string | null) => void) {
-  const { auth, sdk } = await provider();
-  return sdk.onAuthStateChanged(auth, (user) => next(user?.uid ?? null));
-}
-
-export interface AccountProfile {
-  uid: string;
-  name: string;
-  email: string;
-  emailVerified: boolean;
-  /** True when a password was already chosen (email sign-up), so no second one is requested. */
-  hasPassword?: boolean;
-}
-const profileOf = (user: import('firebase/auth').User): AccountProfile => ({
-  uid: user.uid,
-  name: user.displayName ?? '',
-  email: user.email ?? '',
-  emailVerified: user.emailVerified,
-  hasPassword: (user.providerData ?? []).some((item) => item.providerId === 'password'),
-});
-export async function observeAccountProfile(next: (profile: AccountProfile | null) => void) {
-  const { auth, sdk } = await provider();
-  return sdk.onAuthStateChanged(auth, (user) => next(user ? profileOf(user) : null));
-}
-export async function updateAccountName(
-  name: string,
-  expectedUid?: string,
-): Promise<AccountProfile> {
-  const { auth, sdk } = await provider();
-  const user = currentAccount(auth, expectedUid);
-  const displayName = name.trim();
-  if (!displayName || displayName.length > 100)
-    throw new Error('Enter a name of up to 100 characters.');
-  await sdk.updateProfile(user, { displayName });
-  if (auth.currentUser !== user) throw new Error('Your account changed. Sign in again.');
-  return profileOf(user);
 }
 
 export async function accountRequest<T>(
