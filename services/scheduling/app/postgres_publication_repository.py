@@ -283,12 +283,47 @@ class PostgresPublicationRepository(PublicationRules):
                 raise DraftError(
                     422, "late_student_section", "That section has no published classes."
                 )
+            # The academic roster is the source of truth: only a student it places in this
+            # section may see the section's classes.
+            records = [entry.record for entry in self.academic.snapshot_in(db, period).records]
+            enrolled = next(
+                (
+                    item
+                    for record in records
+                    if record.kind == "constraints"
+                    for item in record.enrollments
+                    if item.student_id == student_id
+                ),
+                None,
+            )
+            if enrolled is None:
+                raise DraftError(
+                    422,
+                    "late_student_not_on_roster",
+                    "Add the student to this period's roster first.",
+                )
+            section_of = {
+                record.id: record.section_id for record in records if record.kind == "offerings"
+            }
+            if section_id not in {section_of.get(item) for item in enrolled.offering_ids}:
+                raise DraftError(
+                    409,
+                    "late_student_section_mismatch",
+                    "The roster places this student in a different section. "
+                    "Choose that section or update the roster first.",
+                )
             result = {"student_id": student_id, "revision": revision, "offerings": len(offerings)}
             existing = set()
             for enrollment in snapshot.enrollments:
                 if enrollment.student_id == student_id:
                     existing |= set(enrollment.offering_ids)
             late = self.late_students(db, self.keys["tenant"], dataset, period, revision)
+            if student_id in late and set(late[student_id]) != set(offerings):
+                raise DraftError(
+                    409,
+                    "late_student_section_mismatch",
+                    "This student was already added to another section on this publication.",
+                )
             if existing >= set(offerings) or student_id in late:
                 return {**result, "status": "already_visible"}
             db.execute(text("""

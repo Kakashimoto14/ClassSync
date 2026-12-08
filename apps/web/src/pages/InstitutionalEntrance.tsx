@@ -257,6 +257,20 @@ export function InstitutionalEntrance() {
   );
 }
 
+// Why someone is back at sign-in: an inactivity sign-out (flag set by the session guard)
+// or a confirmed email change. The page's own effect removes the flag after this first render.
+function arrivalNotice(search: string) {
+  if (new URLSearchParams(search).get('notice') === 'email-changed')
+    return 'Your email address has been changed. Sign in with the new address.';
+  try {
+    if (sessionStorage.getItem(AFTER_SIGN_OUT) === 'idle')
+      return 'Signed out due to inactivity. Sign in again to continue.';
+  } catch {
+    /* storage unavailable */
+  }
+  return '';
+}
+
 function CredentialsForm({
   mode,
   title,
@@ -284,7 +298,8 @@ function CredentialsForm({
   const [errors, setErrors] = useState<LoginValidationErrors & { confirmation?: string }>({});
   const [error, setError] = useState('');
   const [linkSpent, setLinkSpent] = useState(false);
-  const [notice, setNotice] = useState('');
+  const { search: query } = useLocation();
+  const [notice, setNotice] = useState(() => (mode === 'login' ? arrivalNotice(query) : ''));
   const [turnstileToken, setTurnstileToken] = useState('');
   const [googleCheck, setGoogleCheck] = useState(false);
   const [googleError, setGoogleError] = useState('');

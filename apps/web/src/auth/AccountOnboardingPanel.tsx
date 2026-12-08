@@ -2,15 +2,13 @@ import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStor
 import { Button } from '../components/ui/Button';
 import { Link } from 'react-router-dom';
 import { useUniversitySession } from './university-session-context';
+import { accountRequest, accountError, type OnboardingStatus } from './account-actions';
 import {
-  accountRequest,
   refreshVerifiedAccount,
   resendVerification,
-  accountError,
-  type OnboardingStatus,
   observeAccountProfile,
   type AccountProfile,
-} from './account-actions';
+} from './account-profile-actions';
 import { TurnstileWidget } from './TurnstileWidget';
 import { PasswordStrengthChecklist } from './PasswordStrengthChecklist';
 import { passwordStrengthComplete } from './password-strength';

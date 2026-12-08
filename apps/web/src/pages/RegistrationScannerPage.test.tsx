@@ -11,6 +11,7 @@ vi.mock('../config/runtime-config', () => ({
     return source.mode;
   },
 }));
+vi.mock('../auth/account-profile-actions', () => import('../auth/account-actions'));
 vi.mock('../auth/account-actions', () => ({
   accountRequest: source.request,
   observeAccount: source.observe,

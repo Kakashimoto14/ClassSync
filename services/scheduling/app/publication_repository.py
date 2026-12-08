@@ -108,6 +108,12 @@ class PublicationRepository(PublicationRules):
                 if enrollment.student_id == student_id:
                     existing |= set(enrollment.offering_ids)
             late = self.late_students(db, tenant, dataset, period, revision)
+            if student_id in late and set(late[student_id]) != set(offerings):
+                raise DraftError(
+                    409,
+                    "late_student_section_mismatch",
+                    "This student was already added to another section on this publication.",
+                )
             if existing >= set(offerings) or student_id in late:
                 return {**result, "status": "already_visible"}
             db.execute(

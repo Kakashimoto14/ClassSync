@@ -30,6 +30,55 @@ export function forget() {
   }
 }
 
+import { SIGN_OUT_SIGNAL } from '../auth/idle-timeout';
+export { SIGN_OUT_SIGNAL };
+
+// Per-person data kept for this tab while signed in.
+const SIGNED_IN_KEYS = [
+  /^classsync\.rq$/,
+  /^classsync\.active-period$/,
+  /^classsync\.class-reminder-alerts$/,
+  /^classsync\.workspace\./,
+  /^classsync\.prewarm$/,
+];
+// Account flows that may hold an email address; ended only by an explicit sign-out.
+const ACCOUNT_KEYS = [
+  /^classsync\.onboarding\./,
+  /^classsync\.verification-delivery:/,
+  /^classsync\.cooldown\./,
+];
+// Shared by the tabs of this browser.
+const DEVICE_KEYS = [/^classsync\.alerts-read\./];
+
+function drop(storage: Storage, patterns: RegExp[]) {
+  for (let index = storage.length - 1; index >= 0; index -= 1) {
+    const key = storage.key(index);
+    if (key && patterns.some((pattern) => pattern.test(key))) storage.removeItem(key);
+  }
+}
+
+/**
+ * Clear this browser's ClassSync state for the signed-out person. Any sign-out (including
+ * one noticed from another tab) drops signed-in data; an explicit sign-out or inactivity
+ * timeout also drops account-flow keys and tells the other tabs to sign out.
+ * Kept: device preferences (sidebar, motion) and the one-shot after-sign-out destination.
+ */
+export function forgetSignedIn(explicit = false) {
+  forget();
+  try {
+    drop(sessionStorage, explicit ? [...SIGNED_IN_KEYS, ...ACCOUNT_KEYS] : SIGNED_IN_KEYS);
+    drop(localStorage, DEVICE_KEYS);
+    if (explicit) {
+      const previous = Number(localStorage.getItem(SIGN_OUT_SIGNAL)?.split(':').pop());
+      // A tab that is signing out because another tab asked must not echo the signal back.
+      if (!(Date.now() - previous < 2000))
+        localStorage.setItem(SIGN_OUT_SIGNAL, `manual:${Date.now()}`);
+    }
+  } catch {
+    // Storage can be blocked; there is then nothing kept.
+  }
+}
+
 function save(client: QueryClient, authority: string) {
   const size = (query: Query) => JSON.stringify(query.state.data ?? null).length;
   let total = 0;

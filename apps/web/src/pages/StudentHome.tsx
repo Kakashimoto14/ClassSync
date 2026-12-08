@@ -44,6 +44,7 @@ import { EmptyStateCard } from '../components/ui/EmptyStateCard';
 import { useAppQueryClient } from '../lib/app-query';
 import { appMode } from '../config/runtime-config';
 import { ExportIcsButton } from '../components/scheduling/ExportIcsButton';
+import { useToast } from '../components/workspace/Toast';
 
 function countdownLabel(start: string, now: number) {
   const minutes = Math.max(1, Math.ceil((Date.parse(start) - now) / 60_000));
@@ -79,6 +80,7 @@ export function StudentHome({
   const [selected, setSelected] = useState<CalendarOccurrence | null>(null);
   const [roomQuery, setRoomQuery] = useState('');
   const [range, setRange] = useState<'today' | 'week'>('today');
+  const [actionToast, actionToaster] = useToast(5000);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000);
@@ -382,12 +384,10 @@ export function StudentHome({
                     </Link>
                   )}
                   {w.context.mode === 'published' && (
-                    <ExportIcsButton
-                      records={w.records}
-                      role="student"
-                      view={range === 'today' ? 'day' : 'week'}
-                      date={w.date}
-                    />
+                    <>
+                      <ExportIcsButton records={w.records} role="student" view="day" date={w.date} onResult={actionToast} />
+                      <ExportIcsButton records={w.records} role="student" view="week" date={w.date} onResult={actionToast} />
+                    </>
                   )}
                 </>
               )
@@ -542,6 +542,7 @@ export function StudentHome({
         </>
       )}
       {detailsDialog}
+      {actionToaster}
     </section>
   );
 }

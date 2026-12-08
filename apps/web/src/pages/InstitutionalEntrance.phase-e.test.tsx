@@ -11,6 +11,7 @@ const actions = vi.hoisted(() => ({
   create: vi.fn(), signIn: vi.fn(), verify: vi.fn(), request: vi.fn(), refreshAccount: vi.fn(),
   resend: vi.fn(), resetVerify: vi.fn(), resetComplete: vi.fn(),
 }));
+vi.mock('../auth/account-profile-actions', () => import('../auth/account-actions'));
 vi.mock('../auth/account-actions', async (original) => ({
   ...(await original<typeof import('../auth/account-actions')>()),
   createStudentAccount: actions.create,

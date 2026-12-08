@@ -201,3 +201,20 @@
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   }
 }
+/* Three actions (Find room + two exports): the first takes the row, the exports share the next. */
+@media (max-width: 599px) {
+  .up-next__actions > :first-child:nth-last-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+/* Narrow phones: the countdown goes under the time instead of over it, and actions stack. */
+@media (max-width: 419px) {
+  .up-next__countdown {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: start;
+  }
+  .up-next__actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

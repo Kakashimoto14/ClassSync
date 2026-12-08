@@ -1,0 +1,43 @@
+/* Inactivity warning: a small centred alert dialog above everything else. Lazy chunk only. */
+.idle-warning-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(15 23 42 / 0.45);
+}
+.idle-warning {
+  display: grid;
+  gap: 12px;
+  width: min(420px, 100%);
+  padding: 24px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+  box-shadow: var(--shadow-elevated);
+}
+.idle-warning h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.idle-warning p {
+  margin: 0;
+  color: var(--ink-secondary);
+}
+.idle-warning__clock {
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-primary);
+}
+.idle-warning__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.idle-warning__actions .button {
+  flex: 1 1 160px;
+  min-height: 44px;
+}

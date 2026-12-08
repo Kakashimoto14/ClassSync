@@ -452,6 +452,13 @@
         "title": "Preferences",
         "type": "object"
       },
+      "ProfileEmailSync": {
+        "additionalProperties": false,
+        "description": "No fields: everything this call needs is in the verified ID token.",
+        "properties": {},
+        "title": "ProfileEmailSync",
+        "type": "object"
+      },
       "RevokeMembership": {
         "additionalProperties": false,
         "properties": {
@@ -2372,6 +2379,67 @@
           }
         ],
         "summary": "Status",
+        "tags": [
+          "Account onboarding"
+        ]
+      }
+    },
+    "/api/v1/auth/profile/email-sync": {
+      "post": {
+        "description": "Copy the verified sign-in email from the ID token to the caller's student record.\n\nThe address comes only from the verified token, never the body; the body accepts no\nfields, so a payload naming a student number, section or role is refused.",
+        "operationId": "sync_profile_email_api_v1_auth_profile_email_sync_post",
+        "parameters": [
+          {
+            "description": "Select a granted workspace; verified by the server.",
+            "in": "header",
+            "name": "X-ClassSync-Role",
+            "required": false,
+            "schema": {
+              "enum": [
+                "student",
+                "teacher",
+                "administrator"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileEmailSync"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "FirebaseBearer": []
+          }
+        ],
+        "summary": "Sync Profile Email",
         "tags": [
           "Account onboarding"
         ]

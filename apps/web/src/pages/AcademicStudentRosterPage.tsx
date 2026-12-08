@@ -19,6 +19,8 @@ import { setActivePeriod } from '../lib/active-period';
 import { AcademicSetupTabs } from './AcademicSetupTabs';
 import { useAppQueryClient, useAuthorityKey } from '../lib/app-query';
 import { useFieldErrors } from '../lib/field-errors';
+import { formatStudentNumber } from '../auth/student-number';
+import { NAME_PATTERN } from './roster-fields';
 import { useConfirm } from '../components/ui/ConfirmDialog';
 import { EmailLink } from '../components/ui/CopyValue';
 
@@ -187,8 +189,8 @@ export function AcademicStudentRosterPage() {
     const body: RosterStudentWrite = {
       ...form,
       student_id: form.student_id.trim(),
-      full_name: form.full_name.trim(),
-      email: form.email.trim(),
+      full_name: form.full_name.trim().replace(/\s+/g, ' '),
+      email: form.email.trim().toLowerCase(),
       expected_period_revision: page.period_revision,
     };
     try {
@@ -301,9 +303,9 @@ export function AcademicStudentRosterPage() {
     {formOpen && <form className="student-roster-form" aria-label={editingId ? 'Edit student' : 'Add student'} ref={fields.ref} noValidate onSubmit={fields.submit(saveStudent)}>
       <h3>{editingId ? `Edit ${editingId}` : 'Add student'}</h3>
       {!editingId && <p>To enroll a student from an earlier period, enter the same student ID, name and email. Their university record and status are not changed.</p>}
-      <label>Full name<input name="full_name" required maxLength={160} value={form.full_name} placeholder="e.g., Aira Santos" onChange={(event) => setForm({ ...form, full_name: event.target.value })}/><small>Enter the student’s registered full name. Required.</small></label>
-      <label>Student ID<input name="student_id" required title="Use the format 24-00101." pattern="[0-9]{2}-[0-9]{5}" maxLength={8} value={form.student_id} placeholder="24-00101" onChange={(event) => setForm({ ...form, student_id: event.target.value })}/><small>Use the student number from the roster. Required.</small></label>
-      <label>Email<input name="email" required type="email" maxLength={320} value={form.email} placeholder="student@student.pnm.edu.ph" onChange={(event) => setForm({ ...form, email: event.target.value })}/><small>Enter the roster contact email. A changed address is marked unverified. Required.</small></label>
+      <label>Full name<input name="full_name" required maxLength={160} pattern={NAME_PATTERN} title="Enter the student’s name in letters." autoComplete="off" value={form.full_name} placeholder="e.g., Juan Dela Cruz" onChange={(event) => setForm({ ...form, full_name: event.target.value })}/><small>Enter the student’s registered full name. Required.</small></label>
+      <label>Student ID<input name="student_id" required title="Use the format 24-00001." pattern="[0-9]{2}-[0-9]{5}" maxLength={8} inputMode="numeric" autoComplete="off" value={form.student_id} placeholder="24-00001" onChange={(event) => setForm({ ...form, student_id: formatStudentNumber(event.target.value) })}/><small>Use the student number from the roster. Required.</small></label>
+      <label>Email<input name="email" required type="email" maxLength={320} autoComplete="off" value={form.email} placeholder="e.g., juan.delacruz@gmail.com" onChange={(event) => setForm({ ...form, email: event.target.value })}/><small>Enter the roster contact email. A changed address is marked unverified. Required.</small></label>
       <label>Year level<select name="year_level" required value={form.year_level} onChange={(event) => {
         const nextYear = Number(event.target.value);
         const nextSection = activeSections.find((item) => item.year_level === nextYear);

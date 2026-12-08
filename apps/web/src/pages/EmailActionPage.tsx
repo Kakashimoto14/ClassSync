@@ -4,7 +4,8 @@ import { Button } from '../components/ui/Button';
 import { PasswordStrengthChecklist } from '../auth/PasswordStrengthChecklist';
 import { PasswordInput } from '../auth/PasswordInput';
 import { passwordStrengthComplete } from '../auth/password-strength';
-import { applyEmailVerificationCode, completePasswordReset, verifyPasswordResetCode } from '../auth/account-actions';
+import { completePasswordReset, verifyPasswordResetCode } from '../auth/account-actions';
+import { applyEmailChangeCode, applyEmailVerificationCode } from '../auth/account-profile-actions';
 import { passwordResetProblem, type PasswordResetError } from '../auth/password-reset';
 import { useUniversitySession } from '../auth/university-session-context';
 import { EntranceLayout } from './InstitutionalEntrance';
@@ -12,7 +13,9 @@ import './institutional-entrance.css';
 import { AlertBanner } from '../components/ui/AlertBanner';
 import { ClassSyncInlineSpinner } from '../components/loading/ClassSyncLoading';
 
-type ActionState = 'checking' | 'verified' | 'reset-ready' | 'complete' | 'invalid';
+type ActionState = 'checking' | 'verified' | 'reset-ready' | 'complete' | 'email-changed' | 'invalid';
+
+const EMAIL_CHANGE_MODES = new Set(['verifyAndChangeEmail', 'recoverEmail']);
 
 export function EmailActionPage() {
   const [params] = useSearchParams();
@@ -44,7 +47,12 @@ export function EmailActionPage() {
         })
       : mode === 'resetPassword'
         ? verifyPasswordResetCode(code).then(() => setState('reset-ready'))
-        : Promise.reject(new Error('Invalid account action'));
+        : mode && EMAIL_CHANGE_MODES.has(mode)
+          ? applyEmailChangeCode(code).then(() => {
+              setState('email-changed');
+              navigate(`/auth/action?mode=${mode}`, { replace: true });
+            })
+          : Promise.reject(new Error('Invalid account action'));
     void check.catch((failure) => {
       if (mode === 'resetPassword') setProblem(passwordResetProblem(failure));
       setState('invalid');
@@ -82,7 +90,15 @@ export function EmailActionPage() {
   return (
     <EntranceLayout>
       <section className="email-action-card" aria-busy={state === 'checking' || busy}>
-        <h1>{mode === 'verifyEmail' ? 'Verify your email' : 'Reset your password'}</h1>
+        <h1>
+          {mode === 'verifyEmail'
+            ? 'Verify your email'
+            : mode === 'verifyAndChangeEmail'
+              ? 'Confirm your new email'
+              : mode === 'recoverEmail'
+                ? 'Restore your email'
+                : 'Reset your password'}
+        </h1>
         {state === 'checking' && (
           <p role="status">
             <ClassSyncInlineSpinner />
@@ -118,6 +134,16 @@ export function EmailActionPage() {
             </Button>
           </form>
         )}
+        {state === 'email-changed' && (
+          <>
+            <p role="status">
+              {mode === 'recoverEmail'
+                ? 'Your previous sign-in email is restored. If you did not ask for the change, reset your password now.'
+                : 'Your sign-in email is changed. Sign in again with the new address.'}
+            </p>
+            <Link className="button" to="/auth/login">Sign in</Link>
+          </>
+        )}
         {state === 'complete' && (
           <>
             <p role="status">Your password has been updated.</p>
@@ -151,7 +177,7 @@ export function EmailActionPage() {
             </Link>
           </>
         )}
-        {state !== 'complete' && <p><Link to="/auth/login">Return to sign in</Link></p>}
+        {state !== 'complete' && state !== 'email-changed' && <p><Link to="/auth/login">Return to sign in</Link></p>}
       </section>
     </EntranceLayout>
   );

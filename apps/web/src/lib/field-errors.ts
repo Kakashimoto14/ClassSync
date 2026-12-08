@@ -161,6 +161,14 @@ export function useFieldErrors() {
   return { ref, check, reject, place, submit };
 }
 
+// Conflicts the services name by code, and the field that holds the clashing value.
+const CONFLICT_FIELDS: Record<string, string> = {
+  student_email_conflict: 'email',
+  student_roster_duplicate: 'student_id',
+  student_id_conflict: 'student_id',
+  student_id_period_linked: 'student_id',
+};
+
 // Rules the services state in words rather than by field.
 const MESSAGE_FIELDS: Array<[RegExp, string[]]> = [
   [/verified section population/i, ['population']],
@@ -184,8 +192,12 @@ export function fieldProblems(error: unknown, present: (name: string) => boolean
   const failure = (error ?? {}) as {
     status?: number;
     message?: string;
+    serverCode?: string;
     fields?: Array<{ field: string; message: string }>;
   };
+  const conflict = failure.serverCode ? CONFLICT_FIELDS[failure.serverCode] : undefined;
+  if (conflict && present(conflict))
+    return [{ name: conflict, message: failure.message || 'This value is already in use.' }];
   if (failure.status !== 422) return [];
   const stated = failure.fields?.length
     ? failure.fields

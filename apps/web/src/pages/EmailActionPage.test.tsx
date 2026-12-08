@@ -5,11 +5,13 @@ import { EmailActionPage } from './EmailActionPage';
 import { UniversitySessionContext } from '../auth/university-session-context';
 import { passwordResetProblem } from '../auth/password-reset';
 
-const actions = vi.hoisted(() => ({ verify: vi.fn(), complete: vi.fn(), email: vi.fn() }));
+const actions = vi.hoisted(() => ({ verify: vi.fn(), complete: vi.fn(), email: vi.fn(), change: vi.fn() }));
+vi.mock('../auth/account-profile-actions', () => import('../auth/account-actions'));
 vi.mock('../auth/account-actions', () => ({
   verifyPasswordResetCode: actions.verify,
   completePasswordReset: actions.complete,
   applyEmailVerificationCode: actions.email,
+  applyEmailChangeCode: actions.change,
 }));
 
 const firebase = (code: string) => passwordResetProblem(Object.assign(new Error('raw'), { code }));
@@ -73,4 +75,25 @@ it('reports an expired link on arrival', async () => {
   const alert = await screen.findByRole('alert');
   expect(alert).toHaveTextContent('This reset link has expired');
   expect(within(alert).getByRole('link', { name: 'Request a new reset link' })).toBeInTheDocument();
+});
+
+it('confirms an email change link, then asks to sign in with the new address', async () => {
+  actions.change.mockResolvedValue(undefined);
+  page('/auth/action?mode=verifyAndChangeEmail&oobCode=change-code');
+  expect(screen.getByRole('heading', { name: 'Confirm your new email' })).toBeInTheDocument();
+  expect(await screen.findByText(/Your sign-in email is changed/)).toBeInTheDocument();
+  expect(actions.change).toHaveBeenCalledWith('change-code');
+  expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/auth/login');
+});
+
+it('restores the previous email from a recovery link and points to a password reset', async () => {
+  actions.change.mockResolvedValue(undefined);
+  page('/auth/action?mode=recoverEmail&oobCode=undo-code');
+  expect(await screen.findByText(/previous sign-in email is restored/)).toBeInTheDocument();
+});
+
+it('says a used email-change link is expired', async () => {
+  actions.change.mockRejectedValueOnce(new Error('This link is invalid or expired.'));
+  page('/auth/action?mode=verifyAndChangeEmail&oobCode=used');
+  expect(await screen.findByText('This link has expired or was already used.')).toBeInTheDocument();
 });

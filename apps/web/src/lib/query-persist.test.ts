@@ -74,3 +74,35 @@ it('survives unreadable stored text without throwing', () => {
   expect(() => restore(new QueryClient(), AUTHORITY)).not.toThrow();
   expect(sessionStorage.getItem(PERSIST_KEY)).toBeNull();
 });
+
+it('sign-out drops per-person keys, keeps device preferences and signals other tabs once', async () => {
+  const { forgetSignedIn, SIGN_OUT_SIGNAL } = await import('./query-persist');
+  localStorage.clear();
+  sessionStorage.setItem('classsync.rq', '{}');
+  sessionStorage.setItem('classsync.workspace.filters', 'x');
+  sessionStorage.setItem('classsync.onboarding.email', 'someone@example.test');
+  sessionStorage.setItem('classsync.after-signout', 'idle');
+  localStorage.setItem('classsync.alerts-read.uid-1', '[]');
+  localStorage.setItem('classsync.sidebar', 'rail');
+
+  // Noticed (for example a token expiry): signed-in data goes, account flows stay.
+  forgetSignedIn();
+  expect(sessionStorage.getItem('classsync.rq')).toBeNull();
+  expect(sessionStorage.getItem('classsync.workspace.filters')).toBeNull();
+  expect(sessionStorage.getItem('classsync.onboarding.email')).not.toBeNull();
+  expect(localStorage.getItem('classsync.alerts-read.uid-1')).toBeNull();
+  expect(localStorage.getItem(SIGN_OUT_SIGNAL)).toBeNull();
+
+  // Explicit: account flows go too and the other tabs are told.
+  forgetSignedIn(true);
+  expect(sessionStorage.getItem('classsync.onboarding.email')).toBeNull();
+  expect(localStorage.getItem(SIGN_OUT_SIGNAL)).toMatch(/^manual:\d+$/);
+  expect(localStorage.getItem('classsync.sidebar')).toBe('rail');
+  expect(sessionStorage.getItem('classsync.after-signout')).toBe('idle');
+
+  // A tab answering an inactivity signal does not overwrite the reason.
+  localStorage.setItem(SIGN_OUT_SIGNAL, `idle:${Date.now()}`);
+  forgetSignedIn(true);
+  expect(localStorage.getItem(SIGN_OUT_SIGNAL)).toMatch(/^idle:/);
+  localStorage.clear();
+});

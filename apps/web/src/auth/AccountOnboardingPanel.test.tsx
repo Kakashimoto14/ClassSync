@@ -14,6 +14,7 @@ const source = vi.hoisted(() => ({
   refresh: vi.fn(),
   turnstileReady: true,
 }));
+vi.mock('./account-profile-actions', () => import('./account-actions'));
 vi.mock('./account-actions', () => ({
   accountRequest: source.request,
   observeAccountProfile: source.observe,

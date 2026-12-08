@@ -119,6 +119,12 @@ export function ReminderAlertsToggle({ role }: { role: Role }) {
           ? 'In-browser alert while ClassSync is open.'
           : 'Works only while ClassSync is open in this tab. Nothing is sent from a server.';
   const blocked = alerts.support === 'unsupported' || alerts.support === 'denied';
+  const permission = {
+    granted: 'Allowed',
+    default: 'Not asked yet. Turning this on asks your browser.',
+    denied: 'Blocked',
+    unsupported: 'Not supported',
+  }[alerts.support];
   return (
     <div className="reminder-toggle">
       <span className="reminder-toggle__icon" aria-hidden="true">
@@ -128,7 +134,9 @@ export function ReminderAlertsToggle({ role }: { role: Role }) {
         <span id={`reminder-alerts-label-${role}`} className="reminder-toggle__title">
           Class reminder alerts ({REMINDER_LEAD_MINUTES} min before)
         </span>
-        <p id={`reminder-alerts-note-${role}`}>{note}</p>
+        <p id={`reminder-alerts-note-${role}`}>
+          {note} <span className="reminder-toggle__permission">Browser permission: {permission}</span>
+        </p>
       </div>
       <button
         type="button"

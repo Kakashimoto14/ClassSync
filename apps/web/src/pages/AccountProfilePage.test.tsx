@@ -14,6 +14,7 @@ const fixture = vi.hoisted(() => ({
   signOut: vi.fn(),
   onTurnstileToken: vi.fn(),
 }));
+vi.mock('../auth/account-profile-actions', () => import('../auth/account-actions'));
 vi.mock('../auth/account-actions', () => ({
   observeAccountProfile: async (next: (value: unknown) => void) => {
     next(fixture.profile);

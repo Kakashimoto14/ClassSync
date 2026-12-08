@@ -29,11 +29,24 @@ def test_roster_student_contract_normalizes_fields_and_keeps_general_email_domai
     assert record.email == "aira.santos@student.pnm.edu.ph"
 
 
+def test_roster_student_contract_trims_the_number_and_tidies_the_name():
+    record = RosterStudentWrite.model_validate(
+        student_payload(student_id=" 24-00001 ", full_name=" Juan   Dela  Cruz ")
+    )
+    assert record.student_id == "24-00001"
+    assert record.full_name == "Juan Dela Cruz"
+
+
 @pytest.mark.parametrize(
     "changes",
     [
         {"student_id": "bad-id"},
         {"full_name": "  "},
+        {"full_name": "12345"},
+        {"full_name": " - . "},
+        {"student_id": "2400001"},
+        {"student_id": "24-000011"},
+        {"student_id": "24-0001"},
         {"email": "not-an-email"},
         {"year_level": 5},
         {"section_id": " "},
@@ -162,3 +175,14 @@ def test_roster_read_passes_the_status_query_to_the_repository(monkeypatch):
     assert client.get(path).status_code == 200
     assert client.get(path, params={"status": "graduated"}).status_code == 422
     assert calls == [("period-a", "inactive"), ("period-a", None)]
+
+
+def test_roster_import_refuses_a_name_without_letters():
+    from services.academic.app.roster_import import validate_rows
+
+    section = {"id": "bsit-3a", "label": "BSIT-3A", "record": None, "offerings": ["o"]}
+    rows = [{"line": 2, "student_id": "24-00001", "full_name": "12345",
+             "email": "juan.delacruz@gmail.com", "section": "BSIT-3A"}]
+    checked = validate_rows(rows, {"bsit-3a": section}, enrolled=set(), existing={},
+                            existing_emails=set())
+    assert "Full name must contain letters." in checked[0]["errors"]

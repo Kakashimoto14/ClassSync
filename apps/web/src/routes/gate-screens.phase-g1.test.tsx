@@ -75,6 +75,21 @@ describe('session gates', () => {
     expect(screen.queryByText('You are offline')).not.toBeInTheDocument();
   });
 
+  it('explains an inactivity sign-out once, then forgets it', () => {
+    sessionStorage.setItem('classsync.after-signout', 'idle');
+    const first = session({ status: 'signed-out' }, <InstitutionalEntrance />, '/auth/login');
+    expect(screen.getByText('Signed out due to inactivity. Sign in again to continue.')).toBeInTheDocument();
+    expect(sessionStorage.getItem('classsync.after-signout')).toBeNull();
+    first.unmount();
+    session({ status: 'signed-out' }, <InstitutionalEntrance />, '/auth/login');
+    expect(screen.queryByText(/Signed out due to inactivity/)).not.toBeInTheDocument();
+  });
+
+  it('confirms a changed email address on the sign-in page', () => {
+    session({ status: 'signed-out' }, <InstitutionalEntrance />, '/auth/login?notice=email-changed');
+    expect(screen.getByText(/Your email address has been changed/)).toBeInTheDocument();
+  });
+
   it('replaces a spent reset form with the only useful action', () => {
     session({ status: 'signed-out' }, <InstitutionalEntrance />, '/auth/reset-password');
     expect(screen.getByRole('alert')).toHaveTextContent('invalid or expired');

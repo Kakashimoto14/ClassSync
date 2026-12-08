@@ -23,6 +23,8 @@ import { useUniversitySession } from '../../auth/university-session-context';
 const QuickJump = lazy(() =>
   import('../workspace/QuickJump').then((module) => ({ default: module.QuickJump })),
 );
+// Idle timeout, cross-tab sign-out and email sync: a signed-in-only chunk.
+const SessionGuards = lazy(() => import('../../auth/SessionGuards'));
 const roleNames = { student: 'Student', teacher: 'Teacher', administrator: 'Administrator' };
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -489,6 +491,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         ))}
       </nav>
+      {institutional && member && (
+        <Suspense fallback={null}>
+          <SessionGuards />
+        </Suspense>
+      )}
       {jumpOpen && (
         <Suspense fallback={null}>
           <QuickJump

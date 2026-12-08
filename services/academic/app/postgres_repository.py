@@ -688,6 +688,19 @@ class PostgresAcademicRepository(RosterOperations):
             ),
         )
 
+    def _email_taken(self, db, email, other_than):
+        """True when another tenant student already registered this address."""
+        return (
+            db.scalar(
+                text(
+                    "SELECT 1 FROM classsync_identity.students WHERE tenant_id=:tenant "
+                    "AND lower(registered_email)=:email AND id<>:student LIMIT 1"
+                ),
+                {**self.keys, "email": email, "student": other_than},
+            )
+            is not None
+        )
+
     def create_roster_student(self, period_id, body: RosterStudentWrite):
         """Add a new student, or enroll a continuing one without touching their record."""
         with self.session(write=True) as db:
@@ -704,6 +717,12 @@ class PostgresAcademicRepository(RosterOperations):
                 body.student_id
             )
             enrollment = self._roster_enrollment(db, period_id, body.student_id, body)
+            if existing is None and self._email_taken(db, body.email, body.student_id):
+                raise AcademicError(
+                    409,
+                    "student_email_conflict",
+                    "That email already belongs to another roster student.",
+                )
             if existing is None:
                 db.execute(
                     text("""
@@ -789,6 +808,12 @@ class PostgresAcademicRepository(RosterOperations):
             ):
                 raise AcademicError(
                     409, "student_id_conflict", "That student ID already exists in this tenant."
+                )
+            if self._email_taken(db, body.email, student_id):
+                raise AcademicError(
+                    409,
+                    "student_email_conflict",
+                    "That email already belongs to another roster student.",
                 )
             next_enrollment = self._roster_enrollment(db, period_id, body.student_id, body)
             if body.student_id != student_id:

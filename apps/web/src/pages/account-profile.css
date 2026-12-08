@@ -112,3 +112,33 @@
   border: 0;
   padding: 0;
 }
+
+/* Read-only university record: plain text values, no field chrome, so nothing looks editable. */
+.account-readonly dd {
+  color: var(--ink-primary);
+}
+.account-card > .muted {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.account-notice {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--status-success-border);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+}
+.account-notice p {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+}
+.account-form .entrance-password {
+  width: min(100%, 360px);
+}
+@media (max-width: 599px) {
+  .account-form .entrance-password {
+    width: 100%;
+  }
+}
