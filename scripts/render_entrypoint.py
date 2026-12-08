@@ -5,6 +5,7 @@ loopback except the Gateway, and it performs no migrations, seeding, or database
 """
 
 import ipaddress
+import json
 import os
 import signal
 import subprocess
@@ -109,6 +110,31 @@ def wait_for_health(process, name, port, *, timeout=60, opener=urlopen, clock=ti
     raise RuntimeError(f"Internal {name} service did not become healthy")
 
 
+def exit_report(name, returncode):
+    """One JSON line naming the service that stopped, its exit code and any signal."""
+    entry = {
+        "level": "ERROR",
+        "logger": "render_entrypoint",
+        "event": "internal_service_exited",
+        "service": name,
+        "exit_code": returncode,
+    }
+    if returncode < 0:
+        number = -returncode
+        try:
+            entry["signal"] = signal.Signals(number).name
+        except ValueError:
+            entry["signal"] = f"signal {number}"
+        if number == 9:
+            # The kernel's out-of-memory killer sends SIGKILL; so can the platform.
+            entry["reason_code"] = "possible_out_of_memory"
+    return json.dumps(entry)
+
+
+def report_exit(name, returncode, stream=None):
+    print(exit_report(name, returncode), file=stream or sys.stderr, flush=True)
+
+
 def stop_children(children):
     for child in children:
         if child.poll() is None:
@@ -177,6 +203,7 @@ def main(environ=os.environ, *, popen=subprocess.Popen, opener=urlopen, sleep=ti
                 if result is not None:
                     # Fail the whole container if any service dies; the platform can
                     # restart a coherent set instead of routing to partial state.
+                    report_exit(_name, result)
                     return result or 1
         return 0
     finally:

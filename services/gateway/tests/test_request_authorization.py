@@ -274,6 +274,41 @@ def test_gateway_preserves_absent_role_and_downstream_rechecks_membership(
     assert client.get("/api/v1/academic/periods", headers=HEADERS).status_code == 403
 
 
+def test_internal_timeout_keeps_the_public_error_and_logs_the_failing_hop(
+    identity_adapters, monkeypatch, caplog
+):
+    import httpx
+
+    identity_adapters(gateway)
+
+    async def slow(_self, method, url, **kwargs):
+        raise httpx.ReadTimeout("academic took too long")
+
+    monkeypatch.setattr(httpx.AsyncClient, "request", slow)
+    with caplog.at_level("WARNING", logger=gateway.logger.name):
+        response = TestClient(gateway.app).post(
+            "/api/v1/academic/periods",
+            headers=HEADERS,
+            json={"title": "AY 2027-2028", "include_cdm_catalog": True},
+        )
+    assert response.status_code == 503
+    assert response.json()["error"]["message"] == (
+        "Academic service unavailable; no server confirmation received"
+    )
+    [entry] = [r for r in caplog.records if r.getMessage() == "internal_service_call_failed"]
+    assert entry.failure_type == "ReadTimeout"
+    assert entry.service == "academic" and entry.method == "POST"
+    assert entry.route == "/api/v1/academic/periods"
+    assert isinstance(entry.elapsed_ms, int) and entry.elapsed_ms >= 0
+    assert entry.request_id == response.json()["error"]["requestId"]
+
+
+def test_proxy_log_route_hides_identifiers():
+    assert gateway.log_route(
+        "/api/v1/academic/periods/2f1c3d4e-0000-4000-8000-000000000000/records/students/21-00123"
+    ) == "/api/v1/academic/periods/*/records/students/*"
+
+
 def test_unconfigured_membership_never_falls_back_to_token_role(identity_adapters, monkeypatch):
     verifier, _ = identity_adapters(gateway)
     monkeypatch.setattr(

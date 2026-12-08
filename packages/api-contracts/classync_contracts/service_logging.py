@@ -18,6 +18,11 @@ FIELDS = (
     "error_code",
     "status_code",
     "action",
+    # Internal service call diagnostics: which hop failed, how, and after how long.
+    "service",
+    "method",
+    "route",
+    "elapsed_ms",
 )
 LIMIT = 300
 REDACTED = "[redacted]"

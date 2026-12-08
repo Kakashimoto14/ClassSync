@@ -5038,3 +5038,48 @@ documentation head/policy test need the generated references regenerated (owner 
 the manuscript secret scan fails locally only on untracked binary files. Ruff clean on tracked and new files;
 scheduling contract parity in sync. 0032 one-liner (RUNBOOK §0b) dry-run on a throwaway cluster from 0031:
 8/8 `True`. Untracked owner files not staged. Not done here: Neon apply, Render deploy, merge.
+
+**Hosted generation and period-creation failures: diagnosis and fixes** (branch
+`feat/centered-wizards-live-invite`, base `31477e3`, 8–9 December 2026; uncommitted, not deployed).
+Symptoms on Render free (one container, 512 MB, 0.1 CPU): `POST /academic/periods` with the catalog
+returned the Gateway's 503 after its full 45 s wait; Schedule Generation showed the web client's
+non-JSON message. Causes found: (1) Postgres period creation wrote the 63 catalog records one at a time,
+262 statements (each a cross-region round trip); (2) at 0.1 CPU the 247-offering model build alone
+takes 17–27 s, so CP-SAT gets no search time and the old restricted-model retry rebuilt the whole model
+for nothing (60 s total, past the Gateway's wait). Memory is not the bottleneck (below).
+Changes: `PostgresAcademicRepository.seed_new_period` validates in memory and writes records and
+references as two `executemany` batches plus one revision bump by the record count, in the same
+RLS-scoped transaction (same payload encoding, SHA-256 checksums, per-row audit triggers, final
+revision); falls back to `write_in` for constraints with enrollments. Catalog files cached
+(`record_rules._catalog_text`, `_catalog_rooms`). Gateway logs `internal_service_call_failed` with
+service, method, identifier-free route, failure type and elapsed ms (public 503 unchanged; four fields
+added to the structured-log allowlist). `render_entrypoint` prints which child exited, its code and
+signal (`possible_out_of_memory` for SIGKILL); the four-process layout is unchanged. Engine:
+`SolverLimits` (`SOLVER_MAX_WALL_SECONDS` default 25, caps `time_limit × 3`; `SOLVER_MAX_MEMORY_MB`
+default 250, a Linux `/proc` RSS check before building and before each search, answering `unknown` /
+`run_limit`; 0 = off); the restricted-model retry is skipped only when the search stopped unfinished
+with the wall ceiling spent (an INFEASIBLE restricted model is still retried whole). Both settings in
+`.env.example` and `.env.scheduling.example` (the other service examples do not read them).
+CP-SAT `max_memory_in_mb` deliberately not used: the OR-Tools 9.15 parameter docs say it applies to the
+pure SAT solver only, and a campus solve with a 1 MB limit ran to OPTIMAL (Windows).
+Measurements (local Windows, no Docker/WSL available, so a Job Object hard-capped CPU instead of a
+512 MB/0.1 CPU container; working-set figures, not Linux RSS, and imports only, not running servers):
+idle imports gateway 90, academic 76, scheduling 126, notification 47 = **340 MB**; 247-offering
+generation peak scheduling **144–173 MB**. Generate wall: 0.1 core **19.0 s `unknown`** (was 60 s),
+0.5 core **13.1 s, 247/247 feasible**, 1.0 core **7.4 s, 247/247**; scheduling import alone 42 s at
+0.1 core. Period creation: **8 statements** with the catalog (7 without; 262 one at a time).
+Evidence: `test_period_seed_postgres_runtime.py` (3 tests: fixed statement count, identical stored
+records/references/audit/revision to the per-record path, rollback on an invalid record); gateway timeout
+log and route redaction tests; entrypoint SIGKILL report tests; engine wall cap, memory refusal and retry
+tests. Full Python run (23 min): **1,732 passed, 1 failed**, the known local-only manuscript secret scan
+on untracked binary files. Ruff clean on `services packages` and both entrypoints. Web: no source change;
+lint and typecheck clean; Vitest 1,635/1,637 in the full run, the 2 failures were 5 s timeouts under load
+(`RoomNavigation` 28/28 and `PhaseG3Reports` 11/11 pass alone with a 30 s timeout); the wrapper's 10-minute
+whole-run cap was hit once on this machine. Local build main entry 98,066 B with the local env, identical
+to the previous entry; CI-equivalent unchanged at 97,917 B.
+Open / not verified: Linux RSS and real Render behaviour (no container run here); the Render log for the
+generation failure (OOM vs CPU starvation vs edge timeout) was not inspected; whether the timed-out
+"AY 2027-2028 · 1st Semester" period was committed after the Gateway gave up. At 0.1 CPU campus
+generation cannot complete inside the 45 s request; it now fails fast and honestly. Completing it needs
+≥ 0.5 CPU (a paid Render plan, owner decision) or a deeper model-build optimisation.
+Next: owner review, commit/PR on approval, Render deploy and log check.

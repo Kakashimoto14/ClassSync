@@ -7,6 +7,7 @@ This module contains no database, identity provisioning or scheduling authority.
 import hashlib
 import json
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 
 from classync_contracts import scheduling
@@ -75,12 +76,22 @@ def checksum(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-def catalog_data():
+@lru_cache(maxsize=1)
+def _catalog_text():
     root = Path(scheduling.__file__).parent / "catalogs"
-    return (
-        json.loads((root / "programs.json").read_text()),
-        json.loads((root / "cdm-spaces.json").read_text()),
-    )
+    return (root / "programs.json").read_text(), (root / "cdm-spaces.json").read_text()
+
+
+def catalog_data():
+    # The packaged files never change at runtime; each caller still gets its own fresh copy.
+    programs, rooms = _catalog_text()
+    return json.loads(programs), json.loads(rooms)
+
+
+@lru_cache(maxsize=1)
+def _catalog_rooms():
+    # Read-only index: seeding validates up to 53 rooms and used to re-read the file for each.
+    return {room["id"]: room for room in catalog_data()[1]}
 
 
 def references(record):
@@ -322,7 +333,7 @@ def validate_record(record, period_id, lookup, *, allow_cohort_change=False):
         if record.synthetic and record.institutional_id:
             raise AcademicError(422, "synthetic_faculty", "Synthetic faculty have no HR identity.")
     if record.kind == "resources" and record.id.startswith("cdm-"):
-        room = next((r for r in catalog_data()[1] if r["id"] == record.id), None)
+        room = _catalog_rooms().get(record.id)
         if (
             room is None
             or any(

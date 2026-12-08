@@ -333,3 +333,72 @@ def test_buffer_across_midnight_and_recurring_week_boundary():
     inputs.transition_buffer_minutes = 30
     assert not validate_timetable(inputs, result.assignments).valid
     assert generate_week(inputs).solver_status == "infeasible"
+
+
+def test_host_wall_ceiling_caps_the_solver_time_limit(monkeypatch):
+    from services.scheduling.app import engine
+
+    seen = []
+    original = cp_model.CpSolver.solve
+
+    def recorded(self, model, *args, **kwargs):
+        seen.append(self.parameters.max_time_in_seconds)
+        return original(self, model, *args, **kwargs)
+
+    monkeypatch.setattr(cp_model.CpSolver, "solve", recorded)
+    inputs = tiny()
+    inputs.options.time_limit_seconds = 30.0  # would allow 90 s of wall clock
+    monkeypatch.setenv("SOLVER_MAX_WALL_SECONDS", "4")
+    assert engine.generate_week(inputs).solver_status in {"feasible", "optimal"}
+    assert seen and all(0 < limit <= 4 for limit in seen)
+    monkeypatch.setenv("SOLVER_MAX_WALL_SECONDS", "60")
+    seen.clear()
+    engine.generate_week(inputs)
+    assert seen[0] > 50  # min(30 * 3, 60) minus the little time already spent
+
+
+def test_memory_ceiling_stops_before_building_or_searching(monkeypatch):
+    from services.scheduling.app import engine
+
+    built = []
+    monkeypatch.setattr(engine, "build_model", lambda *a: built.append(a) or pytest.fail())
+    monkeypatch.setattr(engine, "resident_mb", lambda: 400.0)
+    monkeypatch.setenv("SOLVER_MAX_MEMORY_MB", "280")
+    result = engine.generate_week(tiny())
+    assert result.solver_status == "unknown" and not result.assignments
+    assert [d.code for d in result.diagnostics] == ["run_limit"]
+    assert "400 MB" in result.diagnostics[0].message and not built
+
+
+def test_memory_ceiling_is_off_at_zero_or_where_memory_is_unknown(monkeypatch):
+    from services.scheduling.app import engine
+
+    monkeypatch.setattr(engine, "resident_mb", lambda: 400.0)
+    monkeypatch.setenv("SOLVER_MAX_MEMORY_MB", "0")
+    assert engine.generate_week(tiny()).solver_status in {"feasible", "optimal"}
+    monkeypatch.setattr(engine, "resident_mb", lambda: None)
+    monkeypatch.setenv("SOLVER_MAX_MEMORY_MB", "280")
+    assert engine.generate_week(tiny()).solver_status in {"feasible", "optimal"}
+
+
+@pytest.mark.parametrize(
+    ("status", "wall", "builds"),
+    [
+        (cp_model.UNKNOWN, "0.000001", 1),  # ceiling spent: a rebuild could not search
+        (cp_model.UNKNOWN, "60", 2),  # time left: the whole model still gets its chance
+        (cp_model.INFEASIBLE, "0.000001", 2),  # restricted infeasibility proves nothing
+    ],
+)
+def test_restricted_retry_is_skipped_only_when_no_search_time_is_left(
+    monkeypatch, status, wall, builds
+):
+    from services.scheduling.app import engine
+
+    built = []
+    original = engine.build_model
+    monkeypatch.setattr(engine, "build_model", lambda i: built.append(i) or original(i))
+    monkeypatch.setattr(engine, "restrict_patterns", lambda i: i.model_copy())
+    monkeypatch.setattr(cp_model.CpSolver, "solve", lambda *_: status)
+    monkeypatch.setenv("SOLVER_MAX_WALL_SECONDS", wall)
+    engine.generate_week(tiny())
+    assert len(built) == builds

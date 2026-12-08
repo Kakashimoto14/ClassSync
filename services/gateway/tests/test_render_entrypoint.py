@@ -94,3 +94,62 @@ def test_starts_all_internal_services_before_waiting_for_health_in_parallel():
 
     assert [child.port for child in children] == [8001, 8002, 8003]
     assert {port for event, port in events if event == "health"} == {8001, 8002, 8003}
+
+
+def test_a_dead_internal_service_stops_the_container_and_names_itself(capsys):
+    import json
+
+    from scripts.render_entrypoint import main
+
+    class Process:
+        def __init__(self, port):
+            self.port, self.polls, self.stopped = port, 0, False
+
+        def poll(self):
+            self.polls += 1
+            # Scheduling passes its health check, then is found killed by SIGKILL, which is
+            # what the kernel's out-of-memory killer leaves behind.
+            if self.port == 8002 and self.polls > 1:
+                return -9
+            return 0 if self.stopped else None
+
+        def terminate(self):
+            self.stopped = True
+
+        def wait(self, timeout=None):
+            return 0
+
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+    def popen(command, *, env):
+        return Process(int(command[command.index("--port") + 1]))
+
+    result = main(
+        {"PORT": "10000"}, popen=popen, opener=lambda _url, *, timeout: Response(),
+        sleep=lambda _delay: None,
+    )
+    assert result == -9
+    [line] = [line for line in capsys.readouterr().err.splitlines() if line.strip()]
+    report = json.loads(line)
+    assert report["event"] == "internal_service_exited"
+    assert report["service"] == "scheduling" and report["exit_code"] == -9
+    assert report["reason_code"] == "possible_out_of_memory"
+
+
+def test_exit_report_for_an_ordinary_failure_has_no_signal():
+    import json
+
+    from scripts.render_entrypoint import exit_report
+
+    report = json.loads(exit_report("academic", 3))
+    assert report == {
+        "level": "ERROR", "logger": "render_entrypoint", "event": "internal_service_exited",
+        "service": "academic", "exit_code": 3,
+    }

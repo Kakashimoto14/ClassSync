@@ -5,6 +5,7 @@ import logging
 import re
 from contextlib import asynccontextmanager
 from pathlib import Path
+from time import perf_counter
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
@@ -399,6 +400,7 @@ async def service_proxy(service_name, path, request, timeout=45.0):
     if mutating:
         # Before the call, so nothing stale is served while it runs.
         read_cache.invalidate(tenant)
+    started = perf_counter()
     try:
         target = getattr(settings, f"{service_name}_service_url")
         headers = await run_in_threadpool(
@@ -441,6 +443,20 @@ async def service_proxy(service_name, path, request, timeout=45.0):
             headers={"X-ClassSync-Cache": "miss"} if cache_key is not None else None,
         )
     except (httpx.HTTPError, ValueError) as error:
+        # The public answer stays the same; the host log says which hop failed and how
+        # (ReadTimeout after the full wait, ConnectError for a dead service, JSONDecodeError).
+        logger.warning(
+            "internal_service_call_failed",
+            extra={
+                "request_id": request.state.request_id,
+                "reason_code": "internal_service_unavailable",
+                "failure_type": type(error).__name__,
+                "service": service_name,
+                "method": request.method,
+                "route": log_route(path),
+                "elapsed_ms": round((perf_counter() - started) * 1000),
+            },
+        )
         raise HTTPException(
             503, f"{service_name.capitalize()} service unavailable; no server confirmation received"
         ) from error
@@ -448,6 +464,13 @@ async def service_proxy(service_name, path, request, timeout=45.0):
         if mutating:
             # Also after it, even when it failed or timed out: it may still have been applied.
             read_cache.invalidate(tenant)
+
+
+def log_route(path: str) -> str:
+    """The route shape only: identifiers in a path can name people, so they become '*'."""
+    return "/".join(
+        part if re.fullmatch(r"(?:[a-z][a-z0-9-]*)?", part) else "*" for part in path.split("/")
+    )
 
 
 def downstream_error(payload: object) -> tuple[str, str]:

@@ -290,9 +290,77 @@ class PostgresAcademicRepository(RosterOperations):
             )
             if body.calendar:
                 self.calendar_in(db, period_id, body.calendar)
-            for record in initial_records(body.include_cdm_catalog):
-                self.write_in(db, period_id, RecordWrite(expected_revision=0, record=record))
+            self.seed_new_period(
+                db, period_id, initial_records(body.include_cdm_catalog), "institutional"
+            )
             return self.snapshot_in(db, period_id)
+
+    def seed_new_period(self, db, period_id, records, data_mode):
+        """Write the first records of a period created earlier in this same transaction.
+
+        Same rules, payload encoding, SHA-256 checksums, row-level audit triggers and final
+        period revision as one write_in per record, in a fixed number of statements: each
+        statement is a cross-region round trip, and 63 catalog records one at a time took
+        about 300 of them and outran the gateway's 45 s wait.
+        """
+        if any(r.kind == "constraints" and r.enrollments for r in records):
+            # Enrollments bind student cohorts through their own per-student statements.
+            for record in records:
+                self.write_in(db, period_id, RecordWrite(expected_revision=0, record=record))
+            return
+        written, rows, links = {}, [], []
+        for record in records:
+            validate_period_data_mode(record, data_mode)
+            if (record.kind, record.id) in written:
+                # What write_in reports when a record already exists at expected revision 0.
+                raise AcademicError(
+                    409,
+                    "academic_version_conflict",
+                    "This record changed. Reload before saving; the newer data was not "
+                    "overwritten.",
+                )
+            # A new period holds only what this batch has validated so far.
+            validate_record(record, period_id, lambda kind, identity: written.get((kind, identity)))
+            written[(record.kind, record.id)] = record
+            payload = encode(record.model_dump(mode="json"))
+            params = self.params(
+                period_id,
+                kind=record.kind,
+                id=record.id,
+                revision=1,
+                label=unique_label(record),
+                updated=timestamp(),
+                payload=payload,
+                checksum=checksum(payload),
+            )
+            rows.append(params)
+            links += [
+                {**params, "target_kind": kind, "target_id": identity}
+                for kind, identity in sorted(references(record))
+            ]
+        if not rows:
+            return
+        db.execute(
+            text("""
+            INSERT INTO classsync_academic.records
+              (tenant_id,owner_uid,period_id,kind,id,revision,unique_label,
+               updated_at,updated_by,payload,checksum)
+            VALUES (:tenant,:owner,:period,:kind,:id,:revision,:label,
+                    :updated,:owner,:payload,:checksum)
+        """),
+            rows,
+        )
+        if links:
+            db.execute(
+                text("""
+                INSERT INTO classsync_academic.record_references
+                  (tenant_id,owner_uid,period_id,source_kind,source_id,target_kind,target_id)
+                VALUES (:tenant,:owner,:period,:kind,:id,:target_kind,:target_id)
+            """),
+                links,
+            )
+        # write_in bumps the period once per record; one bump by the same total is equivalent.
+        self.bump(db, period_id, by=len(rows))
 
     def create_synthetic_review_period(self, body, records):
         """Atomic synthetic-only pilot import using existing scoped records/audit/RLS."""
@@ -336,13 +404,13 @@ class PostgresAcademicRepository(RosterOperations):
             self.params(period_id, payload=payload, checksum=checksum(payload)),
         )
 
-    def bump(self, db, period_id):
+    def bump(self, db, period_id, *, by=1):
         changed = db.execute(
             text("""
-            UPDATE classsync_academic.period_metadata SET revision=revision+1
+            UPDATE classsync_academic.period_metadata SET revision=revision+:by
             WHERE tenant_id=:tenant AND owner_uid=:owner AND id=:period
         """),
-            self.params(period_id),
+            self.params(period_id, by=by),
         )
         if changed.rowcount != 1:
             raise MembershipAuthorizationError(MembershipErrorCode.DENIED)
