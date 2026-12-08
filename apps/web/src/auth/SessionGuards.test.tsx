@@ -1,8 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SessionGuards from './SessionGuards';
-import { idleTimeoutMs, WARNING_MS } from './idle-timeout';
-import { SIGN_OUT_SIGNAL } from '../lib/query-persist';
+import { idleTimeoutMs, SIGN_OUT_SIGNAL, WARNING_MS } from './idle-timeout';
 
 const fixture = vi.hoisted(() => ({
   signOut: vi.fn(),

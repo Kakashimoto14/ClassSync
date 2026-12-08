@@ -1,3 +1,6 @@
+/** Cross-tab sign-out notice in localStorage: `<reason>:<timestamp>`, never personal data. */
+export const SIGN_OUT_SIGNAL = 'classsync.signed-out';
+
 /** Two minutes of warning before an inactivity sign-out. */
 export const WARNING_MS = 2 * 60_000;
 

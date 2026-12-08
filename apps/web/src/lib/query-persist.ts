@@ -30,8 +30,8 @@ export function forget() {
   }
 }
 
-/** Cross-tab sign-out notice in localStorage: `<reason>:<timestamp>`, never personal data. */
-export const SIGN_OUT_SIGNAL = 'classsync.signed-out';
+import { SIGN_OUT_SIGNAL } from '../auth/idle-timeout';
+export { SIGN_OUT_SIGNAL };
 
 // Per-person data kept for this tab while signed in.
 const SIGNED_IN_KEYS = [

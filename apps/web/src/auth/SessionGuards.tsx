@@ -10,8 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useUniversitySession } from './university-session-context';
-import { SIGN_OUT_SIGNAL } from '../lib/query-persist';
-import { idleTimeoutMs, WARNING_MS } from './idle-timeout';
+import { idleTimeoutMs, SIGN_OUT_SIGNAL, WARNING_MS } from './idle-timeout';
 import './session-guards.css';
 
 const ACTIVITY_KEY = 'classsync.idle.activity';
