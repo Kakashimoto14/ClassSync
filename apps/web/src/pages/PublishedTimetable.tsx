@@ -10,6 +10,7 @@ import { ExportIcsButton } from '../components/scheduling/ExportIcsButton';
 import { addDays, manilaToday, type CalendarOccurrence } from '../lib/calendar-model';
 import type { CalendarRange } from '../lib/calendar-ics';
 import { facultyDisplayName } from '../lib/presentation-sample';
+import { timeRange } from '../lib/student-presentation';
 import {
   mondayOf,
   occurrenceEntry,
@@ -18,6 +19,15 @@ import {
 } from '../lib/week-entries';
 import '../components/layout/page.css';
 import './scheduling.css';
+import './published-print.css';
+
+const printDay = (value: string) =>
+  new Date(value + 'T00:00:00Z').toLocaleDateString('en', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
 
 /**
  * One published week as a time matrix or agenda list. Administrators pass `scope` for the
@@ -29,6 +39,7 @@ export function PublishedTimetable({
   onDate,
   role = 'administrator',
   scope,
+  printHeading,
   exportable,
   loading,
   onSelect,
@@ -44,6 +55,8 @@ export function PublishedTimetable({
     programIds: string[];
     onProgram: (value: string) => void;
   };
+  /** Administrator print heading; the print table lists the filtered week one class per row. */
+  printHeading?: { title: string; meta: string };
   exportable: boolean;
   loading: boolean;
   onSelect: (record: CalendarOccurrence) => void;
@@ -68,6 +81,25 @@ export function PublishedTimetable({
     ),
   );
   const dayLabels = weekDayLabels(monday);
+  const printable =
+    role === 'administrator'
+      ? weekRecords(records, date)
+          .slice()
+          .sort(
+            (a, b) =>
+              a.starts_at.localeCompare(b.starts_at) ||
+              a.section.name.localeCompare(b.section.name) ||
+              a.room.name.localeCompare(b.room.name),
+          )
+      : [];
+  const printScope = scope
+    ? [
+        scope.institute !== 'all' ? `Institute ${scope.institute.toUpperCase()}` : '',
+        scope.program !== 'all' ? `Program ${scope.program.toUpperCase()}` : 'All programs',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
   const short = (value: string) =>
     new Date(value + 'T00:00:00Z').toLocaleDateString('en', {
       timeZone: 'UTC',
@@ -192,6 +224,46 @@ export function PublishedTimetable({
         }
       />
       {!loading && !entries.length && <p className="muted">No classes in this week.</p>}
+      {role === 'administrator' && !loading && (
+        <section className="published-print" aria-hidden="true" data-testid="published-print">
+          <p className="published-print__title">{printHeading?.title ?? 'Published timetable'}</p>
+          <p className="published-print__meta">
+            {[printHeading?.meta, `Week of ${short(monday)} – ${short(addDays(monday, 6))}`, printScope]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          {printable.length ? (
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Day</th>
+                  <th scope="col">Time</th>
+                  <th scope="col">Subject</th>
+                  <th scope="col">Section</th>
+                  <th scope="col">Room</th>
+                  <th scope="col">Instructor</th>
+                </tr>
+              </thead>
+              <tbody>
+                {printable.map((o) => (
+                  <tr key={o.id}>
+                    <td>{printDay(o.date)}</td>
+                    <td>{timeRange(o.starts_at, o.ends_at)}</td>
+                    <td>
+                      <strong>{o.subject.code}</strong> {o.subject.name}
+                    </td>
+                    <td>{o.section.name}</td>
+                    <td>{o.room.name}</td>
+                    <td>{facultyDisplayName(o.teacher.name)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p>No classes in this week.</p>
+          )}
+        </section>
+      )}
     </>
   );
 }

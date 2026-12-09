@@ -131,6 +131,13 @@ export function RoleScheduleWorkspace({
     change({ date: d.toISOString().slice(0, 10) });
   }
   const unpublished = data?.status === 'not-published';
+  // Shared by the page header and the Administrator print heading.
+  const campusTitle =
+    context.mode === 'review' ? 'Timetable review' : isPresentation ? 'Sample timetable' : 'Published timetable';
+  const campusMeta =
+    data && !unpublished && context.mode === 'published'
+      ? `${termLabel(data.calendar)}${data.revision ? ` · Rev ${data.revision}` : ''}`
+      : scopeLabel;
   // Prefilled follow-ups exist only for the published university timetable.
   const teacherBoard = role === 'teacher' && dashboard && !isSample;
   const classActions =
@@ -144,20 +151,8 @@ export function RoleScheduleWorkspace({
     >
       {campus && (
         <PageHeader
-          title={
-            context.mode === 'review'
-              ? 'Timetable review'
-              : isPresentation
-                ? 'Sample timetable'
-                : 'Published timetable'
-          }
-          meta={
-            <span>
-              {data && !unpublished && context.mode === 'published'
-                ? `${termLabel(data.calendar)}${data.revision ? ` · Rev ${data.revision}` : ''}`
-                : scopeLabel}
-            </span>
-          }
+          title={campusTitle}
+          meta={<span>{campusMeta}</span>}
           actions={
             !isSample && (
               <nav aria-label="Schedule management" className="page-header__actions">
@@ -551,6 +546,7 @@ export function RoleScheduleWorkspace({
             programIds,
             onProgram: setProgram,
           }}
+          printHeading={{ title: campusTitle, meta: campusMeta }}
           exportable={context.mode === 'published' && !loading}
           loading={loading}
           onSelect={setSelected}
