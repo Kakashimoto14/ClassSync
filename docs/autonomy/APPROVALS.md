@@ -635,3 +635,14 @@ warning) and complete client-state clearing on sign-out. Guardrails, quoted: mai
 bytes", new UI only in lazy authenticated chunks, NFR-06 ("Never cache schedule data, announcements, or PII in
 Service Worker Cache Storage or `localStorage`"). Local commits are authorized; no push, PR, merge, Neon change,
 Render change or deployment. Untracked defense/manuscript files and the modified manuscript assets are never staged.
+
+## 9 December 2026 — Administrator Published Timetable print view
+
+Owner instruction in this session, quoted: "Fix the Admin Published Timetable print view (`/admin/calendar`) so it
+matches the clean, dedicated print-only table used on Teacher (`/teacher/dashboard`) and Student
+(`/student/schedule`)", "Keep all changes inside the lazy-loaded Admin calendar chunk so the main entry bundle stays
+strictly `< 98,000` bytes" and "Verify with `vitest`, typecheck, bundle budget check, and a headless Chrome
+print-media check before committing." Scope: a print-only table (Day, Time, Subject, Section, Room, Instructor) for
+the filtered week, print CSS that hides the week grid, tabs, legend and filters and removes clipping, tests. A local
+commit on `feat/profile-security-polish` is authorized; no push, PR, merge or deployment. Untracked defense/manuscript
+files and the modified manuscript assets are never staged.

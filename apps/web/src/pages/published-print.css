@@ -1,0 +1,76 @@
+/*
+ * Administrator Published Timetable print view: a plain table, one class per row, instead of the
+ * interactive week grid. Every rule is scoped to a page that contains `.published-print`, because this
+ * stylesheet stays loaded after the user navigates elsewhere.
+ */
+.published-print {
+  display: none;
+}
+@media print {
+  .app-shell:has(.published-print) .sidebar,
+  .app-shell:has(.published-print) .topbar,
+  .app-shell:has(.published-print) .bottom-nav,
+  .app-shell:has(.published-print) .skip-link {
+    display: none !important;
+  }
+  /* Nothing between the page and the table may clip or scroll, or the print stops at page one. */
+  html:has(.published-print),
+  body:has(.published-print),
+  #root:has(.published-print),
+  .app-shell:has(.published-print),
+  .app-shell:has(.published-print) .workspace,
+  .app-shell:has(.published-print) .main-content,
+  .app-shell .structured-calendar:has(> .published-print) {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  /* Header, context bar, command bar, filter chips, week grid tabs, legend and grid. */
+  .app-shell .structured-calendar:has(> .published-print) > :not(.published-print) {
+    display: none !important;
+  }
+  .app-shell .published-print {
+    display: block;
+    color: CanvasText;
+    font-size: 10pt;
+  }
+  .published-print__title {
+    margin: 0;
+    font-size: 16pt;
+    font-weight: 700;
+  }
+  .published-print__meta {
+    margin: 2pt 0 0;
+  }
+  .published-print table {
+    width: 100%;
+    margin-top: 10pt;
+    border-collapse: collapse;
+  }
+  .published-print thead {
+    display: table-header-group;
+  }
+  .published-print th,
+  .published-print td {
+    padding: 4pt 6pt;
+    border: 1px solid GrayText;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: break-word;
+  }
+  .published-print th {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .published-print td:first-child,
+  .published-print td:nth-child(2) {
+    white-space: nowrap;
+  }
+  .published-print tr {
+    break-inside: avoid;
+  }
+}

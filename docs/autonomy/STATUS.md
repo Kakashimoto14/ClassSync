@@ -5150,3 +5150,22 @@ Owner steps (not done): Neon `GRANT UPDATE (registered_email) ON classsync_ident
 Open risks: duplicate-email rule is app-level (no unique index, race possible); self-service email sync is logged (`student_roster_email_synced`) but not in `administrator_activity`
 (would need a migration); Faculty has no department field, so none is shown.
 Data preservation: no original database touched; Postgres tests used disposable clusters.
+### 2026-12-09 — Administrator Published Timetable print view (branch `feat/profile-security-polish`, base ec9eb78, local commit only)
+Problem: Print on `/admin/calendar` printed the interactive week grid with its Week grid / Agenda list tabs and legend; seven squeezed
+columns truncated text, and the grid's own `max-height: min(70vh, 720px); overflow: auto` clipped the output to one page.
+Change: `PublishedTimetable` renders, for Administrators only, a hidden print section (`aria-hidden`) listing the filtered week one class per
+row: Day, Time, Subject (code + name), Section, Room, Instructor, sorted by start time, section, room; heading = the page header's title and
+term/revision plus week range and Institute/Program filter. `published-print.css` (imported by the same lazy `RoleScheduleWorkspace` chunk)
+hides the sidebar, header, context bar, command bar, filter chips and week view in print, removes overflow/height/max-height from every ancestor,
+repeats `<thead>` (`table-header-group`) and sets `break-inside: avoid` on rows. Every print selector contains `.published-print`, so the
+stylesheet does nothing on other pages after it stays loaded. `RoleScheduleWorkspace` shares the header title/meta with the print heading.
+Teachers keep their own load print; Students unchanged.
+Files: `apps/web/src/pages/PublishedTimetable.tsx`, `RoleScheduleWorkspace.tsx`, `published-print.css` (new), `PublishedTimetable.print.test.tsx` (new, 4 tests).
+Gates: typecheck clean; lint 0 warnings; vitest **157 files / 1,678 tests passed** (run alone; a first run alongside a build and a dev server had
+2 load timeouts in unrelated suites); bundle main entry **97,519 B** (< 98,000, unchanged), `published-print` only in the `RoleScheduleWorkspace`
+JS/CSS chunks.
+Rendered (stubbed Vite harness, headless Chrome via playwright-core, scratchpad only, 96 synthetic rows): screen — grid visible, print section
+`display: none`; print media — print section shown, grid/tabs/legend/command bar/header/sidebar/context bar hidden, no clipping ancestor;
+A4 PDF portrait 6 pages, landscape 5 pages, column header on every page. Fixed during the check: `overflow-wrap: anywhere` split the "Section"
+header; now `break-word` with headers on one line. Not verified: real browser print dialog on the hosted site, Firefox/Safari print.
+Data preservation: no database touched.
