@@ -646,3 +646,25 @@ print-media check before committing." Scope: a print-only table (Day, Time, Subj
 the filtered week, print CSS that hides the week grid, tabs, legend and filters and removes clipping, tests. A local
 commit on `feat/profile-security-polish` is authorized; no push, PR, merge or deployment. Untracked defense/manuscript
 files and the modified manuscript assets are never staged.
+
+## 13 December 2026 — Panel Revisions PR 1 (Smart Tokenized Search + Multi-Variable Admin Filters) & PR 2 Plan
+
+Owner instruction in this session, quoted: "Plan approved—great catches on the `revise_draft` idempotency bug, missing
+`occurrences.py` room/program metadata, and the H14 `input_hash` coupling", "Start PR 1 now
+(`feat/admin-smart-schedule-filters` off `origin/main`)", "Keep the smart filter bar scoped cleanly to Admin
+timetable/draft views without cluttering Teacher or Student schedules", and "Stop after committing PR 1 locally (do not
+push, open a PR, or start PR 2 until I review PR 1's test/bundle/visual evidence)."
+
+Approved PR 1 scope (local code, tests, docs, and one local commit on `feat/admin-smart-schedule-filters`):
+- Additive `room.room_type` and `section.program_id`/`section.program_acronym` fields in `services/scheduling/app/occurrences.py`
+  with client fallback (zero database migrations, zero extra Neon queries).
+- Shared deterministic client-side tokenized search parser and multi-variable Admin filter bar + compact `Filters` popover
+  (desktop popover, `<= 1024px` bottom sheet) with bidirectional removable filter chips and `Clear all` across Room,
+  Teacher, Section, Program, Subject, Room Type, Day, Time/Hour (human time & overlap matching, 12-hour AM/PM display),
+  and Institute scope.
+- View & print sync across `Week grid`, `Agenda list`, `.ics` export, and Admin print-only table (`published-print.css`)
+  with active filter summary in the print heading and clean zero-results empty state with per-chip removal and `Clear all`.
+- Guardrails: main entry bundle strictly `< 98,000 B` (`+0 B` entry growth, all new code/CSS strictly in lazy Admin chunks),
+  zero new database migrations, NFR-06 intact (zero `localStorage` or Service Worker Cache Storage writes for schedule data),
+  Teacher and Student schedules uncluttered, untracked/modified manuscript/defense files and `.env.local` never modified,
+  staged, or committed. No push, PR creation, deployment, live Neon/Render/Firebase contact, or PR 2 edits authorized yet.

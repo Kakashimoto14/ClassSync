@@ -3,10 +3,28 @@ import type { WeekEntry } from '../components/scheduling/WeekGrid';
 import { provisionalCdmRooms } from '../data/cdm-room-inventory';
 import { addDays, calendarDateLabel, type CalendarOccurrence } from './calendar-model';
 
-// Published meetings carry no activity type, so the accent follows the recorded room type.
+// Published meetings carry room_type when emitted by the server; fall back to the provisional catalog.
 const roomTypes = new Map(provisionalCdmRooms.map((room) => [room.id, room.room_type]));
-function roomKind(roomId: string): Pick<WeekEntry, 'type' | 'typeLabel'> {
-  switch (roomTypes.get(roomId)) {
+export function resolveOccurrenceRoomType(room: CalendarOccurrence['room']): string {
+  return room.room_type ?? roomTypes.get(room.id) ?? 'other';
+}
+export function roomTypeLabel(roomType: string | null | undefined): string {
+  switch (roomType) {
+    case 'computer_lab':
+      return 'Computer lab';
+    case 'science_lab':
+      return 'Science lab';
+    case 'athletic_space':
+      return 'PE / Athletic';
+    case 'lecture_classroom':
+      return 'Lecture room';
+    default:
+      return 'Class';
+  }
+}
+function roomKind(room: CalendarOccurrence['room']): Pick<WeekEntry, 'type' | 'typeLabel'> {
+  const resolved = resolveOccurrenceRoomType(room);
+  switch (resolved) {
     case 'computer_lab':
       return { type: 'computer_lab', typeLabel: 'Computer lab' };
     case 'science_lab':
@@ -54,7 +72,7 @@ export function occurrenceEntry(
     day: weekdayIndex(item.date),
     start,
     end: start + (Date.parse(item.ends_at) - Date.parse(item.starts_at)) / 60000,
-    ...roomKind(item.room.id),
+    ...roomKind(item.room),
     title: item.subject.name,
     section: item.section.name,
     teacher,

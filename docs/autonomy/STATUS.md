@@ -1,5 +1,64 @@
 # ClassSync — autonomy status ledger
 
+## 13 December 2026 — Panel Revisions PR 1: Smart Tokenized Search + Multi-Variable Admin Filters
+
+Branch `feat/admin-smart-schedule-filters` off `origin/main` (`89469b7`), local commit only (no push, PR,
+deploy, or Neon/Firebase/Render/Gemini contact; zero database migrations). Approval: `APPROVALS.md`
+13 December 2026 entry. Untracked/modified manuscript/defense files and `.env.local` untouched and unstaged.
+
+**Delivered.**
+- Additive occurrence metadata (`room.room_type`, `section.program_id`, `section.program_acronym`) in
+  `services/scheduling/app/occurrences.py` with client fallback in `apps/web/src/lib/calendar-model.ts` and
+  `apps/web/src/lib/week-entries.ts`.
+- Deterministic client-side filter engine and tokenized parser (`apps/web/src/lib/schedule-filter-model.ts`)
+  covering Room, Teacher, Section, Program, Subject, Room Type, Day, Time/Hour (human bands `morning`
+  7:00 AM–12:00 PM / `afternoon` 12:00 PM–5:00 PM / `evening` 5:00 PM–9:00 PM, 12h, 24h, and ranges with
+  overlap matching; 12-hour AM/PM labels), and Institute scope. Grouped type-ahead dropdown shows live match
+  counts and never silently auto-guesses ambiguous input (e.g. `3`).
+- Shared Admin `ScheduleFilterBar` + compact `Filters` popover (`apps/web/src/components/scheduling/ScheduleFilterBar.tsx`,
+  `schedule-filter-bar.css` using cobalt focus tokens `--focus-ring`/`--focus-shadow`; anchored popover on
+  desktop, bottom sheet at `<= 1024px`) with bidirectional removable chips, `Clear all`, and reusable
+  zero-results recovery (`ScheduleFilterEmptyState`).
+- Wired into Admin Published Timetables (`PublishedTimetable.tsx`, `RoleScheduleWorkspace.tsx`) and Admin
+  Saved Drafts / Generated Schedules (`SchedulingTimetable.tsx`), with `WeekGrid` `visibleDays` Day-column
+  narrowing, `.ics` export sync, and `.published-print` table + `.published-print__meta` filter summary sync.
+  Teacher and Student schedules remain uncluttered.
+
+**Test expectations updated by intent.**
+- `apps/web/src/pages/SchedulingDraftPages.test.tsx`: updated search/day assertions to interact with the
+  new tokenized `combobox` and `Filters` popover.
+- `apps/web/src/pages/PhaseD2.test.tsx`: opens the `Filters` popover before clicking the `Institute` pill group.
+- Added new suites: `schedule-filter-model.test.ts` (9 tests), `ScheduleFilterBar.test.tsx` (3 tests),
+  print-filter sync assertions in `PublishedTimetable.print.test.tsx`, and occurrence metadata assertions in
+  `services/scheduling/tests/test_calendar.py`.
+
+**Evidence (Windows).**
+- `npm run lint` (`eslint . --max-warnings=0`), `npm run typecheck` (`tsc --noEmit`), `npm run build`: PASS.
+- Bundle budget: `node scripts/check_bundle_budget.mjs apps/web/dist 97999` → PASS,
+  `Main entry /assets/index-BDsI1Ksu.js: 97583 bytes raw` (was `97,519 B`; `+64 B` solely from Vite's lazy
+  chunk preload filenames for `ScheduleFilterBar-*.js`/`.css`; zero eager code added; `417 B` under `98,000 B`).
+- `npm run test:web`: full run 1,689 passed / 157 files passed, 2 style-guard failures caught on initial crimson
+  `:focus-within` in `schedule-filter-bar.css`; fixed to cobalt `var(--focus-ring)` / `var(--focus-shadow)` and
+  re-verified all 7 affected test files (`52/52 passed`, including `phase-f1-styles.test.ts` and
+  `phase-h1-styles.test.ts`).
+- Backend pytest (`.venv\Scripts\python.exe -m pytest --basetemp=.pytest_tmp/run -q` with disposable PostgreSQL;
+  `.pytest_tmp` removed): **1,750 passed**, 0 failures across all `services/` and `packages/`. One local-only
+  failure in `scripts/tests/test_evidence_exports.py::test_examples_and_manuscript_hold_no_secret_values` caused
+  solely by the untouched untracked binary `docs/manuscript/ClassSync_Final_Manuscript.docx` in the local tree.
+- Ruff (`.venv\Scripts\ruff.exe check --exclude scripts/build_manuscript_docx.py scripts services packages`) and
+  contract export (`python scripts/export_scheduling_contracts.py --check`): PASS.
+- Headless Chrome (real Chrome CDP against isolated scratch presentation build): zero horizontal overflow at
+  `1440`, `1024`, `768`, `390`, `360 px` and `200%` zoom (`720 px @ 2x`); mobile `Filters` bottom sheet opens
+  with zero overflow at `390 px`; tokenized `"morning"` filter synced screen (`6` cards) and print table (`6`
+  rows) with heading `Time Morning (7:00 AM–12:00 PM)`; `@media print` verified (`published-print: block`,
+  `schedule-filter-bar / week-view / sidebar: none`, `122,880 B` PDF); Teacher schedule verified free of Admin
+  filter bar; `localStorage` keys `[]` (NFR-06 verified).
+
+**Open.** Manual screen-reader check, Linux CI run, and live signed-in Neon/Render smoke check remain pending
+PR review/CI.
+
+**Rollback.** Revert the single commit on `feat/admin-smart-schedule-filters`. Zero database/schema changes.
+
 ## 28 November 2026 — Phase D / Slice D2: timetables, requests, recovery, Teacher and Student
 
 Branch `main`, base/current HEAD `76f2825`, uncommitted (no commit, push or deploy). Approval:
