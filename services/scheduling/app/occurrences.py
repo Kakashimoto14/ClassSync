@@ -94,6 +94,8 @@ def occurrences(inputs, assignments, calendar, start, end):
                         "id": section.id,
                         "name": section.custom_label
                         or f"{program.acronym} {section.year_level}{section.section_letter}",
+                        "program_id": section.program_id,
+                        "program_acronym": program.acronym,
                     },
                     "teacher": {"id": a.teacher_id, "name": teachers[a.teacher_id].name},
                     "room": {
@@ -101,6 +103,7 @@ def occurrences(inputs, assignments, calendar, start, end):
                         "name": room.name,
                         "building": room.building,
                         "floor": room.floor,
+                        "room_type": room.room_type,
                     },
                     "changed": bool(change),
                 }

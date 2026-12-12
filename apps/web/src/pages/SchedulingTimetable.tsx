@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   assignmentLabel,
   DAY_NAMES as days,
@@ -11,11 +11,22 @@ import type {
   GenerationInput,
   GenerationResult,
 } from '../../../../packages/shared-types/src/scheduling';
-import { instituteCode } from '../lib/program-scope';
-import { InstituteChips } from '../components/scheduling/InstituteChips';
+import {
+  buildFilterCatalog,
+  EMPTY_SCHEDULE_FILTERS,
+  hasActiveFilters,
+  matchesScheduleFilters,
+  normalizeDraftSessions,
+  type ScheduleFilterState,
+} from '../lib/schedule-filter-model';
+import {
+  ScheduleFilterBar,
+  ScheduleFilterEmptyState,
+} from '../components/scheduling/ScheduleFilterBar';
 import { Button } from '../components/ui/Button';
 import { ScheduleDetailDialog } from '../components/scheduling/ScheduleDetailDialog';
 import { WeekGrid, type WeekEntry } from '../components/scheduling/WeekGrid';
+
 export function SchedulingTimetable({
   input,
   result,
@@ -34,44 +45,31 @@ export function SchedulingTimetable({
   const [grouping, setGrouping] = useState('day');
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [filters, setFilters] = useState({
-    institute: '',
-    program: '',
-    section: '',
-    teacher: '',
-    room: '',
-    day: '',
-  });
-  const [search, setSearch] = useState('');
-  const sections = input.sections ?? [];
-  const offerings = input.offerings ?? [];
-  const programInstitute = new Map((input.programs ?? []).map((p) => [p.id, instituteCode(p.institute)]));
-  const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const haystack = (a: Assignment) => {
-    const offering = offerings.find((o) => o.id === a.offering_id);
-    return [
-      offering?.subject_name,
-      offering?.subject_code,
-      sectionLabel(sections.find((s) => s.id === a.section_id), input),
-      input.teachers?.find((t) => t.id === a.teacher_id)?.name,
-      input.rooms?.find((r) => r.id === a.room_id)?.name,
-      days[a.day],
-    ]
-      .join(' ')
-      .toLowerCase();
-  };
-  const filtered = (result?.assignments ?? []).filter((a) => {
-    const section = sections.find((s) => s.id === a.section_id);
-    return (
-      words.every((word) => haystack(a).includes(word)) &&
-      (!filters.institute || programInstitute.get(section?.program_id ?? '') === filters.institute) &&
-      (!filters.program || section?.program_id === filters.program) &&
-      (!filters.section || a.section_id === filters.section) &&
-      (!filters.teacher || a.teacher_id === filters.teacher) &&
-      (!filters.room || a.room_id === filters.room) &&
-      (!filters.day || a.day === Number(filters.day))
-    );
-  });
+  const [filters, setFilters] = useState<ScheduleFilterState>(EMPTY_SCHEDULE_FILTERS);
+
+  const sections = useMemo(() => input.sections ?? [], [input.sections]);
+  const offerings = useMemo(() => input.offerings ?? [], [input.offerings]);
+  const assignments = useMemo(() => result?.assignments ?? [], [result?.assignments]);
+
+  const normalized = useMemo(
+    () => normalizeDraftSessions(input, assignments),
+    [input, assignments],
+  );
+  const normalizedById = useMemo(
+    () => new Map(normalized.map((item) => [item.id, item])),
+    [normalized],
+  );
+  const catalog = useMemo(() => buildFilterCatalog(normalized), [normalized]);
+  const active = hasActiveFilters(filters);
+
+  const filtered = useMemo(() => {
+    if (!active) return assignments;
+    return assignments.filter((a) => {
+      const item = normalizedById.get(a.id);
+      return item ? matchesScheduleFilters(item, filters) : true;
+    });
+  }, [active, assignments, normalizedById, filters]);
+
   const entry = (a: Assignment): WeekEntry => {
     const offering = offerings.find((o) => o.id === a.offering_id);
     const room = input.rooms?.find((r) => r.id === a.room_id);
@@ -99,60 +97,25 @@ export function SchedulingTimetable({
       editLabel: `Edit ${assignmentLabel(a, input)}`,
     };
   };
+
   return (
     <>
-      <InstituteChips
-        value={filters.institute}
-        // A program or section from another institute would silently empty the grid.
-        onChange={(code) => setFilters({ ...filters, institute: code, program: '', section: '' })}
+      <ScheduleFilterBar
+        sessions={normalized}
+        catalog={catalog}
+        value={filters}
+        onChange={setFilters}
+        totalCount={assignments.length}
+        filteredCount={filtered.length}
+        resultNoun="generated sessions"
+        resultContext="Coverage below always describes the complete run."
       />
-      <div className="ux-timetable-filters" role="group" aria-label="Filter timetable">
-        <div className="scheduler-filters" aria-label="Timetable filters">
-          <label className="scheduler-filters__search">
-            Search classes
-            <input
-              type="search"
-              value={search}
-              placeholder="Subject, teacher, room or section"
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </label>
-          {(
-            [
-              ['program', 'Program', (input.programs ?? [])
-                .filter((p) => !filters.institute || programInstitute.get(p.id) === filters.institute)
-                .map((p) => [p.id, p.acronym])],
-              ['section', 'Section', sections.map((s) => [s.id, sectionLabel(s, input)])],
-              ['teacher', 'Teacher', (input.teachers ?? []).map((t) => [t.id, t.name])],
-              ['room', 'Room', (input.rooms ?? []).map((r) => [r.id, r.name])],
-              ['day', 'Day', days.map((day, i) => [String(i), day])],
-            ] as const
-          ).map(([key, label, values]) => (
-            <label key={key}>
-              {label}
-              <select
-                value={filters[key]}
-                onChange={(e) => setFilters({ ...filters, [key]: e.target.value })}
-              >
-                <option value="">All {label.toLowerCase()}s</option>
-                {values.map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-        </div>
-        <p role="status">
-          Showing {filtered.length} of {result.assignments.length} generated sessions. Coverage
-          below always describes the complete run.
-        </p>
-      </div>
+
       <WeekGrid
         label="Weekly timetable"
         entries={filtered.map(entry)}
         showSunday={Boolean(input.operating_windows?.some((window) => window.day === 6))}
+        visibleDays={filters.days.length ? filters.days : undefined}
         agendaShowsDay={grouping === 'section'}
         agendaGroups={
           grouping === 'section'
@@ -173,8 +136,9 @@ export function SchedulingTimetable({
           </label>
         }
       />
+
       {detail && openId && (() => {
-        const found = (result?.assignments ?? []).find((a) => a.id === openId);
+        const found = assignments.find((a) => a.id === openId);
         const offering = offerings.find((o) => o.id === found?.offering_id);
         if (!found) return null;
         const room = input.rooms?.find((r) => r.id === found.room_id);
@@ -230,9 +194,21 @@ export function SchedulingTimetable({
           </ScheduleDetailDialog>
         );
       })()}
+
       {!filtered.length && (
-        <p>No sessions match these filters. Choose All to recover the complete timetable.</p>
+        active && assignments.length > 0 ? (
+          <ScheduleFilterEmptyState
+            value={filters}
+            catalog={catalog}
+            totalCount={assignments.length}
+            onChange={setFilters}
+            noun="sessions"
+          />
+        ) : (
+          <p>No sessions match these filters. Clear filters to recover the complete timetable.</p>
+        )
       )}
+
       <details aria-label="Weekly instructional coverage">
         <summary>Weekly instructional coverage</summary>
         <h3>Instructional coverage — complete run</h3>

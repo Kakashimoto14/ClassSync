@@ -8,9 +8,9 @@ export interface CalendarOccurrence {
   ends_at: string;
   changed: boolean;
   subject: { id: string; code: string; name: string };
-  section: { id: string; name: string };
+  section: { id: string; name: string; program_id?: string; program_acronym?: string };
   teacher: { id: string; name: string };
-  room: { id: string; name: string; building: string; floor: string | null };
+  room: { id: string; name: string; building: string; floor: string | null; room_type?: string | null };
 }
 export interface CalendarData {
   version: string | null;

@@ -241,6 +241,14 @@ describe('timetables and drafts', () => {
       offerings: [{ ...first, activity_type: 'computer_lab_instruction' }, second],
     };
     render(<SchedulingTimetable input={typed} result={result} />);
+    const cards = [...document.querySelectorAll('.generated-session')];
+    expect(cards.map((card) => card.getAttribute('data-session-type'))).toEqual([
+      'computer_lab',
+      'lecture',
+    ]);
+    expect(cards[0]).toHaveTextContent('Computer lab');
+    expect(cards[1]).toHaveTextContent('Lecture');
+    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
     const chips = within(screen.getByRole('group', { name: 'Institute' }));
     expect(chips.getAllByRole('button').map((chip) => chip.textContent)).toEqual([
       'All',
@@ -249,13 +257,6 @@ describe('timetables and drafts', () => {
       'ITE',
     ]);
     expect(chips.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
-    const cards = [...document.querySelectorAll('.generated-session')];
-    expect(cards.map((card) => card.getAttribute('data-session-type'))).toEqual([
-      'computer_lab',
-      'lecture',
-    ]);
-    expect(cards[0]).toHaveTextContent('Computer lab');
-    expect(cards[1]).toHaveTextContent('Lecture');
     fireEvent.click(chips.getByRole('button', { name: 'IBE' }));
     expect(chips.getByRole('button', { name: 'IBE' })).toHaveAttribute('aria-pressed', 'true');
     expect(chips.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false');

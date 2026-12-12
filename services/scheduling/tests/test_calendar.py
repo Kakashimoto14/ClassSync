@@ -91,6 +91,9 @@ def test_idempotent_fixture_generation_calendar_and_draft_integrity(tmp_path):
     assert events and all(o["starts_at"].endswith("+08:00") for o in events)
     assert len(events) == len({o["id"] for o in events})
     assert all(o["section"]["name"] == "BSIT 3A" for o in events)
+    assert all(o["section"]["program_id"] == "bsit" for o in events)
+    assert all(o["section"]["program_acronym"] == "BSIT" for o in events)
+    assert all("room_type" in o["room"] for o in events)
     assert store.get(draft.id, "academic-sandbox", "test").model_dump_json() == before
     day = date.fromisoformat(events[0]["date"])
     altered = config.calendar.model_copy(update={"exceptions": []})

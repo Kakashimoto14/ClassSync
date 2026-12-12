@@ -111,34 +111,38 @@ describe('persistent scheduling draft workflow', () => {
     ]);
     expect(api.generateWeeklySchedule).not.toHaveBeenCalled();
   });
-  it('moves between the four draft tabs by keyboard and finds a class with the search box', async () => {
+  it('moves between the four draft tabs by keyboard and finds a class with the tokenized search box', async () => {
     detail();
     await screen.findByRole('heading', { name: 'Monday review' });
     const tabs = screen.getAllByRole('tab');
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
-    // The timetable is the first thing seen, and its search narrows the sessions.
-    const search = screen.getByRole('searchbox', { name: 'Search classes' });
+    // The timetable is the first thing seen, and its tokenized search suggests real classes.
+    const search = screen.getByRole('combobox', { name: /search classes/i });
+    fireEvent.focus(search);
     fireEvent.change(search, { target: { value: 'zzz-no-such-class' } });
-    expect(screen.getByText(/No sessions match these filters/)).toBeInTheDocument();
+    expect(screen.getByText(/No matching rooms, teachers, sections/)).toBeInTheDocument();
     fireEvent.change(search, { target: { value: offering.subject_name.split(' ')[0] } });
-    expect(screen.queryByText(/No sessions match these filters/)).not.toBeInTheDocument();
+    const option = screen.getByRole('option', { name: new RegExp(offering.subject_name, 'i') });
+    fireEvent.click(option);
+    expect(screen.getByRole('button', { name: new RegExp(`Remove filter Subject:.*${offering.subject_name}`, 'i') })).toBeInTheDocument();
     fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
     expect(screen.getAllByRole('tab')[1]).toHaveAttribute('aria-selected', 'true');
     expect(screen.getAllByRole('tab')[1]).toHaveFocus();
     fireEvent.keyDown(tabs[1], { key: 'End' });
     expect(screen.getAllByRole('tab')[3]).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('heading', { name: 'Independent validation' })).toBeInTheDocument();
-    expect(screen.queryByRole('searchbox', { name: 'Search classes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /search classes/i })).not.toBeInTheDocument();
   });
   it('loads a direct link again after remount and filters persisted sessions', async () => {
     const first = detail();
     await screen.findByRole('heading', { name: 'Monday review' });
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Monday review' })).toHaveFocus());
     expect(document.querySelectorAll('.generated-session')).toHaveLength(1);
-    const filters = within(screen.getByRole('combobox', { name: 'Day' }).parentElement!);
-    fireEvent.change(filters.getByRole('combobox'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    const popover = screen.getByRole('dialog', { name: 'Schedule filters' });
+    fireEvent.click(within(popover).getByRole('button', { name: 'Tuesday' }));
     expect(document.querySelectorAll('.generated-session')).toHaveLength(0);
-    expect(screen.getByText(/No sessions match/)).toBeInTheDocument();
+    expect(screen.getByText(/No sessions match these filters/)).toBeInTheDocument();
     first.unmount(); detail();
     await screen.findByRole('heading', { name: 'Monday review' });
     expect(api.loadSchedulingDraft).toHaveBeenCalledTimes(2);
