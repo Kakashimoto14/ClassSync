@@ -4,25 +4,24 @@ import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import {
   loadSchedulingDraft,
+  saveDraftRevision,
   saveSchedulingDraft,
   schedulingSandboxEnabled,
   type DraftDetail,
   type GenerationResult,
-  type Assignment,
+  type ScheduleAnalysis,
 } from '../lib/scheduling-api';
-import { saveDraftRevision } from '../lib/scheduling-api';
 import { DraftAiReview } from './DraftAiReview';
 import { appMode } from '../config/runtime-config';
 const schedulingWorkspaceEnabled = appMode === 'institutional' || schedulingSandboxEnabled;
 import { SchedulingTimetable } from './SchedulingTimetable';
 import {
-  assignmentLabel,
-  nextRevisionTitle,
-  clockValue24,
-  DAY_NAMES,
-  draftPath,
-  readableText,
-} from '../lib/scheduling-labels';
+  DraftSessionDrawer,
+  DraftUnsavedBar,
+  UnscheduledOfferingsDrawer,
+} from '../components/scheduling/DraftCrudDrawers';
+import { useDraftWorkingCopy } from '../lib/draft-availability';
+import { draftPath, nextRevisionTitle } from '../lib/scheduling-labels';
 import { InlineError } from '../components/ui/InlineError';
 import { TabPanel, Tabs } from '../components/ui/Tabs';
 import { displayDraftTitle } from '../lib/draft-title';
@@ -34,7 +33,7 @@ import { KpiStrip } from '../components/layout/KpiStrip';
 import { MetaDetails } from '../components/layout/MetaDetails';
 import './scheduling.css';
 import { PublicationPanel } from './PublicationPanel';
-import { CheckCircle2, Sparkles } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Sparkles } from 'lucide-react';
 import { EmptyStateCard } from '../components/ui/EmptyStateCard';
 import { DraftListContent } from './SavedDraftsList';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
@@ -286,7 +285,24 @@ function DraftDetailTabs({
         ? 'insights'
         : 'timetable',
   );
+  const [aiAnalysis, setAiAnalysis] = useState<ScheduleAnalysis | null>(null);
   const liveRevision = useLiveRevision(draft);
+
+  const editor = useDraftWorkingCopy({
+    enabled: editable,
+    baseKey: draft.id,
+    input: draft.input_snapshot,
+    baseResult: draft.generation_result,
+    persist: ({ assignments, syncLocksFromAcademic, idempotencyKey }) =>
+      saveDraftRevision(draft.id, {
+        assignments,
+        title: nextRevisionTitle(draft.title),
+        idempotency_key: idempotencyKey,
+        sync_locks_from_academic: syncLocksFromAcademic,
+      }),
+    onSaved: (value) => navigate(draftPath(value.id, 'academic')),
+  });
+
   const choose = (next: string, state?: unknown) => {
     const value = next as DraftTab;
     setTab(value);
@@ -299,17 +315,41 @@ function DraftDetailTabs({
       { replace: true, state: state ?? location.state },
     );
   };
+
+  const liveConflictCount = editor.dirty ? editor.conflicts.length : (draft.hard_conflict_count ?? 0);
+  const liveOfferingsScheduled = editor.dirty
+    ? editor.coverage.scheduledCount
+    : draft.offerings_scheduled;
+  const liveOfferingsTotal = editor.dirty ? editor.coverage.totalCount : draft.offerings_requested;
+  const liveSessionsCount = editor.dirty ? editor.assignments.length : draft.session_count;
+  const liveAllocatedMin = editor.dirty ? editor.coverage.allocatedMinutes : draft.allocated_minutes;
+  const liveRequiredMin = editor.dirty ? editor.coverage.requiredMinutes : draft.required_minutes;
+
+  const publishBlockedReason =
+    editor.conflicts.length > 0 || editor.coverage.unscheduled.length > 0
+      ? 'Publish is blocked while hard H1–H15 conflicts or unscheduled offerings exist in your working edits. Resolve all conflicts and save a validated revision first.'
+      : editor.dirty
+        ? 'You have unsaved manual edits in this draft. Save a validated revision (or discard changes) before publishing.'
+        : undefined;
+
   const items = [
-    { id: 'timetable', label: 'Timetable', badge: draft.generation_result.assignments.length },
+    { id: 'timetable', label: 'Timetable', badge: liveSessionsCount },
     { id: 'insights', label: 'Gemini Insights' },
     { id: 'publish', label: 'Publish & Exceptions' },
-    { id: 'validation', label: 'Validation & History', badge: draft.hard_conflict_count },
+    { id: 'validation', label: 'Validation & History', badge: liveConflictCount },
   ];
   const panel = (id: DraftTab, children: ReactNode) => (
     <TabPanel idPrefix="draft" id={id} active={tab === id}>
       {children}
     </TabPanel>
   );
+
+  const activeDrawer = editor.drawer;
+  const editAssignment =
+    activeDrawer?.kind === 'edit'
+      ? editor.assignments.find((a) => a.id === activeDrawer.assignmentId)
+      : undefined;
+
   return (
     <>
       <PageHeader
@@ -328,7 +368,19 @@ function DraftDetailTabs({
             ) : (
               <StatusBadge tone="neutral">Saved draft</StatusBadge>
             )}
-            <StatusBadge tone="success">{`Validated · ${draft.solver_status}`}</StatusBadge>
+            <StatusBadge
+              tone={
+                editor.dirty && (liveConflictCount > 0 || editor.coverage.unscheduled.length > 0)
+                  ? 'warning'
+                  : 'success'
+              }
+            >
+              {editor.dirty
+                ? liveConflictCount > 0 || editor.coverage.unscheduled.length > 0
+                  ? `${liveConflictCount} hard ${liveConflictCount === 1 ? 'conflict' : 'conflicts'} · Unsaved edits`
+                  : 'Validated · Unsaved edits'
+                : `Validated · ${draft.solver_status}`}
+            </StatusBadge>
             <span>
               Saved <time dateTime={draft.created_at}>{created(draft.created_at)}</time>
             </span>
@@ -340,33 +392,69 @@ function DraftDetailTabs({
         items={[
           {
             label: 'Offerings scheduled',
-            value: `${draft.offerings_scheduled}/${draft.offerings_requested}`,
+            value: `${liveOfferingsScheduled}/${liveOfferingsTotal}`,
           },
-          { label: 'Weekly sessions', value: draft.session_count },
+          { label: 'Weekly sessions', value: liveSessionsCount },
           {
             label: 'Instructional minutes',
-            value: `${draft.allocated_minutes}/${draft.required_minutes}`,
+            value: `${liveAllocatedMin}/${liveRequiredMin}`,
           },
-          { label: 'Hard conflicts', value: draft.hard_conflict_count },
+          { label: 'Hard conflicts', value: liveConflictCount },
         ]}
       />
+      {editable && (
+        <DraftUnsavedBar
+          dirty={editor.dirty}
+          locksChanged={editor.locksChanged}
+          validating={editor.validating}
+          saving={editor.saving}
+          canSave={editor.canSave}
+          conflicts={editor.conflicts}
+          validationError={editor.validationError}
+          saveError={editor.saveError}
+          scheduledCount={editor.coverage.scheduledCount}
+          totalCount={editor.coverage.totalCount}
+          input={draft.input_snapshot}
+          assignments={editor.assignments}
+          onInspectSession={(assignmentId) => {
+            choose('timetable');
+            editor.setDrawer({ kind: 'edit', assignmentId });
+          }}
+          onOpenUnscheduled={() => {
+            choose('timetable');
+            editor.setDrawer({ kind: 'unscheduled' });
+          }}
+          onDiscard={editor.discard}
+          onSave={() => void editor.save()}
+        />
+      )}
       <Tabs label="Saved draft sections" idPrefix="draft" items={items} value={tab} onChange={choose} />
       {panel(
         'timetable',
         <SchedulingTimetable
           key={draft.id}
-          input={draft.input_snapshot}
-          result={draft.generation_result}
-          onFindSlot={editable ? (id) => choose('insights', { findSlot: id }) : undefined}
-          detail={
+          input={editor.effectiveInput}
+          result={editor.dirty ? editor.workingResult : draft.generation_result}
+          crud={
             editable
-              ? (id) => (
-                  <DraftAssignmentEditor
-                    draft={draft}
-                    target={{ id, request: 1 }}
-                    onSaved={(value) => navigate(draftPath(value.id, 'academic'))}
-                  />
-                )
+              ? {
+                  lockedIds: editor.stagedLockedIds,
+                  conflictAssignmentIds: editor.conflictAssignmentIds,
+                  scheduledCount: editor.coverage.scheduledCount,
+                  totalOfferings: editor.coverage.totalCount,
+                  unscheduledCount: editor.coverage.unscheduled.length,
+                  bulkNotice: editor.bulkNotice,
+                  onCardClick: (assignmentId) => editor.setDrawer({ kind: 'edit', assignmentId }),
+                  onAddSession: (prefill) =>
+                    editor.setDrawer({
+                      kind: 'add',
+                      day: prefill?.day,
+                      start: prefill?.start,
+                    }),
+                  onOpenUnscheduled: () => editor.setDrawer({ kind: 'unscheduled' }),
+                  onBulkDelete: editor.bulkDelete,
+                  onBulkToggleLock: editor.bulkToggleLock,
+                }
               : undefined
           }
         />,
@@ -374,7 +462,12 @@ function DraftDetailTabs({
       {panel(
         'insights',
         editable ? (
-          <DraftAiReview draft={draft} />
+          <DraftAiReview
+            draft={draft}
+            analysis={aiAnalysis}
+            onAnalysis={setAiAnalysis}
+            staleAfterEdits={editor.dirty}
+          />
         ) : (
           <EmptyStateCard
             icon={Sparkles}
@@ -386,7 +479,7 @@ function DraftDetailTabs({
       {panel(
         'publish',
         <>
-          <PublicationPanel draft={draft} source={source} />
+          <PublicationPanel draft={draft} source={source} blockedReason={publishBlockedReason} />
           {source === 'academic' && draft.input_snapshot.synthetic && (
             <Link
               className="button button--secondary"
@@ -401,10 +494,22 @@ function DraftDetailTabs({
         'validation',
         <>
           <section className="draft-validation" aria-label="Saved draft validation">
-            <CheckCircle2 size={20} aria-hidden="true" />
+            {editor.dirty && (liveConflictCount > 0 || editor.coverage.unscheduled.length > 0) ? (
+              <AlertTriangle size={20} aria-hidden="true" />
+            ) : (
+              <CheckCircle2 size={20} aria-hidden="true" />
+            )}
             <div>
               <h2>Independent validation</h2>
-              <p>Passed · saved assignments satisfy the input snapshot.</p>
+              <p>
+                {editor.dirty
+                  ? editor.validating
+                    ? 'Checking H1–H15 constraints on your working edits…'
+                    : liveConflictCount > 0 || editor.coverage.unscheduled.length > 0
+                      ? `Blocked · ${liveConflictCount} hard ${liveConflictCount === 1 ? 'conflict' : 'conflicts'} and ${editor.coverage.unscheduled.length} unscheduled ${editor.coverage.unscheduled.length === 1 ? 'offering' : 'offerings'} in unsaved working edits.`
+                      : 'Passed · working edits satisfy all H1–H15 constraints. Save validated revision to persist.'
+                  : 'Passed · saved assignments satisfy the input snapshot.'}
+              </p>
             </div>
           </section>
           <MetaDetails summary="Saved draft provenance">
@@ -433,83 +538,53 @@ function DraftDetailTabs({
           </MetaDetails>
         </>,
       )}
+      {editable && editor.drawer?.kind === 'edit' && editAssignment && (
+        <DraftSessionDrawer
+          key={`edit:${editAssignment.id}`}
+          mode="edit"
+          input={editor.effectiveInput}
+          assignments={editor.assignments}
+          assignment={editAssignment}
+          isLocked={editor.stagedLockedIds.has(editAssignment.id)}
+          conflicts={editor.conflicts}
+          onToggleLock={editor.toggleLock}
+          onApply={editor.applySession}
+          onDelete={editor.deleteSession}
+          onFindSlot={
+            !editor.dirty
+              ? (id) => {
+                  editor.setDrawer(null);
+                  choose('insights', { findSlot: id });
+                }
+              : undefined
+          }
+          onClose={() => editor.setDrawer(null)}
+        />
+      )}
+      {editable && editor.drawer?.kind === 'add' && (
+        <DraftSessionDrawer
+          key={`add:${editor.drawer.offeringId ?? ''}:${editor.drawer.day ?? ''}:${editor.drawer.start ?? ''}`}
+          mode="add"
+          input={editor.effectiveInput}
+          assignments={editor.assignments}
+          initialOfferingId={editor.drawer.offeringId}
+          initialDay={editor.drawer.day}
+          initialStart={editor.drawer.start}
+          isLocked={false}
+          conflicts={editor.conflicts}
+          onApply={editor.applySession}
+          onClose={() => editor.setDrawer(null)}
+        />
+      )}
+      {editable && editor.drawer?.kind === 'unscheduled' && (
+        <UnscheduledOfferingsDrawer
+          items={editor.coverage.unscheduled}
+          totalCount={editor.coverage.totalCount}
+          scheduledCount={editor.coverage.scheduledCount}
+          onScheduleOffering={(offeringId) => editor.setDrawer({ kind: 'add', offeringId })}
+          onClose={() => editor.setDrawer(null)}
+        />
+      )}
     </>
-  );
-}
-
-function DraftAssignmentEditor({
-  draft,
-  target,
-  onSaved,
-}: {
-  draft: DraftDetail;
-  target: { id: string; request: number } | null;
-  onSaved: (draft: DraftDetail) => void;
-}) {
-  const section = useRef<HTMLElement>(null);
-  const picker = useRef<HTMLSelectElement>(null);
-  const assignments: Assignment[] = draft.generation_result.assignments;
-  const [selectedId, setSelectedId] = useState(assignments[0]?.id ?? '');
-  const [room, setRoom] = useState(assignments[0]?.room_id ?? '');
-  const [day, setDay] = useState(assignments[0]?.day ?? 0);
-  const [start, setStart] = useState(assignments[0] ? clockValue24(assignments[0].start) : '08:00');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useFailure();
-  const selected = assignments.find((item) => item.id === selectedId);
-  function select(id: string) {
-    const assignment = assignments.find((item) => item.id === id);
-    if (!assignment) return;
-    setSelectedId(id);
-    setRoom(assignment.room_id);
-    setDay(assignment.day);
-    setStart(clockValue24(assignment.start));
-  }
-  useEffect(() => {
-    if (!target) return;
-    select(target.id);
-    section.current?.scrollIntoView?.({ block: 'start' });
-    // After the drawer has placed its own focus, so the class picker is where focus lands.
-    const focus = window.setTimeout(() => picker.current?.focus({ preventScroll: true }), 0);
-    return () => window.clearTimeout(focus);
-    // Each card click is a new request, even for the same session.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target]);
-  async function save() {
-    if (!selected || busy) return;
-    const startMinutes = Number(start.slice(0, 2)) * 60 + Number(start.slice(3));
-    const changed = assignments.map((item) => item.id === selected.id
-      ? { ...item, room_id: room, day, start: startMinutes, end: startMinutes + selected.end - selected.start }
-      : item);
-    setBusy(true);
-    setError('');
-    try {
-      const value = await saveDraftRevision(draft.id, {
-        assignments: changed,
-        title: nextRevisionTitle(draft.title),
-        idempotency_key: crypto.randomUUID(),
-      });
-      onSaved(value);
-    } catch (e) {
-      setError(e, 'Revision was not saved.');
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <section ref={section} className="workspace-card draft-editor" aria-labelledby="draft-edit-heading" aria-busy={busy}>
-      <h2 id="draft-edit-heading">Edit draft assignment</h2>
-      <p>Saving creates a separate draft. This one stays unchanged.</p>
-      <div className="panel-form"><label>Class assignment<select ref={picker} value={selectedId} onChange={(event) => select(event.target.value)}>{assignments.map((item) => <option key={item.id} value={item.id}>{assignmentLabel(item, draft.input_snapshot)}</option>)}</select></label>
-      {selected && <>
-        <label>Room<select value={room} onChange={(event) => setRoom(event.target.value)}>{(draft.input_snapshot.rooms ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label>Day<select value={day} onChange={(event) => setDay(Number(event.target.value))}>{DAY_NAMES.map((item, index) => <option key={item} value={index}>{item}</option>)}</select></label>
-        <label>Start time<input type="time" value={start} onChange={(event) => setStart(event.target.value)} /></label>
-      </>}</div>
-      <FailureBanner
-        failure={error}
-        message={error ? readableText(error.message, assignments, draft.input_snapshot) : undefined}
-      />
-      <Button variant="secondary" loading={busy} disabled={busy || !selected} onClick={() => void save()}>Save validated revision</Button>
-    </section>
   );
 }

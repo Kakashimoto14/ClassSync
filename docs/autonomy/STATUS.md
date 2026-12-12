@@ -1,5 +1,88 @@
 # ClassSync — autonomy status ledger
 
+## 13 December 2026 — Panel Revisions PR 2: Manual Draft / Generated Schedule CRUD
+
+Branch `feat/admin-manual-draft-crud` off `origin/main` (`2d60d15`), local commit only (no push, PR,
+deploy, or Neon/Firebase/Render/Gemini contact; **zero database migrations**). Approval: `APPROVALS.md`
+13 December 2026 PR 2 entry. Untracked/modified manuscript/defense files and `.env.local` untouched and unstaged.
+
+**Delivered.**
+- **Backend atomic revision persistence & run-to-revision support (zero DB migrations):**
+  - `services/scheduling/app/postgres_draft_repository.py`, `draft_repository.py`, `provider.py`:
+    added `get_run` and single-transaction atomic `save_revision` checking `idempotency_key` under
+    `pg_advisory_xact_lock` before inserting `solver_runs` + `drafts` (fixing the orphan-row / false-409
+    idempotency retry bug).
+  - `services/scheduling/app/main.py` & `services/gateway/app/main.py`: added `sync_locks_from_academic`
+    support on `ReviseDraftRequest` (accepting lock-only Academic Setup drift via `_resolve_revision_inputs`
+    while rejecting any non-lock drift with `409`), plus `POST /api/v1/scheduling/runs/{run_id}/revisions`
+    for saving manually edited freshly generated runs directly from server-held `solver_runs`.
+  - `services/scheduling/app/conflict_text.py`: mapped all remaining H1–H15 conflict codes
+    (`student_overlap`, `unsatisfied_requirement`, `institutional_rule`, `duplicate_assignment`,
+    `invalid_reference`) and added offering descriptions when `assignment_ids` is empty.
+- **Frontend in-memory working-copy CRUD, real-time availability hints & staged H14 locks:**
+  - `apps/web/src/lib/draft-availability.ts`: pure client-side availability engine (`roomAvailabilityOptions`,
+    `teacherAvailabilityOptions`, `offeringCoverageSummary`, `permittedDurations`, `permittedStartTimes`
+    in 12-hour AM/PM 30-min slots, `buildEffectiveLockedAssignments`, `workingDraftFingerprint`) and
+    `useDraftWorkingCopy` hook with live `POST /api/v1/scheduling/validate` checks, `beforeunload` guard,
+    stable idempotency keys, and staged H14 Pin/Unpin commit (`loadAcademicPeriod` + `saveAcademicRecord` +
+    `revise_draft(..., sync_locks_from_academic=True)` ONLY on **Save validated revision** so **Discard
+    changes** never desyncs Academic Setup `input_hash`).
+  - `apps/web/src/components/scheduling/DraftCrudDrawers.tsx` & `draft-crud.css`: right-side
+    `DraftSessionDrawer` (Add/Edit modes, grouped `Available`/`Busy`/`Unavailable`/`Ineligible` Room &
+    Teacher selects, 12-hour AM/PM slots, staged H14 Pin/Lock toggle, inline H1–H15 conflict list,
+    Delete, Find a better slot), `UnscheduledOfferingsDrawer` (H15 coverage tracking & 1-click re-add),
+    `DraftUnsavedBar` (live validation status, conflict jump-to-inspect, Discard, Save validated revision),
+    and `DraftCrudToolbar` (`N unscheduled · X/Y` badge, `+ Add session`, `Select` mode bulk Pin/Unpin &
+    Delete skipping H14-pinned sessions).
+  - `apps/web/src/components/scheduling/WeekGrid.tsx` & `week-grid.css`: optional lock/conflict/select
+    indicators and open-slot click-to-add (`onEmptySlotClick`).
+  - Wired into `SchedulingTimetable.tsx`, `SchedulingDraftPages.tsx` (replacing legacy inline
+    `DraftAssignmentEditor`, lifting `DraftAiReview` analysis state, blocking `PublicationPanel` whenever
+    unsaved edits, hard conflicts, or missing offerings exist), `DraftAiReview.tsx` (stale-after-manual-edits
+    banner + disabled AI apply actions), `PublicationPanel.tsx` (`blockedReason` guard), and
+    `AcademicGenerationPage.tsx` (`GeneratedScheduleReview` wired to `saveRunRevision`).
+
+**Test expectations updated by intent.**
+- `apps/web/src/pages/PhaseD2.test.tsx`: updated the 3 draft-editor assertions (lines 149–207) to assert
+  against the new right-side `DraftSessionDrawer` (direct card click, zero UUIDs in drawer/options,
+  preselected day/room/teacher, 12-hour AM/PM slot format, Escape closes dialog) instead of the removed
+  two-step `ScheduleDetailDialog` -> legacy `DraftAssignmentEditor` modal.
+- Added new suites: `services/scheduling/tests/test_draft_revision_postgres_runtime.py` (disposable
+  PostgreSQL runtime test for `get_run`, atomic `save_revision` idempotency with zero orphan `solver_runs`,
+  409 mismatch, and RLS cross-owner denial), 2 new revision/lock-sync tests in
+  `services/scheduling/tests/test_drafts.py`, `apps/web/src/lib/draft-availability.test.ts` (4 tests), and
+  `apps/web/src/components/scheduling/DraftCrudDrawers.test.tsx` (4 integration tests covering availability
+  hints, live H1–H15 conflict blocking, stale AI review, publish blocking, delete/unscheduled/re-add,
+  staged H14 Pin/Unpin Discard vs Save, `beforeunload`, Select mode bulk delete skipping pinned sessions,
+  and NFR-06 `localStorage.length === 0`).
+
+**Evidence (Windows).**
+- `npm run lint` (`eslint . --max-warnings=0`), `npm run typecheck` (`tsc --noEmit`), `npm run build`: PASS.
+- Bundle budget: `node scripts/check_bundle_budget.mjs apps/web/dist 97999` → **PASS**,
+  `Main entry /assets/index-BMuqFhoB.js: 97583 bytes raw` (**`+0 B` entry growth** vs `origin/main` `97,583 B`;
+  `417 B` under `98,000 B`; 100% of PR 2 code/CSS lives inside lazy Admin scheduling chunks).
+- `npm run test:web`: **161/161 test files passed, 1,699/1,699 tests passed** (0 failures; includes
+  `phase-f1-styles.test.ts` 4/4, `phase-h1-styles.test.ts` 9/9, `DraftCrudDrawers.test.tsx` 4/4,
+  `draft-availability.test.ts` 4/4, `PhaseD2.test.tsx` 12/12).
+- Backend pytest (`.venv\Scripts\python.exe -m pytest --basetemp=.pytest_tmp/full -q services packages` with
+  disposable PostgreSQL; `.pytest_tmp` removed): **1,665 passed, 0 failed** (including
+  `test_drafts.py` 20/20 and `test_draft_revision_postgres_runtime.py` 1/1).
+- Ruff (`.venv\Scripts\ruff.exe check --exclude scripts/build_manuscript_docx.py scripts services packages`) and
+  contract export (`python scripts/export_scheduling_contracts.py --check`): **PASS**.
+- Headless Chrome (real Chrome CDP via Vite harness mounting real PR 2 drawers & ClassSync CSS; scratch
+  files deleted): **PASS** across `360x800`, `390x844`, `768x1024`, `1024x768`, `1440x900`, and `200%`
+  zoom (`720x450 @ 2x`) — `0 px` horizontal overflow (base & drawer open), `dialogFitsViewport: true`,
+  `has12hTime: true`, `hasBusyHint: true` (`Busy: BSIT-1B`), interactive Delete -> `1 unscheduled · 1/2`
+  badge & disabled Save -> Unscheduled Offerings drawer -> re-add -> `2/2 offerings scheduled`, Select mode
+  bulk bar & checkboxes verified, and `localStorageKeys: 0` (NFR-06 verified).
+
+**Open.** Manual screen-reader check, Linux GitHub Actions CI run, and live signed-in Neon/Render smoke
+check remain pending PR review/CI.
+
+**Rollback.** Revert the single commit on `feat/admin-manual-draft-crud`. Zero database/schema changes.
+
+---
+
 ## 13 December 2026 — Panel Revisions PR 1: Smart Tokenized Search + Multi-Variable Admin Filters
 
 Branch `feat/admin-smart-schedule-filters` off `origin/main` (`89469b7`), local commit only (no push, PR,

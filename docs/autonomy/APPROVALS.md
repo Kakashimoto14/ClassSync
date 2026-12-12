@@ -668,3 +668,28 @@ Approved PR 1 scope (local code, tests, docs, and one local commit on `feat/admi
   zero new database migrations, NFR-06 intact (zero `localStorage` or Service Worker Cache Storage writes for schedule data),
   Teacher and Student schedules uncluttered, untracked/modified manuscript/defense files and `.env.local` never modified,
   staged, or committed. No push, PR creation, deployment, live Neon/Render/Firebase contact, or PR 2 edits authorized yet.
+
+## 13 December 2026 — Panel Revisions PR 2 (Manual Draft / Generated Schedule CRUD)
+
+Owner instruction in this session, quoted: "All checks are green—go ahead and merge PR #19 into `main` with a merge
+commit. Once merged, fetch `origin/main`, create `feat/admin-manual-draft-crud`, and implement **PR 2** per the
+approved plan", "Zero database migrations: keep working edits in session memory with an unsaved-changes +
+`beforeunload` guard, validate live via `POST /api/v1/scheduling/validate`, and persist an immutable revision only
+when `0 hard conflicts` and `100%` of offerings are scheduled", "Stage H14 Pin/Unpin toggles in the working copy and
+commit the Academic Setup `locked_assignments` update + `revise_draft(..., sync_locks_from_academic=True)` together
+on **Save validated revision** so discarding changes never desyncs `input_hash`", "Keep all new drawers, availability
+logic, and select-mode UI inside lazy Admin chunks so `node scripts/check_bundle_budget.mjs apps/web/dist 97999`
+stays strictly `< 98,000 B`", and "stop after committing locally so I can review before pushing."
+
+Approved PR 2 scope (local code, tests, docs, and local commit on `feat/admin-manual-draft-crud`; zero migrations):
+- Backend: fix `revise_draft` idempotency retry bug (no orphan `solver_runs` rows or false 409 on identical retry),
+  add `POST /api/v1/scheduling/runs/{run_id}/revisions` (plus Gateway route) for unsaved generated runs, support
+  `sync_locks_from_academic` with strict lock-only drift verification, and enrich `conflict_text.py` for all H1–H15
+  codes including `unsatisfied_requirement` offering labels.
+- Frontend: right-side `SlideOverDrawer` Session Inspector / Add-Edit Drawer (Room, Teacher, Day, 12-hour AM/PM
+  30-min slot, real-time `Available` vs `Busy: <Section>` hints, staged H14 Pin/Unpin, Delete), Unscheduled Offerings
+  drawer/badge (`246/247 scheduled`), lightweight `Select` mode with bulk delete/pin, live `POST /scheduling/validate`
+  H1–H15 feedback, stale Gemini AI Review warning, Publish blocking on unsaved edits/conflicts, and `beforeunload`
+  guard on both Saved Drafts and freshly generated schedules.
+- Guardrails: zero database migrations, main entry strictly `< 98,000 B`, NFR-06 intact, untracked/modified
+  manuscript/defense files and `.env.local` never modified/staged/committed; no push, PR creation, or live service contact.

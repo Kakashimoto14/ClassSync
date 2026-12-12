@@ -358,7 +358,8 @@ async def scheduling_proxy(operation: str, request: Request, sandbox: bool):
         )
     )
     advisor_operation = request.method == "POST" and re.fullmatch(
-        r"drafts/[a-f0-9-]{36}/(?:revisions|advisor/(?:health|conflict))", operation
+        r"(?:drafts/[a-f0-9-]{36}/(?:revisions|advisor/(?:health|conflict))|runs/[a-f0-9-]{36}/revisions)",
+        operation,
     )
     if (
         not academic_operation
@@ -559,6 +560,11 @@ async def scheduling_draft_advisor(draft_id: UUID, kind: str, request: Request):
 @app.post("/api/v1/scheduling/drafts/{draft_id}/revisions")
 async def revise_scheduling_draft(draft_id: UUID, request: Request):
     return await scheduling_proxy(f"drafts/{draft_id}/revisions", request, False)
+
+
+@app.post("/api/v1/scheduling/runs/{run_id}/revisions")
+async def revise_scheduling_run(run_id: UUID, request: Request):
+    return await scheduling_proxy(f"runs/{run_id}/revisions", request, False)
 
 
 async def academic_proxy(path, request, sandbox):

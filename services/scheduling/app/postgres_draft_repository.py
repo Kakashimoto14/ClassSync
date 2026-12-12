@@ -227,6 +227,131 @@ class PostgresDraftRepository(DraftSnapshot):
             )
             return draft, True
 
+    def get_run(self, run_id):
+        with self.session(single_statement=True) as db:
+            row = (
+                db.execute(
+                    text("""
+                SELECT * FROM classsync_scheduling.solver_runs
+                WHERE tenant_id=:tenant AND owner_uid=:owner AND id=:run
+            """),
+                    {**self.keys, "run": run_id},
+                )
+                .mappings()
+                .one_or_none()
+            )
+            if row is None:
+                raise DraftError(
+                    404,
+                    "run_not_found",
+                    "No permitted server-held run exists. Generate a new timetable first.",
+                )
+            if row["created_at"] < datetime.now(UTC) - timedelta(hours=24):
+                raise DraftError(
+                    410,
+                    "run_expired",
+                    "This unsaved run is older than 24 hours. Generate a new candidate.",
+                )
+            try:
+                payload = self.unpack(row)
+                inputs = GenerationInput.model_validate(payload["inputs"])
+                result = GenerationResult.model_validate(payload["result"])
+            except (ValidationError, KeyError, TypeError) as error:
+                raise DraftError(
+                    409, "snapshot_integrity", "The stored run is incompatible or corrupted."
+                ) from error
+            verified_result(inputs, result)
+            return inputs, result
+
+    def save_revision(self, *, inputs, result, title, idempotency_key):
+        """Atomically persist a validated revision; identical idempotency retries return it."""
+        clean_title = title.strip()
+        if not clean_title:
+            raise DraftError(422, "invalid_title", "Supply a draft title.")
+        with self.session(write=True) as db:
+            db.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:key,0))"),
+                {"key": encode(["classsync-draft-save", self.keys["tenant"], self.keys["owner"]])},
+            )
+            existing = (
+                db.execute(
+                    text("""
+                SELECT * FROM classsync_scheduling.drafts
+                WHERE tenant_id=:tenant AND owner_uid=:owner AND idempotency_key=:key
+            """),
+                    {**self.keys, "key": idempotency_key},
+                )
+                .mappings()
+                .one_or_none()
+            )
+            if existing is not None:
+                draft = self.detail(self.metadata(existing))
+                if (
+                    draft.title,
+                    draft.input_hash,
+                    draft.generation_result.assignments,
+                ) != (clean_title, result.input_hash, result.assignments):
+                    raise DraftError(
+                        409,
+                        "idempotency_conflict",
+                        "This save key was already used for a different revision.",
+                    )
+                return draft, False
+            validation = verified_result(inputs, result)
+            run_payload = encode(
+                {
+                    "inputs": inputs.model_dump(mode="json"),
+                    "result": result.model_dump(mode="json"),
+                }
+            )
+            created_at = now()
+            db.execute(
+                text("""
+                INSERT INTO classsync_scheduling.solver_runs
+                    (tenant_id,owner_uid,id,created_at,payload,checksum)
+                VALUES (:tenant,:owner,:id,:created,:payload,:checksum)
+            """),
+                {
+                    **self.keys,
+                    "id": result.run_id,
+                    "created": created_at,
+                    "payload": run_payload,
+                    "checksum": digest(run_payload),
+                },
+            )
+            metadata = dict(
+                id=str(uuid4()),
+                title=clean_title,
+                created_at=created_at,
+                owner=self.principal.uid,
+                scope="administrator",
+            )
+            draft = DraftDetail(
+                **self.make_summary(inputs, result, metadata).model_dump(),
+                input_snapshot=inputs,
+                generation_result=result,
+                validation=validation,
+            )
+            value = encode(draft.model_dump(mode="json"))
+            db.execute(
+                text("""
+                INSERT INTO classsync_scheduling.drafts
+                    (tenant_id,owner_uid,id,run_id,title,created_at,idempotency_key,payload,checksum)
+                VALUES (:tenant,:owner,:id,:run,:title,:created,:key,:payload,:checksum)
+            """),
+                {
+                    **self.keys,
+                    "id": draft.id,
+                    "run": result.run_id,
+                    "title": draft.title,
+                    "created": draft.created_at,
+                    "key": idempotency_key,
+                    "payload": value,
+                    "checksum": digest(value),
+                },
+            )
+            return draft, True
+
     def get(self, draft_id):
         with self.session() as db:
             row = (

@@ -435,3 +435,154 @@ def test_calendar_discovery_excludes_entered_and_other_owner_drafts(api, repo, m
     assert api.post(endpoint).status_code == 404
     monkeypatch.setattr(gateway.settings, "classsync_env", "production")
     assert api.get(endpoint).status_code == 403
+
+
+def test_revise_draft_and_run_idempotent_retry_and_missing_offering_conflict(
+    api, identity_adapters
+):
+    for module in (gateway, main):
+        identity_adapters(module, uid="revision-retry-admin")
+    headers = {"Authorization": "Bearer e30.e30.synthetic-signature"}
+    generated = api.post(
+        "/api/v1/scheduling/generate", headers=headers, json=tiny(count=2).model_dump(mode="json")
+    )
+    assert generated.status_code == 200, generated.text
+    run = generated.json()["data"]
+    assignments = run["assignments"]
+
+    # Save edited revision directly from an unsaved server-held run (`POST /runs/.../revisions`).
+    from_run = api.post(
+        f"/api/v1/scheduling/runs/{run['run_id']}/revisions",
+        headers=headers,
+        json={
+            "assignments": assignments,
+            "title": "Edited before first save",
+            "idempotency_key": "run-revision-key-1",
+        },
+    )
+    assert from_run.status_code == 200, from_run.text
+    saved = from_run.json()["data"]
+
+    # Retrying with the exact same idempotency_key returns the same saved draft (no 409 / orphan).
+    retry = api.post(
+        f"/api/v1/scheduling/runs/{run['run_id']}/revisions",
+        headers=headers,
+        json={
+            "assignments": assignments,
+            "title": "Edited before first save",
+            "idempotency_key": "run-revision-key-1",
+        },
+    )
+    assert retry.status_code == 200, retry.text
+    assert retry.json()["data"]["id"] == saved["id"]
+
+    # Reusing the same idempotency_key with a different title is refused with 409.
+    conflict = api.post(
+        f"/api/v1/scheduling/drafts/{saved['id']}/revisions",
+        headers=headers,
+        json={
+            "assignments": assignments,
+            "title": "Different title",
+            "idempotency_key": "run-revision-key-1",
+        },
+    )
+    assert conflict.status_code == 409
+
+    # Deleting a session fails H15 validation and names the missing class in conflict_text.
+    missing_one = api.post(
+        f"/api/v1/scheduling/drafts/{saved['id']}/revisions",
+        headers=headers,
+        json={
+            "assignments": assignments[:-1],
+            "title": "Missing offering",
+            "idempotency_key": "missing-offering-key-1",
+        },
+    )
+    assert missing_one.status_code == 422
+    assert "Not saved." in missing_one.text
+    assert "Example Seminar (BSIT-3A)" in missing_one.text
+    assert "missing required weekly hours" in missing_one.text
+
+
+def test_revise_draft_sync_locks_from_academic_accepts_lock_only_change_and_rejects_drift(
+    api, identity_adapters, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from classync_contracts.scheduling import Assignment
+
+    for module in (gateway, main):
+        identity_adapters(module, uid="lock-sync-admin")
+    headers = {"Authorization": "Bearer e30.e30.synthetic-signature"}
+    inputs = tiny(count=1)
+    generated = api.post(
+        "/api/v1/scheduling/generate", headers=headers, json=inputs.model_dump(mode="json")
+    )
+    assert generated.status_code == 200, generated.text
+    run = generated.json()["data"]
+    saved = api.post(
+        "/api/v1/scheduling/drafts",
+        headers=headers,
+        json={
+            "run_id": run["run_id"],
+            "input_hash": run["input_hash"],
+            "title": "Base lock draft",
+            "idempotency_key": "base-lock-key-1",
+        },
+    ).json()["data"]
+    assigned = saved["generation_result"]["assignments"]
+
+    # Academic Setup now carries ONLY a new H14 locked_assignments entry matching `assigned[0]`.
+    locked_inputs = inputs.model_copy(
+        update={
+            "data_version": "academic:v2",
+            "locked_assignments": [Assignment.model_validate(assigned[0])],
+        }
+    )
+    monkeypatch.setattr(
+        main,
+        "persisted_academic_snapshot",
+        lambda *_args, **_kwargs: SimpleNamespace(period=SimpleNamespace(calendar=None)),
+    )
+    monkeypatch.setattr(
+        main,
+        "academic_readiness",
+        lambda _snap: SimpleNamespace(ready=True, inputs=locked_inputs),
+    )
+    monkeypatch.setattr(main, "term_restrictions", lambda _req: [])
+    monkeypatch.setattr(main, "with_room_restrictions", lambda inp, **_kw: inp)
+
+    synced = api.post(
+        f"/api/v1/scheduling/drafts/{saved['id']}/revisions",
+        headers=headers,
+        json={
+            "assignments": assigned,
+            "title": "Base lock draft · v2",
+            "idempotency_key": "sync-lock-key-1",
+            "sync_locks_from_academic": True,
+        },
+    )
+    assert synced.status_code == 200, synced.text
+    data = synced.json()["data"]
+    assert len(data["input_snapshot"]["locked_assignments"]) == 1
+    assert data["input_hash"] != saved["input_hash"]
+
+    # If a non-lock field (like transition_buffer_minutes) also drifted, sync is refused with 409.
+    drifted_inputs = locked_inputs.model_copy(update={"transition_buffer_minutes": 30})
+    monkeypatch.setattr(
+        main,
+        "academic_readiness",
+        lambda _snap: SimpleNamespace(ready=True, inputs=drifted_inputs),
+    )
+    refused = api.post(
+        f"/api/v1/scheduling/drafts/{saved['id']}/revisions",
+        headers=headers,
+        json={
+            "assignments": assigned,
+            "title": "Drifted academic",
+            "idempotency_key": "sync-lock-key-2",
+            "sync_locks_from_academic": True,
+        },
+    )
+    assert refused.status_code == 409
+    assert "other than locked assignments" in refused.text

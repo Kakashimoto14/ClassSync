@@ -8,6 +8,7 @@ OVERLAP_NOUN = {
     "room_overlap": "Room",
     "teacher_overlap": "Instructor",
     "section_overlap": "Section",
+    "student_overlap": "Student",
 }
 OTHER = {
     "operating_hours": "is outside the campus operating hours",
@@ -18,8 +19,11 @@ OTHER = {
     "teacher_weekly_workload": "exceeds the instructor's weekly workload limit",
     "teacher_daily_workload": "exceeds the instructor's daily workload limit",
     "teacher_continuous_teaching": "exceeds the instructor's continuous teaching limit",
-    "locked_assignment_changed": "moves a locked class",
+    "locked_assignment_changed": "moves or removes a locked class",
     "instructor_consistency": "gives one subject more than one instructor",
+    "unsatisfied_requirement": "is missing required weekly hours or uses an invalid pattern",
+    "duplicate_assignment": "has a duplicate session identifier",
+    "invalid_reference": "references an unknown offering, room, or instructor",
 }
 
 
@@ -31,6 +35,12 @@ def explain(inputs, assignments, conflicts, *, shown=2) -> str:
     teachers = {t.id: t for t in inputs.teachers}
     sections = {s.id: s for s in inputs.sections}
     programs = {p.id: p for p in (inputs.programs or [])}
+
+    def describe_offering(offering_id):
+        offering = offerings.get(offering_id)
+        subject = offering.subject_name if offering else "A class"
+        section = section_label(sections.get(offering.section_id), programs) if offering else ""
+        return f"{subject} ({section})" if section else subject
 
     def describe(a):
         offering = offerings.get(a.offering_id)
@@ -45,7 +55,16 @@ def explain(inputs, assignments, conflicts, *, shown=2) -> str:
     for conflict in conflicts:
         items = [by_id[i] for i in conflict.assignment_ids if i in by_id]
         if not items:
-            sentences.append(conflict.message.rstrip("."))
+            if conflict.offering_id and conflict.code in OTHER:
+                sentences.append(
+                    f"{describe_offering(conflict.offering_id)} {OTHER[conflict.code]}"
+                )
+            elif conflict.offering_id:
+                sentences.append(
+                    f"{describe_offering(conflict.offering_id)}: {conflict.message.rstrip('.')}"
+                )
+            else:
+                sentences.append(conflict.message.rstrip("."))
         elif conflict.code in OVERLAP_NOUN and len(items) == 2:
             first, second = items
             key = {"room_overlap": "room_id", "teacher_overlap": "teacher_id"}.get(conflict.code)
@@ -58,6 +77,8 @@ def explain(inputs, assignments, conflicts, *, shown=2) -> str:
                 f"{OVERLAP_NOUN[conflict.code]}{who} is already used by {describe(second)} "
                 f"at {when(second)}, which overlaps {describe(first)}"
             )
+        elif conflict.code == "institutional_rule":
+            sentences.append(f"{describe(items[0])}: {conflict.message.rstrip('.')}")
         elif conflict.code in OTHER:
             sentences.append(f"{describe(items[0])} {OTHER[conflict.code]} ({when(items[0])})")
         else:

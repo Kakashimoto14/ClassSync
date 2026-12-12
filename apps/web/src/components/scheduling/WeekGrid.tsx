@@ -19,6 +19,13 @@ export interface WeekEntry {
   /** Extra line shown in the agenda list only. */
   note?: string;
   changed?: boolean;
+  /** True when this draft session is pinned/locked (H14). */
+  locked?: boolean;
+  /** True when live H1–H15 validation flagged this session. */
+  hasConflict?: boolean;
+  /** Lightweight Select mode state (only rendered when `onToggleSelect` is supplied). */
+  selected?: boolean;
+  onToggleSelect?: () => void;
   elementId?: string;
   /** Selecting the entry opens its details. */
   onOpen?: () => void;
@@ -87,6 +94,8 @@ function Body({
       </span>
       {entry.teacher && <span className="session-teacher">{entry.teacher}</span>}
       {full && entry.note && <small>{entry.note}</small>}
+      {entry.locked && <small className="session-locked">Pinned · H14</small>}
+      {entry.hasConflict && <small className="session-conflict">Conflict</small>}
       {entry.changed && <small className="session-changed">Schedule changed</small>}
     </>
   );
@@ -113,7 +122,7 @@ function Entry({
   const full = view === 'agenda';
   const day = showDay ? dayName(entry.day, labels) : undefined;
   // A matrix entry has exactly one focus target for the arrow keys.
-  const articleFocus = !full && !entry.onOpen;
+  const articleFocus = !full && !entry.onOpen && !entry.onToggleSelect;
   return (
     <article
       id={entry.elementId}
@@ -124,8 +133,25 @@ function Entry({
       data-entry={entry.id}
       data-assignment-id={entry.id}
       data-session-type={entry.type}
+      data-locked={entry.locked || undefined}
+      data-conflict={entry.hasConflict || undefined}
+      data-selected={entry.selected || undefined}
     >
-      {entry.onOpen ? (
+      {entry.onToggleSelect ? (
+        <label className="session-select">
+          <input
+            type="checkbox"
+            checked={Boolean(entry.selected)}
+            aria-label={`Select ${entry.title}, ${entry.section}`}
+            ref={full ? undefined : register}
+            tabIndex={tabIndex}
+            onChange={entry.onToggleSelect}
+          />
+          <span className="session-select__body">
+            <Body entry={entry} full={false} showDay={day} clock={clock} />
+          </span>
+        </label>
+      ) : entry.onOpen ? (
         <button
           type="button"
           className="session-open"
@@ -163,6 +189,7 @@ function Matrix({
   clock,
   showSunday = false,
   visibleDays,
+  onEmptySlotClick,
 }: {
   clock: Clock;
   entries: WeekEntry[];
@@ -172,6 +199,8 @@ function Matrix({
   showSunday?: boolean;
   /** Optional narrowed list of day indices (0=Mon..6=Sun) when Day filters are active. */
   visibleDays?: number[];
+  /** Optional click handler for open cells in editable drafts to add a session at (day, hour*60). */
+  onEmptySlotClick?: (day: number, startMinutes: number) => void;
 }) {
   const sorted = [...entries].sort(byTime);
   const [activeId, setActiveId] = useState('');
@@ -254,11 +283,13 @@ function Matrix({
               <th scope="row">
                 <time>{clock(hour * 60)}</time>
               </th>
-              {days.map((day) => (
-                <td key={day}>
-                  {sorted
-                    .filter((entry) => entry.day === day && Math.floor(entry.start / 60) === hour)
-                    .map((entry) => (
+              {days.map((day) => {
+                const cellEntries = sorted.filter(
+                  (entry) => entry.day === day && Math.floor(entry.start / 60) === hour,
+                );
+                return (
+                  <td key={day}>
+                    {cellEntries.map((entry) => (
                       <Entry
                         key={entry.id}
                         entry={entry}
@@ -272,8 +303,19 @@ function Matrix({
                         }}
                       />
                     ))}
-                </td>
-              ))}
+                    {cellEntries.length === 0 && onEmptySlotClick && (
+                      <button
+                        type="button"
+                        className="week-grid__add-slot"
+                        aria-label={`Add session on ${dayName(day, labels)} at ${clock(hour * 60)}`}
+                        onClick={() => onEmptySlotClick(day, hour * 60)}
+                      >
+                        +
+                      </button>
+                    )}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>
@@ -294,6 +336,7 @@ export function WeekGrid({
   clock = clockLabel,
   showSunday = false,
   visibleDays,
+  onEmptySlotClick,
   view: controlledView,
   hideBar = false,
 }: {
@@ -316,6 +359,8 @@ export function WeekGrid({
   showSunday?: boolean;
   /** Optional narrowed day indices (0=Mon..6=Sun) when Day filters are active. */
   visibleDays?: number[];
+  /** Optional handler when clicking an empty slot cell in editable draft mode. */
+  onEmptySlotClick?: (day: number, startMinutes: number) => void;
 }) {
   const [ownView, setView] = useState<WeekView>(defaultWeekView);
   const view = controlledView ?? ownView;
@@ -365,6 +410,7 @@ export function WeekGrid({
             clock={clock}
             showSunday={showSunday}
             visibleDays={visibleDays}
+            onEmptySlotClick={onEmptySlotClick}
           />
         )
       ) : (

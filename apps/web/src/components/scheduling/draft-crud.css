@@ -1,0 +1,352 @@
+/* Manual draft / generated schedule CRUD drawers, toolbar, unsaved-edits bar, and select bar.
+   Imported only inside lazy Admin scheduling chunks (zero main-entry bundle impact). */
+
+.draft-crud-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.draft-crud-bar__left,
+.draft-crud-bar__right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.draft-crud-bar .button {
+  width: auto;
+}
+
+.draft-unscheduled-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--status-warning-border, #d97706);
+  border-radius: 999px;
+  background: var(--status-warning-soft, #fef3c7);
+  color: var(--status-warning-ink, #92400e);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.draft-unscheduled-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.draft-coverage-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--status-success-border);
+  border-radius: 999px;
+  background: var(--status-success-soft);
+  color: var(--status-success-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lightweight bulk-select bar (only visible when Select mode is ON) */
+.draft-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--focus-ring);
+  border-radius: var(--radius-control);
+  background: var(--surface-primary);
+}
+
+.draft-bulk-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.draft-bulk-bar .button {
+  width: auto;
+}
+
+/* Unsaved-changes + live H1-H15 validation banner */
+.draft-unsaved-bar {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+}
+
+.draft-unsaved-bar--error {
+  border-color: var(--status-danger-border, #dc2626);
+  background: var(--status-danger-soft, #fef2f2);
+}
+
+.draft-unsaved-bar--ready {
+  border-color: var(--status-success-border);
+  background: var(--status-success-soft);
+}
+
+.draft-unsaved-bar__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.draft-unsaved-bar__status {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.draft-unsaved-bar__status strong {
+  font-size: 0.9375rem;
+}
+
+.draft-unsaved-bar__status span {
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+}
+
+.draft-unsaved-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.draft-unsaved-bar__actions .button {
+  width: auto;
+}
+
+.draft-conflict-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.draft-conflict-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--status-danger-border, #fecaca);
+  border-radius: 8px;
+  background: var(--surface-primary);
+  font-size: 0.8125rem;
+}
+
+.draft-conflict-list__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.draft-conflict-list .button {
+  width: auto;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+}
+
+/* Session Inspector / Add-Edit Drawer form */
+.draft-drawer-form {
+  display: grid;
+  gap: 14px;
+}
+
+.draft-drawer-summary {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+}
+
+.draft-drawer-summary strong {
+  font-size: 0.9375rem;
+}
+
+.draft-drawer-summary span {
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+}
+
+.draft-pin-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-primary);
+  cursor: pointer;
+}
+
+.draft-pin-box input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex: 0 0 auto;
+}
+
+.draft-pin-box strong {
+  display: block;
+  font-size: 0.875rem;
+}
+
+.draft-pin-box small {
+  display: block;
+  color: var(--ink-secondary);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.draft-drawer-fields {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.draft-drawer-fields label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.draft-drawer-fields select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+}
+
+.draft-drawer-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.draft-drawer-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--ink-secondary);
+}
+
+.draft-drawer-hint--available {
+  color: var(--status-success-ink);
+  font-weight: 600;
+}
+
+.draft-drawer-hint--busy {
+  color: var(--status-danger-ink, #b91c1c);
+  font-weight: 600;
+}
+
+.draft-drawer-danger {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.draft-drawer-danger .button {
+  width: auto;
+}
+
+/* Unscheduled Offerings Drawer list */
+.unscheduled-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unscheduled-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-primary);
+}
+
+.unscheduled-list__meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.unscheduled-list__meta strong {
+  font-size: 0.875rem;
+}
+
+.unscheduled-list__meta span {
+  color: var(--ink-secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.unscheduled-list .button {
+  width: auto;
+}
+
+/* Stale Gemini AI Review & Publish Guard banners */
+.draft-stale-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--status-warning-border, #d97706);
+  border-radius: var(--radius-control);
+  background: var(--status-warning-soft, #fef3c7);
+  color: var(--status-warning-ink, #92400e);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 600px) {
+  .draft-drawer-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .draft-crud-bar__right,
+  .draft-unsaved-bar__actions {
+    width: 100%;
+  }
+  .draft-crud-bar__right .button,
+  .draft-unsaved-bar__actions .button {
+    flex: 1 1 auto;
+  }
+}

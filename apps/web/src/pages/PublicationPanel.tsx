@@ -39,13 +39,23 @@ const recorded = (value: string) => {
 export function PublicationPanel({
   draft,
   source,
+  blockedReason,
 }: {
   draft: DraftDetail;
   source: 'synthetic' | 'academic';
+  /** When set, blocks revalidation and publication (e.g. unsaved manual edits or H1–H15 conflicts). */
+  blockedReason?: string;
 }) {
   const [params] = useSearchParams();
   const requestScope = appMode === 'institutional' ? (params.get('request') ?? '') : '';
-  return <PublicationContent key={`${draft.id}:${requestScope}`} draft={draft} source={source} />;
+  return (
+    <PublicationContent
+      key={`${draft.id}:${requestScope}`}
+      draft={draft}
+      source={source}
+      blockedReason={blockedReason}
+    />
+  );
 }
 /** Why the chosen effective dates cannot be published, per field. */
 function dateProblems(
@@ -71,9 +81,11 @@ function dateProblems(
 function PublicationContent({
   draft,
   source,
+  blockedReason,
 }: {
   draft: DraftDetail;
   source: 'synthetic' | 'academic';
+  blockedReason?: string;
 }) {
   const [search] = useSearchParams();
   const requestId = appMode === 'institutional' ? search.get('request') : null;
@@ -268,6 +280,12 @@ function PublicationContent({
       aria-busy={busy}
     >
       <h2 id="publication-heading">Review and publish</h2>
+      {blockedReason && (
+        <div className="draft-stale-banner" role="alert">
+          <strong>Publication blocked</strong>
+          <span>{blockedReason}</span>
+        </div>
+      )}
       <p role="status" className="publication-state">
         {state.replaceAll('-', ' ')}
       </p>
@@ -366,14 +384,14 @@ function PublicationContent({
       <div className="draft-actions">
         <Button
           variant="secondary"
-          disabled={!calendar || busy || state === 'published' || invalidDates}
+          disabled={!calendar || busy || state === 'published' || invalidDates || Boolean(blockedReason)}
           onClick={() => void act(false)}
         >
           Revalidate for publication
         </Button>
         <Button
           loading={busy}
-          disabled={state !== 'ready-for-review' || busy || confirming}
+          disabled={state !== 'ready-for-review' || busy || confirming || Boolean(blockedReason)}
           onClick={() => setConfirming(true)}
         >
           {busy ? 'Publishing…' : 'Publish reviewed timetable'}
