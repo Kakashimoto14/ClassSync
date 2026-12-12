@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { CalendarOccurrence } from '../lib/calendar-model';
@@ -92,9 +92,51 @@ describe('Administrator published timetable print view', () => {
     expect(print).toHaveTextContent('No classes in this week.');
   });
 
+  it('syncs tokenized search and Filters popover with Week grid, Agenda list, and print table', () => {
+    renderTimetable({ scope: undefined });
+    const search = screen.getByRole('combobox', { name: /search classes/i });
+    fireEvent.focus(search);
+    fireEvent.change(search, { target: { value: '8am' } });
+    fireEvent.click(screen.getByRole('option', { name: /8:00 AM/i }));
+
+    // Both 7:00–10:00 AM (ITOPSYS) and 7:00–9:00 AM (PE1) overlap 8:00 AM; 10:30–1:30 PM (ITNETW2) does not.
+    const print = screen.getByTestId('published-print');
+    expect(print).toHaveTextContent('Time 8:00 AM');
+    const rows = within(print).getAllByRole('row', { hidden: true }).slice(1);
+    expect(rows.map((row) => row.querySelector('td:nth-child(3) strong')?.textContent)).toEqual([
+      'PE1',
+      'ITOPSYS',
+    ]);
+
+    // Narrow further by Room PRRC 302 -> only ITOPSYS remains in both grid and print table.
+    fireEvent.focus(search);
+    fireEvent.change(search, { target: { value: 'PRRC 302' } });
+    fireEvent.click(screen.getByRole('option', { name: /PRRC 302/i }));
+    const narrowedRows = within(print).getAllByRole('row', { hidden: true }).slice(1);
+    expect(narrowedRows.map((row) => row.querySelector('td:nth-child(3) strong')?.textContent)).toEqual([
+      'ITOPSYS',
+    ]);
+    expect(print).toHaveTextContent('Room PRRC 302 · Time 8:00 AM');
+
+    // Switch to Agenda list -> filter persists identically.
+    fireEvent.click(screen.getByRole('button', { name: 'Agenda list' }));
+    const agendaDay = screen.getByRole('region', { name: 'Wed, Dec 2 timetable' });
+    expect(within(agendaDay).getByText('ITOPSYS subject')).toBeInTheDocument();
+    expect(within(agendaDay).queryByText('PE1 subject')).not.toBeInTheDocument();
+
+    // Add a non-matching day via Filters popover -> clean zero-results state with chip recovery.
+    fireEvent.click(screen.getByRole('button', { name: /filters/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Schedule filters' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Monday' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('status', { name: 'No matching classes' })).toBeInTheDocument();
+    expect(print).toHaveTextContent('No classes match these filters.');
+  });
+
   it('is not rendered for Teachers, who print their own load', () => {
     renderTimetable({ role: 'teacher', scope: undefined, printHeading: undefined });
     expect(screen.queryByTestId('published-print')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: /search classes/i })).toBeNull();
   });
 
   it('prints only the table, without clipping, and repeats the header row', () => {

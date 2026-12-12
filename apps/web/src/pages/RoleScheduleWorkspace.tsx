@@ -63,7 +63,9 @@ export function RoleScheduleWorkspace({
   const programIds = [...new Set(sectionPrograms.values())]
     .filter((id) => institute === 'all' || catalogInstitutes.get(id) === institute)
     .sort();
-  const records = role === 'administrator' && (institute !== 'all' || program !== 'all')
+  // The Administrator campus timetable owns its own multi-variable ScheduleFilterBar on allRecords.
+  const campus = role === 'administrator' && !dashboard;
+  const records = role === 'administrator' && !campus && (institute !== 'all' || program !== 'all')
     ? allRecords.filter((o) => {
         const owner = sectionPrograms.get(o.section.id) ?? '';
         return (program === 'all' || owner === program)
@@ -72,8 +74,6 @@ export function RoleScheduleWorkspace({
     : allRecords;
   const [expanded, setExpanded] = useState(false);
   const view = context.view ?? 'week';
-  // The Administrator timetable has its own command bar and week matrix.
-  const campus = role === 'administrator' && !dashboard;
   // Teachers read their term as a week matrix or agenda list.
   const teaching = role === 'teacher' && !dashboard;
   const isPresentation = context.mode === 'presentation';
@@ -533,19 +533,10 @@ export function RoleScheduleWorkspace({
       {toaster}
       {campus && data && !unpublished && !error && (
         <PublishedTimetable
-          records={records}
+          records={allRecords}
+          sectionPrograms={sectionPrograms}
           date={date}
           onDate={(value) => change({ date: value })}
-          scope={{
-            institute,
-            onInstitute: (value) => {
-              setInstitute(value);
-              setProgram('all');
-            },
-            program,
-            programIds,
-            onProgram: setProgram,
-          }}
           printHeading={{ title: campusTitle, meta: campusMeta }}
           exportable={context.mode === 'published' && !loading}
           loading={loading}

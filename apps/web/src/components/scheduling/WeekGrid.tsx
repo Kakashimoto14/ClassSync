@@ -162,6 +162,7 @@ function Matrix({
   labels,
   clock,
   showSunday = false,
+  visibleDays,
 }: {
   clock: Clock;
   entries: WeekEntry[];
@@ -169,13 +170,24 @@ function Matrix({
   labels?: string[];
   /** Keep the Sunday column when Sunday has a teaching window but no class yet. */
   showSunday?: boolean;
+  /** Optional narrowed list of day indices (0=Mon..6=Sun) when Day filters are active. */
+  visibleDays?: number[];
 }) {
   const sorted = [...entries].sort(byTime);
   const [activeId, setActiveId] = useState('');
   const targets = useRef(new Map<string, HTMLElement>());
   const active = sorted.find((entry) => entry.id === activeId) ?? sorted[0];
   // Monday to Saturday always; Sunday when something is scheduled on it or it has a teaching window.
-  const days = [0, 1, 2, 3, 4, 5, ...(showSunday || sorted.some((entry) => entry.day === 6) ? [6] : [])];
+  const defaultDays = [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    ...(showSunday || sorted.some((entry) => entry.day === 6) ? [6] : []),
+  ];
+  const days = visibleDays && visibleDays.length > 0 ? visibleDays : defaultDays;
   const hours = sorted.length
     ? Array.from(
         {
@@ -281,6 +293,7 @@ export function WeekGrid({
   actions,
   clock = clockLabel,
   showSunday = false,
+  visibleDays,
   view: controlledView,
   hideBar = false,
 }: {
@@ -301,6 +314,8 @@ export function WeekGrid({
   actions?: ReactNode;
   /** Show the Sunday column when Sunday has a teaching window. */
   showSunday?: boolean;
+  /** Optional narrowed day indices (0=Mon..6=Sun) when Day filters are active. */
+  visibleDays?: number[];
 }) {
   const [ownView, setView] = useState<WeekView>(defaultWeekView);
   const view = controlledView ?? ownView;
@@ -310,7 +325,7 @@ export function WeekGrid({
       id: String(day),
       label: dayName(day, dayLabels),
       entries: entries.filter((entry) => entry.day === day),
-    }));
+    })).filter((group) => !visibleDays?.length || visibleDays.includes(Number(group.id)));
   const types = [...new Map(entries.map((entry) => [entry.type, entry.typeLabel])).entries()];
   return (
     <div className="week-view">
@@ -349,6 +364,7 @@ export function WeekGrid({
             labels={dayLabels}
             clock={clock}
             showSunday={showSunday}
+            visibleDays={visibleDays}
           />
         )
       ) : (
