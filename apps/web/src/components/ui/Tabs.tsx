@@ -7,6 +7,8 @@ export interface TabItem {
   label: string;
   /** A short count or status shown beside the label. */
   badge?: ReactNode;
+  /** Optional semantic tone for the badge pill. */
+  badgeTone?: 'neutral' | 'success' | 'danger';
 }
 
 /**
@@ -71,7 +73,13 @@ export function Tabs({
           onKeyDown={(event) => move(event, index)}
         >
           {item.label}
-          {item.badge !== undefined && <span className="ui-tab__badge">{item.badge}</span>}
+          {item.badge !== undefined && (
+            <span
+              className={`ui-tab__badge${item.badgeTone ? ` ui-tab__badge--${item.badgeTone}` : ''}`}
+            >
+              {item.badge}
+            </span>
+          )}
         </button>
       ))}
     </div>

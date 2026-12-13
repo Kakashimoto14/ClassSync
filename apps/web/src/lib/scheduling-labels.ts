@@ -12,7 +12,12 @@ export function sectionLabel(section: Section | undefined, input: GenerationInpu
 export const draftPath = (id: string, source: 'synthetic' | 'academic' = 'synthetic') => `/admin/schedule-manager/drafts/${encodeURIComponent(id)}${source === 'academic' ? '?source=academic' : ''}`;
 
 export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-export { clockValue24, formatTime12h, formatTimeRange12h } from './time-format';
+export {
+  clockValue24,
+  formatCompactTimeRange12h,
+  formatTime12h,
+  formatTimeRange12h,
+} from './time-format';
 export const clockLabel = formatTime12h;
 export const slotLabel = (a: Assignment) => `${DAY_NAMES[a.day]?.slice(0, 3)} ${clockLabel(a.start)}`;
 export const roomLabel = (id: string, input: GenerationInput) =>

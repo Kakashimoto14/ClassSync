@@ -103,12 +103,13 @@ describe('persistent scheduling draft workflow', () => {
     // Only the draft behind the published timetable is Live; this one is a saved draft.
     expect(screen.getByText('Saved draft')).toBeInTheDocument();
     expect(screen.queryByText(/^Live · Rev/)).not.toBeInTheDocument();
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.replace(/\d+$/, ''))).toEqual([
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent?.replace(/[\d✓]+$/, ''))).toEqual([
       'Timetable',
       'Gemini Insights',
       'Publish & Exceptions',
       'Validation & History',
     ]);
+    expect(screen.getByRole('tab', { name: /Validation & History/ })).toHaveTextContent('✓');
     expect(api.generateWeeklySchedule).not.toHaveBeenCalled();
   });
   it('moves between the four draft tabs by keyboard and finds a class with the tokenized search box', async () => {

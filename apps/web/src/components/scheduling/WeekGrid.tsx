@@ -50,7 +50,13 @@ function defaultWeekView(): WeekView {
 
 const dayName = (day: number, labels?: string[]) => labels?.[day] ?? DAY_NAMES[day];
 type Clock = (minutes: number) => string;
-const timeRange = (entry: WeekEntry, clock: Clock) => `${clock(entry.start)}–${clock(entry.end)}`;
+const timeRange = (entry: WeekEntry, clock: Clock) => {
+  const start = clock(entry.start);
+  const end = clock(entry.end);
+  return / [AP]M$/.test(start) && start.slice(-2) === end.slice(-2)
+    ? `${start.slice(0, -3)}–${end}`
+    : `${start}–${end}`;
+};
 const accessibleName = (entry: WeekEntry, clock: Clock, labels?: string[]) =>
   [
     entry.title,

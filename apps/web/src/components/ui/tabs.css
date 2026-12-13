@@ -59,6 +59,18 @@
   background: var(--brand-crimson-soft);
   color: var(--brand-crimson);
 }
+.ui-tab .ui-tab__badge--success,
+.ui-tab[aria-selected='true'] .ui-tab__badge--success,
+.ui-tab[aria-current='page'] .ui-tab__badge--success {
+  background: var(--status-success-soft);
+  color: var(--status-success-ink);
+}
+.ui-tab .ui-tab__badge--danger,
+.ui-tab[aria-selected='true'] .ui-tab__badge--danger,
+.ui-tab[aria-current='page'] .ui-tab__badge--danger {
+  background: var(--status-danger-soft, #fef2f2);
+  color: var(--status-danger-ink, #b91c1c);
+}
 .ui-tabpanel {
   display: grid;
   /* One shrinkable track: a wide table scrolls inside its own region instead of widening the page. */

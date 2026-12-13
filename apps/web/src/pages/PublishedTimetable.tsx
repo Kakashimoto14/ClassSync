@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Printer } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronLeft, ChevronRight, Download, Printer } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { CommandBar, CommandField } from '../components/layout/CommandBar';
 import { WeekGrid } from '../components/scheduling/WeekGrid';
@@ -10,6 +10,7 @@ import {
 import { WorkspaceSelect } from '../components/workspace/WorkspaceSelect';
 import { FilterChips } from '../components/workspace/FilterChips';
 import { ExportIcsButton } from '../components/scheduling/ExportIcsButton';
+import { useToast } from '../components/workspace/Toast';
 import { addDays, manilaToday, type CalendarOccurrence } from '../lib/calendar-model';
 import type { CalendarRange } from '../lib/calendar-ics';
 import { facultyDisplayName } from '../lib/presentation-sample';
@@ -40,6 +41,87 @@ const printDay = (value: string) =>
     month: 'short',
     day: 'numeric',
   });
+
+function CompactIcsExport({
+  records,
+  role,
+  date,
+}: {
+  records: readonly CalendarOccurrence[];
+  role: 'administrator' | 'teacher';
+  date: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [toast, toaster] = useToast(5000);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  async function download(range: CalendarRange) {
+    setOpen(false);
+    try {
+      const { exportSchedule } = await import('../lib/calendar-ics');
+      const count = exportSchedule(records, role, range, date);
+      toast(
+        count
+          ? {
+              title: 'Calendar file ready',
+              detail: `${count} ${count === 1 ? 'class' : 'classes'} this ${range}. Open the downloaded .ics file to add them to your calendar.`,
+            }
+          : {
+              title: `No classes this ${range}`,
+              detail: 'There was nothing to export.',
+              tone: 'info',
+            },
+      );
+    } catch {
+      toast({ title: 'Calendar file not prepared', detail: 'Try again.', tone: 'error' });
+    }
+  }
+
+  return (
+    <div className="export-ics-menu" ref={menuRef}>
+      <Button
+        variant="secondary"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Download size={15} aria-hidden="true" />
+        Export .ics
+        <ChevronDown size={14} aria-hidden="true" />
+      </Button>
+      {open && (
+        <div className="export-ics-menu__list" role="menu" aria-label="Export calendar range">
+          <button type="button" role="menuitem" onClick={() => void download('week')}>
+            This week (.ics)
+          </button>
+          <button type="button" role="menuitem" onClick={() => void download('day')}>
+            Selected day (.ics)
+          </button>
+          <button type="button" role="menuitem" onClick={() => void download('month')}>
+            This month (.ics)
+          </button>
+        </div>
+      )}
+      {toaster}
+    </div>
+  );
+}
 
 /**
  * One published week as a time matrix or agenda list.
@@ -78,7 +160,6 @@ export function PublishedTimetable({
   loading: boolean;
   onSelect: (record: CalendarOccurrence) => void;
 }) {
-  const [range, setRange] = useState<CalendarRange>('week');
   // Administrator multi-variable client-side filter state (100% in-memory, zero extra Neon queries).
   const [adminFilters, setAdminFilters] = useState<ScheduleFilterState>(EMPTY_SCHEDULE_FILTERS);
   // Teachers narrow their own week by section or room.
@@ -178,29 +259,32 @@ export function PublishedTimetable({
       day: 'numeric',
     });
 
+  const dateControls = (
+    <div className="published-date-controls">
+      <div className="published-nav">
+        <Button variant="secondary" aria-label="Previous week" onClick={() => onDate(addDays(date, -7))}>
+          <ChevronLeft size={16} aria-hidden="true" />
+        </Button>
+        <strong>
+          {short(monday)} – {short(addDays(monday, 6))}
+        </strong>
+        <Button variant="secondary" aria-label="Next week" onClick={() => onDate(addDays(date, 7))}>
+          <ChevronRight size={16} aria-hidden="true" />
+        </Button>
+        <Button variant="secondary" onClick={() => onDate(manilaToday())}>
+          Today
+        </Button>
+      </div>
+      <label className="published-date-picker">
+        <span className="visually-hidden">Show week of</span>
+        <input type="date" value={date} onChange={(e) => e.target.value && onDate(e.target.value)} />
+      </label>
+    </div>
+  );
+
   return (
     <>
-      <CommandBar label="Timetable controls">
-        <div className="published-nav">
-          <Button variant="secondary" aria-label="Previous week" onClick={() => onDate(addDays(date, -7))}>
-            <ChevronLeft size={16} aria-hidden="true" />
-          </Button>
-          <strong>
-            {short(monday)} – {short(addDays(monday, 6))}
-          </strong>
-          <Button variant="secondary" aria-label="Next week" onClick={() => onDate(addDays(date, 7))}>
-            <ChevronRight size={16} aria-hidden="true" />
-          </Button>
-          <Button variant="secondary" onClick={() => onDate(manilaToday())}>
-            Today
-          </Button>
-        </div>
-        <CommandField label="Show week of">
-          <input type="date" value={date} onChange={(e) => e.target.value && onDate(e.target.value)} />
-        </CommandField>
-      </CommandBar>
-
-      {role === 'administrator' && (
+      {role === 'administrator' ? (
         <ScheduleFilterBar
           sessions={weekNormalized}
           catalog={catalog}
@@ -209,7 +293,28 @@ export function PublishedTimetable({
           totalCount={weekAll.length}
           filteredCount={filteredWeek.length}
           resultNoun="classes this week"
+          leading={dateControls}
         />
+      ) : (
+        <CommandBar label="Timetable controls">
+          <div className="published-nav">
+            <Button variant="secondary" aria-label="Previous week" onClick={() => onDate(addDays(date, -7))}>
+              <ChevronLeft size={16} aria-hidden="true" />
+            </Button>
+            <strong>
+              {short(monday)} – {short(addDays(monday, 6))}
+            </strong>
+            <Button variant="secondary" aria-label="Next week" onClick={() => onDate(addDays(date, 7))}>
+              <ChevronRight size={16} aria-hidden="true" />
+            </Button>
+            <Button variant="secondary" onClick={() => onDate(manilaToday())}>
+              Today
+            </Button>
+          </div>
+          <CommandField label="Show week of">
+            <input type="date" value={date} onChange={(e) => e.target.value && onDate(e.target.value)} />
+          </CommandField>
+        </CommandBar>
       )}
 
       {role === 'teacher' && (sections.length > 1 || rooms.length > 1 || sectionFilter || roomFilter) && (
@@ -250,15 +355,16 @@ export function PublishedTimetable({
         actions={
           exportable && (
             <div className="published-export">
-              <label>
-                <span className="visually-hidden">Export range</span>
-                <select value={range} onChange={(e) => setRange(e.target.value as CalendarRange)}>
-                  <option value="day">Selected day</option>
-                  <option value="week">Week</option>
-                  <option value="month">Month</option>
-                </select>
-              </label>
-              <ExportIcsButton records={filteredRecordsForExport} role={role} view={range} date={date} />
+              {role === 'administrator' ? (
+                <CompactIcsExport records={filteredRecordsForExport} role={role} date={date} />
+              ) : (
+                <ExportIcsButton
+                  records={filteredRecordsForExport}
+                  role={role}
+                  view="week"
+                  date={date}
+                />
+              )}
               <Button variant="secondary" onClick={() => window.print()}>
                 <Printer size={16} aria-hidden="true" />
                 Print

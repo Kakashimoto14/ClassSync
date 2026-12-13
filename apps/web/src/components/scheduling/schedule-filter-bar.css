@@ -10,15 +10,31 @@
 .sfb-row {
   position: relative;
   display: flex;
-  flex-wrap: nowrap;
-  align-items: stretch;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
+.sfb-leading,
+.sfb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.sfb-actions .button {
+  width: auto;
+  min-height: 42px;
+  white-space: nowrap;
+}
+
 .sfb-search {
   position: relative;
-  flex: 1 1 260px;
+  flex: 1 1 240px;
   min-width: 0;
 }
 
@@ -414,13 +430,18 @@
   .sfb-row {
     flex-wrap: wrap;
   }
-  .sfb-search {
+  .sfb-leading,
+  .sfb-search,
+  .sfb-actions {
     flex: 1 1 100%;
   }
   .sfb-popover-anchor,
   .sfb-popover-trigger {
-    width: 100%;
+    flex: 1 1 auto;
     justify-content: center;
+  }
+  .sfb-actions .button {
+    flex: 1 1 auto;
   }
   .sfb-select-grid,
   .sfb-time-row {

@@ -671,61 +671,76 @@ export interface DraftCrudToolbarProps {
   onClearSelection: () => void;
 }
 
-/** Compact toolbar above the draft WeekGrid: Unscheduled badge, + Add session, Select mode. */
-export function DraftCrudToolbar({
+/** Inline action buttons placed beside Filters on Row 1; hides the coverage pill when 100% scheduled. */
+export function DraftCrudActions({
   scheduledCount,
   totalOfferings,
   unscheduledCount,
   selectMode,
-  selectedCount,
-  bulkNotice,
   onAddSession,
   onOpenUnscheduled,
   onToggleSelectMode,
+}: Pick<
+  DraftCrudToolbarProps,
+  | 'scheduledCount'
+  | 'totalOfferings'
+  | 'unscheduledCount'
+  | 'selectMode'
+  | 'onAddSession'
+  | 'onOpenUnscheduled'
+  | 'onToggleSelectMode'
+>) {
+  return (
+    <>
+      {unscheduledCount > 0 && (
+        <button type="button" className="draft-unscheduled-btn" onClick={onOpenUnscheduled}>
+          <AlertTriangle size={14} aria-hidden="true" />
+          {`${unscheduledCount} unscheduled · ${scheduledCount}/${totalOfferings}`}
+        </button>
+      )}
+      <Button type="button" variant="secondary" onClick={onAddSession}>
+        <Plus size={14} aria-hidden="true" />
+        Add session
+      </Button>
+      <Button
+        type="button"
+        variant={selectMode ? 'primary' : 'secondary'}
+        aria-pressed={selectMode}
+        onClick={onToggleSelectMode}
+      >
+        <CheckSquare size={14} aria-hidden="true" />
+        {selectMode ? 'Done selecting' : 'Select'}
+      </Button>
+    </>
+  );
+}
+
+/** Bulk selection action bar shown only while Select mode is active or a bulk status notice is set. */
+export function DraftBulkBar({
+  selectMode,
+  selectedCount,
+  bulkNotice,
   onBulkToggleLock,
   onBulkDelete,
   onClearSelection,
-}: DraftCrudToolbarProps) {
+}: Pick<
+  DraftCrudToolbarProps,
+  | 'selectMode'
+  | 'selectedCount'
+  | 'bulkNotice'
+  | 'onBulkToggleLock'
+  | 'onBulkDelete'
+  | 'onClearSelection'
+>) {
+  if (!selectMode && !bulkNotice) return null;
   return (
     <>
-      <div className="draft-crud-bar" role="toolbar" aria-label="Draft schedule editing actions">
-        <div className="draft-crud-bar__group">
-          <button
-            type="button"
-            className={`draft-unscheduled-btn${
-              unscheduledCount === 0 ? ' draft-unscheduled-btn--clear' : ''
-            }`}
-            onClick={onOpenUnscheduled}
-          >
-            {unscheduledCount > 0 && <AlertTriangle size={14} aria-hidden="true" />}
-            {unscheduledCount > 0
-              ? `${unscheduledCount} unscheduled · ${scheduledCount}/${totalOfferings}`
-              : `${scheduledCount}/${totalOfferings} offerings scheduled`}
-          </button>
-        </div>
-        <div className="draft-crud-bar__group">
-          <Button type="button" variant="secondary" onClick={onAddSession}>
-            <Plus size={14} aria-hidden="true" />
-            Add session
-          </Button>
-          <Button
-            type="button"
-            variant={selectMode ? 'primary' : 'secondary'}
-            aria-pressed={selectMode}
-            onClick={onToggleSelectMode}
-          >
-            <CheckSquare size={14} aria-hidden="true" />
-            {selectMode ? 'Done selecting' : 'Select'}
-          </Button>
-        </div>
-      </div>
-
       {selectMode && (
         <div className="draft-bulk-bar" role="region" aria-label="Bulk session actions">
           <span className="draft-bulk-bar__count">
             {selectedCount} {selectedCount === 1 ? 'session' : 'sessions'} selected
           </span>
-          <div className="draft-crud-bar__group">
+          <div className="draft-bulk-bar__actions">
             <Button
               type="button"
               variant="secondary"
@@ -758,6 +773,20 @@ export function DraftCrudToolbar({
           {bulkNotice}
         </p>
       )}
+    </>
+  );
+}
+
+/** Compact toolbar above the draft WeekGrid: optional Unscheduled pill, + Add session, Select mode. */
+export function DraftCrudToolbar(props: DraftCrudToolbarProps) {
+  return (
+    <>
+      <div className="draft-crud-bar" role="toolbar" aria-label="Draft schedule editing actions">
+        <div className="draft-crud-bar__right">
+          <DraftCrudActions {...props} />
+        </div>
+      </div>
+      <DraftBulkBar {...props} />
     </>
   );
 }

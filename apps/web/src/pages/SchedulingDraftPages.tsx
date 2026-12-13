@@ -29,7 +29,6 @@ import { useAppQuery, useAuthorityKey } from '../lib/app-query';
 import { timetableRequest } from '../lib/publication-api';
 import '../components/workspace/workspace.css';
 import { PageHeader } from '../components/layout/PageHeader';
-import { KpiStrip } from '../components/layout/KpiStrip';
 import { MetaDetails } from '../components/layout/MetaDetails';
 import './scheduling.css';
 import { PublicationPanel } from './PublicationPanel';
@@ -42,6 +41,21 @@ import { useFailure } from '../lib/failure';
 
 const created = (value: string) =>
   new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+const formatHours = (minutes: number) => {
+  const hours = minutes / 60;
+  return Number.isInteger(hours) ? `${hours} hrs` : `${hours.toFixed(1)} hrs`;
+};
+
+const humanActorLabel = (actor: string | null | undefined) => {
+  const trimmed = actor?.trim() ?? '';
+  if (!trimmed) return 'Administrator';
+  if (trimmed.includes('@') || trimmed.includes(' ')) return trimmed;
+  if (/^(administrator|system)$/i.test(trimmed)) {
+    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+  }
+  return 'Administrator';
+};
 
 export function SaveDraftPanel({
   result,
@@ -205,14 +219,8 @@ function DraftDetailContent({
     if (draft) heading.current?.focus({ preventScroll: true });
   }, [draft]);
   if (!schedulingWorkspaceEnabled) return <DraftUnavailable />;
-  const back = `/admin/schedule-manager/drafts${source === 'academic' ? '?source=academic' : ''}`;
   return (
     <div className="weekly-scheduler scheduling-page">
-      {!draft && (
-        <Link className="page-header__back" to={back}>
-          Back to Saved Drafts
-        </Link>
-      )}
       {!draft && !error && <ClassSyncSkeleton layout="timetable" label="Loading saved timetable" />}
       {error && (
         <InlineError
@@ -229,7 +237,6 @@ function DraftDetailContent({
           draft={draft}
           source={source}
           editable={editable}
-          back={back}
           heading={heading}
         />
       )}
@@ -263,13 +270,11 @@ function DraftDetailTabs({
   draft,
   source,
   editable,
-  back,
   heading,
 }: {
   draft: DraftDetail;
   source: 'synthetic' | 'academic';
   editable: boolean;
-  back: string;
   heading: React.RefObject<HTMLHeadingElement | null>;
 }) {
   const navigate = useNavigate();
@@ -336,7 +341,12 @@ function DraftDetailTabs({
     { id: 'timetable', label: 'Timetable', badge: liveSessionsCount },
     { id: 'insights', label: 'Gemini Insights' },
     { id: 'publish', label: 'Publish & Exceptions' },
-    { id: 'validation', label: 'Validation & History', badge: liveConflictCount },
+    {
+      id: 'validation',
+      label: 'Validation & History',
+      badge: liveConflictCount === 0 ? '✓' : liveConflictCount,
+      badgeTone: liveConflictCount === 0 ? ('success' as const) : ('danger' as const),
+    },
   ];
   const panel = (id: DraftTab, children: ReactNode) => (
     <TabPanel idPrefix="draft" id={id} active={tab === id}>
@@ -349,6 +359,10 @@ function DraftDetailTabs({
     activeDrawer?.kind === 'edit'
       ? editor.assignments.find((a) => a.id === activeDrawer.assignmentId)
       : undefined;
+  const hoursSummary =
+    liveAllocatedMin === liveRequiredMin
+      ? formatHours(liveAllocatedMin)
+      : `${formatHours(liveAllocatedMin)} / ${formatHours(liveRequiredMin)}`;
 
   return (
     <>
@@ -356,11 +370,6 @@ function DraftDetailTabs({
         title={displayDraftTitle(draft.title)}
         titleId="saved-draft-title"
         titleRef={heading}
-        back={
-          <Link className="page-header__back" to={back}>
-            Back to Saved Drafts
-          </Link>
-        }
         meta={
           <>
             {liveRevision ? (
@@ -387,21 +396,34 @@ function DraftDetailTabs({
           </>
         }
       />
-      <KpiStrip
-        label="Draft summary"
-        items={[
-          {
-            label: 'Offerings scheduled',
-            value: `${liveOfferingsScheduled}/${liveOfferingsTotal}`,
-          },
-          { label: 'Weekly sessions', value: liveSessionsCount },
-          {
-            label: 'Instructional minutes',
-            value: `${liveAllocatedMin}/${liveRequiredMin}`,
-          },
-          { label: 'Hard conflicts', value: liveConflictCount },
-        ]}
-      />
+      <div className="draft-summary-strip" aria-label="Draft summary">
+        <span>
+          <strong data-numeric>
+            {liveOfferingsScheduled}/{liveOfferingsTotal}
+          </strong>{' '}
+          offerings
+        </span>
+        <span aria-hidden="true" className="draft-summary-strip__sep">
+          ·
+        </span>
+        <span>
+          <strong data-numeric>{liveSessionsCount}</strong>{' '}
+          {liveSessionsCount === 1 ? 'session' : 'sessions'}
+        </span>
+        <span aria-hidden="true" className="draft-summary-strip__sep">
+          ·
+        </span>
+        <span>
+          <strong data-numeric>{hoursSummary}</strong>
+        </span>
+        <span aria-hidden="true" className="draft-summary-strip__sep">
+          ·
+        </span>
+        <span className={liveConflictCount > 0 ? 'draft-summary-strip__danger' : 'draft-summary-strip__ok'}>
+          <strong data-numeric>{liveConflictCount}</strong>{' '}
+          {liveConflictCount === 1 ? 'conflict' : 'conflicts'}
+        </span>
+      </div>
       {editable && (
         <DraftUnsavedBar
           dirty={editor.dirty}
@@ -493,7 +515,14 @@ function DraftDetailTabs({
       {panel(
         'validation',
         <>
-          <section className="draft-validation" aria-label="Saved draft validation">
+          <section
+            className={`draft-validation${
+              editor.dirty && (liveConflictCount > 0 || editor.coverage.unscheduled.length > 0)
+                ? ' draft-validation--warning'
+                : ''
+            }`}
+            aria-label="Saved draft validation"
+          >
             {editor.dirty && (liveConflictCount > 0 || editor.coverage.unscheduled.length > 0) ? (
               <AlertTriangle size={20} aria-hidden="true" />
             ) : (
@@ -507,35 +536,73 @@ function DraftDetailTabs({
                     ? 'Checking H1–H15 constraints on your working edits…'
                     : liveConflictCount > 0 || editor.coverage.unscheduled.length > 0
                       ? `Blocked · ${liveConflictCount} hard ${liveConflictCount === 1 ? 'conflict' : 'conflicts'} and ${editor.coverage.unscheduled.length} unscheduled ${editor.coverage.unscheduled.length === 1 ? 'offering' : 'offerings'} in unsaved working edits.`
-                      : 'Passed · working edits satisfy all H1–H15 constraints. Save validated revision to persist.'
-                  : 'Passed · saved assignments satisfy the input snapshot.'}
+                      : 'All H1–H15 constraints passed on working edits. Save validated revision to persist.'
+                  : 'All H1–H15 constraints passed'}
               </p>
             </div>
           </section>
-          <MetaDetails summary="Saved draft provenance">
-            <p>
-              {draft.source === 'synthetic-preview'
-                ? 'Synthetic preview'
-                : draft.source === 'development-entered'
-                  ? 'Development-entered academic data'
-                  : 'Institutional data'}{' '}
-              · Immutable snapshot
-            </p>
-            <p>Draft reference: {draft.id}</p>
-            <p>
-              Creator: {draft.creator} · Data version: {draft.data_version} · Schema:{' '}
-              {draft.schema_version}
-            </p>
-            <p>Run: {draft.run_id}</p>
-            <p>Input SHA-256: {draft.input_hash}</p>
-            <p>
-              {draft.generation_result.metadata.solver}{' '}
-              {draft.generation_result.metadata.solver_version} · seed{' '}
-              {draft.generation_result.metadata.seed} · objective{' '}
-              {draft.generation_result.metadata.objective ?? 'unavailable'} · bound{' '}
-              {draft.generation_result.metadata.best_bound ?? 'unavailable'}
-            </p>
-          </MetaDetails>
+          <section className="workspace-card draft-provenance" aria-label="Draft provenance and lineage">
+            <h3>Draft provenance &amp; lineage</h3>
+            <dl className="draft-provenance__grid">
+              <div>
+                <dt>Data source</dt>
+                <dd>
+                  {draft.source === 'synthetic-preview'
+                    ? 'Synthetic preview'
+                    : draft.source === 'development-entered'
+                      ? 'Development-entered academic data'
+                      : 'Institutional data'}{' '}
+                  · Immutable snapshot
+                </dd>
+              </div>
+              <div>
+                <dt>Created by</dt>
+                <dd>{humanActorLabel(draft.creator)}</dd>
+              </div>
+              <div>
+                <dt>Saved</dt>
+                <dd>
+                  <time dateTime={draft.created_at}>{created(draft.created_at)}</time>
+                </dd>
+              </div>
+              <div>
+                <dt>Solver &amp; optimization</dt>
+                <dd>
+                  {draft.generation_result.metadata.solver ?? 'OR-Tools CP-SAT'}{' '}
+                  {draft.generation_result.metadata.solver_version} · seed{' '}
+                  {draft.generation_result.metadata.seed}
+                  {draft.generation_result.metadata.objective != null
+                    ? ` · objective ${draft.generation_result.metadata.objective}`
+                    : ''}
+                  {draft.generation_result.metadata.best_bound != null
+                    ? ` · bound ${draft.generation_result.metadata.best_bound}`
+                    : ''}
+                </dd>
+              </div>
+              <div>
+                <dt>Coverage</dt>
+                <dd>
+                  <span data-numeric>
+                    {draft.offerings_scheduled}/{draft.offerings_requested}
+                  </span>{' '}
+                  offerings · <span data-numeric>{draft.session_count}</span> sessions ·{' '}
+                  <span data-numeric>{formatHours(draft.allocated_minutes)}</span>
+                </dd>
+              </div>
+              <div>
+                <dt>Data version</dt>
+                <dd>
+                  <span data-numeric>{draft.data_version}</span> · Schema{' '}
+                  <span data-numeric>v{draft.schema_version}</span>
+                </dd>
+              </div>
+            </dl>
+            <MetaDetails summary="Technical references & hash">
+              <p>Draft reference: {draft.id}</p>
+              <p>Run: {draft.run_id}</p>
+              <p>Input SHA-256: {draft.input_hash}</p>
+            </MetaDetails>
+          </section>
         </>,
       )}
       {editable && editor.drawer?.kind === 'edit' && editAssignment && (

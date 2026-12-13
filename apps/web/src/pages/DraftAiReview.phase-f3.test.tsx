@@ -115,8 +115,8 @@ it('leads with a plain headline, one source chip, the model, metrics and the rat
   expect(screen.getAllByText('Live Gemini + Validator')).toHaveLength(1);
   expect(screen.queryByText('AI-Analyzed')).not.toBeInTheDocument();
   expect(result).toHaveTextContent('gemini-3.5-flash-lite · 1.2 s');
-  expect(result).toHaveTextContent('250');
-  expect(result).toHaveTextContent('71%');
+  expect(result).toHaveTextContent('Room use 71%');
+  expect(result).toHaveTextContent('Faculty load 6–24 h');
   expect(result).toHaveTextContent('Pull the afternoon class earlier.');
   expect(api.requestDraftAdvice).toHaveBeenCalledWith('draft-1', 'health', undefined);
 });

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
-import { MetricStrip } from '../components/workspace/MetricStrip';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { SlideOverDrawer } from '../components/workspace/SlideOverDrawer';
 import { Button } from '../components/ui/Button';
 import { FailureBanner } from '../components/ui/AlertBanner';
@@ -212,21 +211,15 @@ export function DraftAiReview({
       navigate(draftPath(saved.id, 'academic'));
     });
 
-  const metrics = analysis
-    ? [
-        { label: 'Sessions', value: analysis.metrics.sessions },
-        {
-          label: 'Hard conflicts',
-          value: analysis.metrics.hard_conflicts,
-          attention: analysis.metrics.hard_conflicts > 0,
-        },
-        { label: 'Room use', value: `${analysis.metrics.room_utilization_percent}%` },
-        {
-          label: 'Faculty load',
-          value: `${analysis.metrics.faculty_load_min_hours}–${analysis.metrics.faculty_load_max_hours} h`,
-        },
-      ]
+  const conflictFindings = analysis
+    ? (analysis.findings ?? []).filter((item) => item.kind === 'conflict')
     : [];
+  const conflictsClear = Boolean(
+    analysis && analysis.metrics.hard_conflicts === 0 && conflictFindings.length === 0,
+  );
+  const visibleInsights = conflictsClear
+    ? INSIGHTS.filter((group) => group.kind !== 'conflict')
+    : INSIGHTS;
   const FINDINGS_SHOWN = 2;
   const insight = (finding: Finding) => (
     <li key={finding.id}>
@@ -267,7 +260,6 @@ export function DraftAiReview({
       )}
       <AiSpotlight
         headingId="ai-review-heading"
-        summary="Gemini reviews a campus summary and ranks fixes. The deterministic engine checks every move before you can apply it."
         status={<StatusPill run={analysis?.ai ?? null} />}
         action={
           <Button
@@ -298,11 +290,36 @@ export function DraftAiReview({
 
       {analysis && (
         <section className="ai-block" aria-label="Whole-draft analysis">
-          <h3 className="ai-headline">{analysisHeadline(analysis)}</h3>
-          <SourceChip run={analysis.ai} chip={false} />
-          <MetricStrip label="Campus summary" items={metrics} />
-          <div className="ai-insights">
-            {INSIGHTS.map((group) => {
+          <div className="ai-analysis-head">
+            <div>
+              <h3 className="ai-headline">{analysisHeadline(analysis)}</h3>
+              <SourceChip run={analysis.ai} chip={false} />
+            </div>
+            <div className="ai-inline-metrics" aria-label="Campus summary">
+              <span>
+                Room use <strong data-numeric>{analysis.metrics.room_utilization_percent}%</strong>
+              </span>
+              <span aria-hidden="true" className="ai-inline-metrics__sep">
+                ·
+              </span>
+              <span>
+                Faculty load{' '}
+                <strong data-numeric>
+                  {analysis.metrics.faculty_load_min_hours}–{analysis.metrics.faculty_load_max_hours} h
+                </strong>
+              </span>
+            </div>
+          </div>
+          {conflictsClear && (
+            <div className="ai-conflicts-clear" role="status" aria-label="Conflict Hotspots">
+              <CheckCircle2 size={16} aria-hidden="true" />
+              <span>
+                <strong>0 hard conflicts</strong> · All H1–H15 constraints verified
+              </span>
+            </div>
+          )}
+          <div className={`ai-insights${conflictsClear ? ' ai-insights--three' : ''}`}>
+            {visibleInsights.map((group) => {
               const found = analysis.findings.filter((item) => item.kind === group.kind);
               const open = expanded.includes(group.kind);
               const shown = open ? found : found.slice(0, FINDINGS_SHOWN);
@@ -344,7 +361,7 @@ export function DraftAiReview({
         </section>
       )}
 
-      <div className="ai-picker">
+      <section className="ai-picker" aria-label="Find a class to move">
         <label>
           Find a class to move
           <input
@@ -385,7 +402,7 @@ export function DraftAiReview({
         >
           Suggest validated moves
         </Button>
-      </div>
+      </section>
 
       <FailureBanner failure={error} message={error ? readable(error.message) : undefined} />
 

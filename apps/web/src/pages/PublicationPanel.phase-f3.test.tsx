@@ -177,3 +177,29 @@ it('sends the administrator to the missing items when regeneration is not possib
   );
   expect(server.generate).not.toHaveBeenCalled();
 });
+
+it('hides disabled publish actions when already published and replaces raw Firebase UIDs in audit history', async () => {
+  server.timetable.mockImplementation((path: string) =>
+    path.startsWith('history/')
+      ? Promise.resolve({
+          versions: [
+            {
+              id: 'v1',
+              draft_id: 'stale-draft',
+              revision: 1,
+              status: 'published',
+              actor: 'soM1ym61AbCdEfGhIjKlMnOpQr',
+              created_at: '2026-12-01T08:00:00Z',
+              calendar,
+            },
+          ],
+        })
+      : reviewResult(),
+  );
+  open();
+  await screen.findByRole('button', { name: 'Prepare revised version' });
+  expect(screen.queryByRole('button', { name: 'Revalidate for publication' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Publish reviewed timetable' })).not.toBeInTheDocument();
+  expect(document.body.textContent).not.toContain('soM1ym61');
+  expect(document.body.textContent).toContain('Administrator');
+});

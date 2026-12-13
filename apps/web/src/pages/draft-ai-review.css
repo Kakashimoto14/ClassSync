@@ -64,9 +64,18 @@
 
 .ai-picker {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   justify-items: start;
   min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border-subtle, #e8e2de);
+  border-radius: var(--radius-card, 12px);
+  background: var(--surface-primary, #fff);
+  box-shadow: var(--shadow-card);
+}
+
+.ai-picker .button {
+  width: auto;
 }
 
 .ai-picker label {
@@ -139,6 +148,38 @@
   border-radius: 12px;
   background: #fff;
   color: var(--ink-primary, #0f172a);
+}
+
+.ai-spotlight--compact {
+  padding: 10px 14px;
+  gap: 8px 14px;
+}
+
+.ai-spotlight--compact .ai-spotlight__mark {
+  padding: 7px;
+  border-radius: 8px;
+}
+
+.ai-spotlight--compact h2 {
+  font-size: 0.9375rem;
+}
+
+.ai-spotlight--compact .ai-spotlight__text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.ai-spotlight--compact .ai-spotlight__text p {
+  font-size: 0.8125rem;
+}
+
+.ai-spotlight__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
 }
 
 .ai-spotlight__mark {
@@ -276,14 +317,67 @@
   }
 }
 
+.ai-analysis-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.ai-inline-metrics {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-subtle, #e8e2de);
+  border-radius: 999px;
+  background: var(--surface-primary, #fff);
+  color: var(--ink-secondary, #334155);
+  font-size: 0.8125rem;
+}
+
+.ai-inline-metrics strong {
+  color: var(--ink-primary, #0f172a);
+  font-weight: 650;
+}
+
+.ai-inline-metrics__sep {
+  color: var(--ink-muted, #94a3b8);
+}
+
+.ai-conflicts-clear {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--status-success-border);
+  border-radius: var(--radius-control, 8px);
+  background: var(--status-success-soft);
+  color: var(--status-success-ink);
+  font-size: 0.8125rem;
+}
+
 .ai-insights {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
+.ai-insights--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 960px) {
+  .ai-insights--three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 720px) {
-  .ai-insights {
+  .ai-insights,
+  .ai-insights--three {
     grid-template-columns: minmax(0, 1fr);
   }
 }
