@@ -23,9 +23,24 @@ import {
   ScheduleFilterBar,
   ScheduleFilterEmptyState,
 } from '../components/scheduling/ScheduleFilterBar';
+import { DraftCrudToolbar } from '../components/scheduling/DraftCrudDrawers';
 import { Button } from '../components/ui/Button';
 import { ScheduleDetailDialog } from '../components/scheduling/ScheduleDetailDialog';
 import { WeekGrid, type WeekEntry } from '../components/scheduling/WeekGrid';
+
+export interface SchedulingTimetableCrud {
+  lockedIds: ReadonlySet<string>;
+  conflictAssignmentIds: ReadonlySet<string>;
+  scheduledCount: number;
+  totalOfferings: number;
+  unscheduledCount: number;
+  bulkNotice?: string;
+  onCardClick: (assignmentId: string) => void;
+  onAddSession: (prefill?: { day?: number; start?: number }) => void;
+  onOpenUnscheduled: () => void;
+  onBulkDelete: (ids: string[]) => void;
+  onBulkToggleLock: (ids: string[]) => void;
+}
 
 export function SchedulingTimetable({
   input,
@@ -33,6 +48,7 @@ export function SchedulingTimetable({
   onEdit,
   detail,
   onFindSlot,
+  crud,
 }: {
   input: GenerationInput;
   result: GenerationResult;
@@ -41,15 +57,38 @@ export function SchedulingTimetable({
   detail?: (assignmentId: string, close: () => void) => ReactNode;
   /** "Find a better slot" in the dialog; omitted when nothing can suggest moves. */
   onFindSlot?: (assignmentId: string) => void;
+  /** Optional manual draft CRUD controls (right-side drawer, Add, Select mode, open-slot click). */
+  crud?: SchedulingTimetableCrud;
 }) {
   const [grouping, setGrouping] = useState('day');
   const [openId, setOpenId] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [filters, setFilters] = useState<ScheduleFilterState>(EMPTY_SCHEDULE_FILTERS);
 
   const sections = useMemo(() => input.sections ?? [], [input.sections]);
   const offerings = useMemo(() => input.offerings ?? [], [input.offerings]);
   const assignments = useMemo(() => result?.assignments ?? [], [result?.assignments]);
+
+  const activeSelectedIds = useMemo(() => {
+    if (!selectMode || selectedIds.size === 0) return new Set<string>();
+    const present = new Set(assignments.map((a) => a.id));
+    const pruned = new Set<string>();
+    for (const id of selectedIds) {
+      if (present.has(id)) pruned.add(id);
+    }
+    return pruned;
+  }, [selectMode, selectedIds, assignments]);
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const normalized = useMemo(
     () => normalizeDraftSessions(input, assignments),
@@ -87,13 +126,22 @@ export function SchedulingTimetable({
       teacher: input.teachers?.find((t) => t.id === a.teacher_id)?.name ?? 'Unknown instructor',
       room: room ? `${room.name} · ${room.building}` : 'Unknown room',
       note: `${a.end - a.start} instructional minutes`,
-      onOpen: detail
+      locked: crud?.lockedIds.has(a.id),
+      hasConflict: crud?.conflictAssignmentIds.has(a.id),
+      selected: selectMode ? activeSelectedIds.has(a.id) : undefined,
+      onToggleSelect: crud && selectMode ? () => toggleSelect(a.id) : undefined,
+      onOpen: crud
         ? () => {
-            setEditing(false);
-            setOpenId(a.id);
+            if (selectMode) toggleSelect(a.id);
+            else crud.onCardClick(a.id);
           }
-        : undefined,
-      onEdit: !detail && onEdit ? () => onEdit(a.id) : undefined,
+        : detail
+          ? () => {
+              setEditing(false);
+              setOpenId(a.id);
+            }
+          : undefined,
+      onEdit: !crud && !detail && onEdit ? () => onEdit(a.id) : undefined,
       editLabel: `Edit ${assignmentLabel(a, input)}`,
     };
   };
@@ -111,11 +159,42 @@ export function SchedulingTimetable({
         resultContext="Coverage below always describes the complete run."
       />
 
+      {crud && (
+        <DraftCrudToolbar
+          scheduledCount={crud.scheduledCount}
+          totalOfferings={crud.totalOfferings}
+          unscheduledCount={crud.unscheduledCount}
+          selectMode={selectMode}
+          selectedCount={activeSelectedIds.size}
+          bulkNotice={crud.bulkNotice}
+          onAddSession={() => crud.onAddSession()}
+          onOpenUnscheduled={crud.onOpenUnscheduled}
+          onToggleSelectMode={() => {
+            setSelectMode((prev) => {
+              if (prev) setSelectedIds(new Set());
+              return !prev;
+            });
+          }}
+          onBulkToggleLock={() => {
+            crud.onBulkToggleLock([...activeSelectedIds]);
+          }}
+          onBulkDelete={() => {
+            const ids = [...activeSelectedIds];
+            crud.onBulkDelete(ids);
+            setSelectedIds(new Set());
+          }}
+          onClearSelection={() => setSelectedIds(new Set())}
+        />
+      )}
+
       <WeekGrid
         label="Weekly timetable"
         entries={filtered.map(entry)}
         showSunday={Boolean(input.operating_windows?.some((window) => window.day === 6))}
         visibleDays={filters.days.length ? filters.days : undefined}
+        onEmptySlotClick={
+          crud && !selectMode ? (day, start) => crud.onAddSession({ day, start }) : undefined
+        }
         agendaShowsDay={grouping === 'section'}
         agendaGroups={
           grouping === 'section'
@@ -137,7 +216,7 @@ export function SchedulingTimetable({
         }
       />
 
-      {detail && openId && (() => {
+      {!crud && detail && openId && (() => {
         const found = assignments.find((a) => a.id === openId);
         const offering = offerings.find((o) => o.id === found?.offering_id);
         if (!found) return null;

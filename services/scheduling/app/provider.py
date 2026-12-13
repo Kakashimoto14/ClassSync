@@ -34,6 +34,19 @@ class ScopedTestDraftRepository:
     def get(self, draft_id):
         return self.repository.get(draft_id, "administrator", self.owner)
 
+    def get_run(self, run_id):
+        return self.repository.get_run(run_id, "administrator", self.owner)
+
+    def save_revision(self, *, inputs, result, title, idempotency_key):
+        return self.repository.save_revision(
+            inputs=inputs,
+            result=result,
+            title=title,
+            idempotency_key=idempotency_key,
+            scope="administrator",
+            owner=self.owner,
+        )
+
     def list(self, *, limit=25, offset=0):
         return self.repository.list("administrator", self.owner, limit=limit, offset=offset)
 

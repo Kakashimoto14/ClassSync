@@ -76,10 +76,18 @@ function StatusPill({ run }: { run: AiRun | null }) {
 export function DraftAiReview({
   draft,
   focus = 'campus',
+  analysis: controlledAnalysis,
+  onAnalysis,
+  staleAfterEdits = false,
 }: {
   draft: DraftDetail;
   /** `conflicts` goes from the analysis straight to fixes for the first conflict. */
   focus?: 'campus' | 'conflicts';
+  /** Optional controlled analysis state lifted by parent so tab switches preserve results. */
+  analysis?: ScheduleAnalysis | null;
+  onAnalysis?: (value: ScheduleAnalysis | null) => void;
+  /** True when unsaved manual edits exist on the draft working copy. */
+  staleAfterEdits?: boolean;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -88,7 +96,12 @@ export function DraftAiReview({
   const input = draft.input_snapshot;
   const assignments = draft.generation_result.assignments;
   const [busy, setBusy] = useState<'health' | 'conflict' | 'apply' | null>(null);
-  const [analysis, setAnalysis] = useState<ScheduleAnalysis | null>(null);
+  const [localAnalysis, setLocalAnalysis] = useState<ScheduleAnalysis | null>(null);
+  const analysis = onAnalysis ? (controlledAnalysis ?? null) : localAnalysis;
+  const setAnalysis = (value: ScheduleAnalysis | null) => {
+    if (onAnalysis) onAnalysis(value);
+    else setLocalAnalysis(value);
+  };
   const [moves, setMoves] = useState<{ target: Assignment; advice: MoveAdvice } | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [expanded, setExpanded] = useState<string[]>([]);
@@ -223,7 +236,7 @@ export function DraftAiReview({
       {finding.assignment_id && (
         <Button
           variant="ghost"
-          disabled={busy !== null}
+          disabled={busy !== null || staleAfterEdits}
           aria-label={`Find a better slot: ${finding.title}`}
           onClick={() => void suggest(finding.assignment_id!, finding.title, finding.kind as AdviceIssue)}
         >
@@ -242,12 +255,26 @@ export function DraftAiReview({
       aria-labelledby="ai-review-heading"
       aria-busy={busy !== null}
     >
+      {staleAfterEdits && (
+        <div className="draft-stale-banner" role="status">
+          <strong>Gemini AI Review is outdated after manual edits</strong>
+          <span>
+            {analysis
+              ? 'The findings below reflect the previously saved draft. Save a validated revision (or discard changes) before running a fresh Gemini review or applying AI moves.'
+              : 'You have unsaved manual edits in the working copy. Save a validated revision (or discard changes) before running Gemini AI Review.'}
+          </span>
+        </div>
+      )}
       <AiSpotlight
         headingId="ai-review-heading"
         summary="Gemini reviews a campus summary and ranks fixes. The deterministic engine checks every move before you can apply it."
         status={<StatusPill run={analysis?.ai ?? null} />}
         action={
-          <Button loading={busy === 'health'} disabled={busy !== null} onClick={() => void analyze()}>
+          <Button
+            loading={busy === 'health'}
+            disabled={busy !== null || staleAfterEdits}
+            onClick={() => void analyze()}
+          >
             {focus === 'conflicts' ? 'Get AI Conflict Fixes' : 'Run Gemini AI Campus Analysis'}
           </Button>
         }
@@ -353,7 +380,7 @@ export function DraftAiReview({
         <Button
           variant="secondary"
           loading={busy === 'conflict'}
-          disabled={busy !== null || !target}
+          disabled={busy !== null || !target || staleAfterEdits}
           onClick={() => void suggest(targetId)}
         >
           Suggest validated moves
@@ -421,7 +448,7 @@ export function DraftAiReview({
                     <Button
                       variant="secondary"
                       loading={busy === 'apply'}
-                      disabled={busy !== null}
+                      disabled={busy !== null || staleAfterEdits}
                       onClick={() => void apply(suggestion)}
                     >
                       {byGemini ? 'Apply AI Suggestion' : 'Apply validated move'}

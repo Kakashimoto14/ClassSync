@@ -72,9 +72,9 @@ Content-Type: application/json
 
 | Service | Local port | Operations |
 | --- | --- | --- |
-| gateway | 8000 | 86 |
+| gateway | 8000 | 87 |
 | academic | 8001 | 25 |
-| scheduling | 8002 | 56 |
+| scheduling | 8002 | 57 |
 | notification | 8003 | 6 |
 
 ## Gateway (public)
@@ -150,6 +150,7 @@ Content-Type: application/json
 | GET | `/api/v1/scheduling/drafts/{draft_id}` | Read one draft | Administrator | - | `{data: DraftDetail}` |
 | POST | `/api/v1/scheduling/drafts/{draft_id}/advisor/{kind}` | AI health or conflict review (`kind`) | Administrator | see Scheduling service | `{data}` |
 | POST | `/api/v1/scheduling/drafts/{draft_id}/revisions` | Save a validated revision | Administrator | ReviseDraftRequest | `{data: DraftDetail}` |
+| POST | `/api/v1/scheduling/runs/{run_id}/revisions` | Save a validated manual revision from a generated run | Administrator | ReviseDraftRequest | `{data: DraftDetail}` |
 | GET | `/api/v1/scheduling/sandbox/academic/drafts` | Sandbox drafts | None; only when the local sandbox flag is set (off in production) | - | `{data}` |
 | POST | `/api/v1/scheduling/sandbox/academic/drafts` | Save sandbox draft | None; only when the local sandbox flag is set (off in production) | - | `{data}` |
 | GET | `/api/v1/scheduling/sandbox/academic/drafts/{draft_id}` | Sandbox draft | None; only when the local sandbox flag is set (off in production) | - | `{data}` |
@@ -212,6 +213,7 @@ Content-Type: application/json
 | POST | `/api/v1/scheduling/drafts/{draft_id}/revisions` | Save a validated revision | Administrator (verified again by this service) | ReviseDraftRequest | 200 DraftDetail |
 | POST | `/api/v1/scheduling/generate` | Solve a weekly timetable (CP-SAT) | Administrator (verified again by this service) | GenerationInput | 200 GenerationResult |
 | POST | `/api/v1/scheduling/readiness` | Check inputs before solving | Administrator (verified again by this service) | GenerationInput | 200 ReadinessResult |
+| POST | `/api/v1/scheduling/runs/{run_id}/revisions` | Save a validated manual revision from a generated run | Administrator (verified again by this service) | ReviseDraftRequest | 200 DraftDetail |
 | GET | `/api/v1/scheduling/sandbox/academic/drafts` | List sandbox drafts | None; only when the local sandbox flag is set (off in production) | `limit`, `offset` | 200 DraftList |
 | POST | `/api/v1/scheduling/sandbox/academic/drafts` | Save sandbox draft | None; only when the local sandbox flag is set (off in production) | SaveDraftRequest | 200 DraftDetail |
 | GET | `/api/v1/scheduling/sandbox/academic/drafts/{draft_id}` | Sandbox draft | None; only when the local sandbox flag is set (off in production) | - | 200 DraftDetail |
@@ -356,7 +358,7 @@ Content-Type: application/json
 | RecordWrite | `expected_revision`, `record` | - |
 | RequestDecisionEmail | `email`, `decision`, `subject_code`, `section`, `class_date`, `time_range`, `from_room`, `to_room`, `note` | - |
 | RequestInput | `period_id`, `publication_id`, `occurrence_id`, `class_date`, `proposed_room_id`, `reason`, `idempotency_key` | - |
-| ReviseDraftRequest | `assignments`, `title`, `idempotency_key` | - |
+| ReviseDraftRequest | `assignments`, `title`, `idempotency_key` | `sync_locks_from_academic` |
 | Room | `id`, `name`, `building`, `source` | `floor`, `location`, `schedulable`, `condition`, `room_type`, `type_verified`, `allowed_activity_types`, `capacity`, `capacity_verified`, `equipment`, `equipment_verified`, `allowed_program_ids`, `availability`, `blocked` |
 | RoomRestriction | `id`, `room_id`, `starts_at`, `ends_at`, `kind`, `reason`, `expected_revision` | `dataset`, `status` |
 | RosterBulkStatus | `expected_period_revision`, `student_ids`, `enrollment_status` | - |

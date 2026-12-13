@@ -113,8 +113,19 @@ export const saveDraftRevision = (
     assignments: Assignment[];
     title: string;
     idempotency_key: string;
+    sync_locks_from_academic?: boolean;
   },
 ) => request<DraftDetail>(`drafts/${encodeURIComponent(id)}/revisions`, body);
+
+export const saveRunRevision = (
+  runId: string,
+  body: {
+    assignments: Assignment[];
+    title: string;
+    idempotency_key: string;
+    sync_locks_from_academic?: boolean;
+  },
+) => request<DraftDetail>(`runs/${encodeURIComponent(runId)}/revisions`, body);
 
 /** Whether Gemini produced a result, or the deterministic fallback did and why. */
 export interface AiRun {

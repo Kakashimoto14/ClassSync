@@ -21,6 +21,8 @@ vi.mock('../lib/scheduling-api', () => ({
   saveSchedulingDraft: vi.fn(),
   requestDraftAdvice: vi.fn(),
   saveDraftRevision: vi.fn(),
+  saveRunRevision: vi.fn(),
+  validateWeeklySchedule: vi.fn(),
 }));
 vi.mock('./PublicationPanel', () => ({ PublicationPanel: () => null }));
 vi.mock('../lib/use-schedule-workspace', () => ({ useScheduleWorkspace: () => fixture.workspace }));
@@ -148,16 +150,17 @@ const openDraft = async () => {
 describe('timetables and drafts', () => {
   it('shows no raw identifier in the draft editor, advisor or session lists', async () => {
     await openDraft();
-    // Editing lives behind "Edit assignment" in the dialog a timetable card opens.
+    // Clicking a timetable card opens the right-side Session Inspector / Edit Drawer directly.
     fireEvent.click(screen.getAllByRole('button', { name: new RegExp(`^${first.subject_name}`) })[0]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit assignment' }));
-    const options = within(
-      await screen.findByRole('combobox', { name: 'Class assignment' }),
+    const drawer = await screen.findByRole('dialog', { name: first.subject_name });
+    expect(drawer.textContent).not.toMatch(UUID);
+    const roomOptions = within(
+      within(drawer).getByRole('combobox', { name: /Room/i }),
     ).getAllByRole('option');
-    expect(options).toHaveLength(2);
-    for (const option of options) expect(option.textContent).not.toMatch(UUID);
-    expect(options[0]).toHaveTextContent(`${first.subject_name}`);
-    expect(options[0]).toHaveTextContent(`Mon 8:00 AM · ${room.name}`);
+    expect(roomOptions.length).toBeGreaterThan(0);
+    for (const option of roomOptions) expect(option.textContent).not.toMatch(UUID);
+    expect(drawer).toHaveTextContent(room.name);
+    fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(screen.getByRole('tab', { name: /Gemini Insights/ }));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find a class to move' }), {
       target: { value: first.subject_name },
@@ -173,35 +176,30 @@ describe('timetables and drafts', () => {
     expect(visible.textContent).not.toMatch(UUID);
   });
 
-  it('preselects the session in the editor from its timetable card', async () => {
+  it('preselects the session in the inspector drawer from its timetable card', async () => {
     await openDraft();
     fireEvent.click(
       screen.getAllByRole('button', { name: new RegExp(`^${second.subject_name}`) })[0],
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit assignment' }));
-    const editor = await screen.findByRole('combobox', { name: 'Class assignment' });
-    await waitFor(() => expect(editor).toHaveValue(assignments[1].id));
-    await waitFor(() => expect(editor).toHaveFocus());
+    const drawer = within(await screen.findByRole('dialog', { name: second.subject_name }));
+    expect(drawer.getByRole('combobox', { name: /Day/i })).toHaveValue(String(assignments[1].day));
+    expect(drawer.getByRole('combobox', { name: /Room/i })).toHaveValue(assignments[1].room_id);
+    expect(drawer.getByRole('combobox', { name: /Teacher/i })).toHaveValue(
+      assignments[1].teacher_id,
+    );
   });
 
-  it('opens a detail dialog from a card with the facts, then edits on request', async () => {
+  it('opens the right-side session inspector drawer from a card with 12-hour times and closes on Escape', async () => {
     await openDraft();
     fireEvent.click(screen.getAllByRole('button', { name: new RegExp(`^${first.subject_name}`) })[0]);
     const dialog = within(await screen.findByRole('dialog', { name: first.subject_name }));
-    expect(dialog.getByText('Monday')).toBeInTheDocument();
-    expect(document.querySelector('.schedule-detail__time')?.textContent).toMatch(
-      /^\d{1,2}:\d{2} (AM|PM) – \d{1,2}:\d{2} (AM|PM)$/,
-    );
-    expect(dialog.getByText(room.name, { exact: false })).toBeInTheDocument();
-    // Not an editor until asked, and exactly one solid action.
-    expect(dialog.queryByRole('combobox', { name: 'Class assignment' })).not.toBeInTheDocument();
-    expect(
-      document.querySelectorAll('.sheet .button:not(.button--secondary):not(.button--ghost)'),
-    ).toHaveLength(1);
-    fireEvent.click(dialog.getByRole('button', { name: 'Edit assignment' }));
-    expect(await dialog.findByRole('combobox', { name: 'Class assignment' })).toBeInTheDocument();
-    fireEvent.click(dialog.getByRole('button', { name: 'Back to details' }));
-    expect(dialog.queryByRole('combobox', { name: 'Class assignment' })).not.toBeInTheDocument();
+    expect(dialog.getAllByText(/Monday/i).length).toBeGreaterThan(0);
+    const timeSelect = dialog.getByRole('combobox', { name: /Time slot \(12-hour\)/i });
+    const selectedTimeText = within(timeSelect).getAllByRole('option')[0].textContent ?? '';
+    expect(selectedTimeText).toMatch(/^\d{1,2}:\d{2} (AM|PM) – \d{1,2}:\d{2} (AM|PM)$/);
+    expect(dialog.getAllByText(room.name, { exact: false }).length).toBeGreaterThan(0);
+    expect(dialog.getByRole('button', { name: 'Apply changes' })).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: /Delete session/i })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });

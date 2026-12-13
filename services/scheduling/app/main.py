@@ -83,6 +83,7 @@ class ReviseDraftRequest(BaseModel):
     assignments: list[Assignment] = Field(max_length=7000)
     title: str = Field(min_length=1, max_length=160)
     idempotency_key: str = Field(min_length=8, max_length=100)
+    sync_locks_from_academic: bool = False
 
 
 @asynccontextmanager
@@ -363,18 +364,54 @@ async def health_advice(draft_id: str, request: Request):
     return advice
 
 
-@app.post("/api/v1/scheduling/drafts/{draft_id}/revisions", response_model=DraftDetail)
-def revise_draft(draft_id: str, body: ReviseDraftRequest, request: Request):
-    _, owner = authorize(request, False)
-    storage = connected_repository(request, owner)
-    current = storage.get(draft_id)
+def _without_locks(inputs: GenerationInput) -> dict:
+    """Compare academic constraints independent of H14 locked_assignments and revision label."""
+    return inputs.model_copy(
+        update={"locked_assignments": [], "data_version": ""}
+    ).model_dump(mode="json")
+
+
+def _resolve_revision_inputs(
+    current_inputs: GenerationInput, request: Request, *, sync_locks: bool
+) -> GenerationInput:
+    if not sync_locks:
+        return current_inputs
+    snapshot = persisted_academic_snapshot(current_inputs.period_id, request, False)
+    checked = academic_readiness(snapshot)
+    if not checked.ready or checked.inputs is None:
+        raise HTTPException(
+            409, "Academic records are no longer ready. Recheck Academic Setup before saving."
+        )
+    fresh = with_room_restrictions(
+        checked.inputs,
+        restrictions=term_restrictions(request),
+        calendar=snapshot.period.calendar,
+    )
+    if _without_locks(fresh) != _without_locks(current_inputs):
+        raise HTTPException(
+            409,
+            "Academic inputs other than locked assignments changed. "
+            "Regenerate the timetable before saving.",
+        )
+    return fresh
+
+
+def _commit_revision(
+    storage,
+    current_inputs: GenerationInput,
+    current_result: GenerationResult,
+    body: ReviseDraftRequest,
+    request: Request,
+) -> DraftDetail:
     assignments = body.assignments
     available_ids = {assignment.id for assignment in assignments}
     if len(available_ids) != len(assignments):
         raise HTTPException(422, "Assignment IDs must be unique")
-    # Academic Setup owns pins. Revisions preserve the exact current constraint
-    # snapshot so publication's fresh-input hash remains bound to saved records.
-    inputs = current.input_snapshot
+    # Preserve the current academic snapshot by default; when sync_locks_from_academic is true,
+    # re-bind locked_assignments from Academic Setup only if no other academic input changed.
+    inputs = _resolve_revision_inputs(
+        current_inputs, request, sync_locks=body.sync_locks_from_academic
+    )
     validation = validate_timetable(inputs, assignments)
     if not validation.valid or len(validation.coverage) != len(inputs.offerings):
         # A plain string survives the gateway's public-error filter; a dict became a generic
@@ -385,10 +422,11 @@ def revise_draft(draft_id: str, body: ReviseDraftRequest, request: Request):
             if validation.conflicts
             else "Not saved. The revision leaves some classes without their required meeting time.",
         )
-    result = current.generation_result.model_copy(
+    result = current_result.model_copy(
         update={
             "run_id": str(uuid4()),
             "input_hash": scheduling_input_hash(inputs),
+            "data_version": inputs.data_version,
             "assignments": assignments,
             "total_offerings_scheduled": len(inputs.offerings),
             "coverage": validation.coverage,
@@ -397,16 +435,31 @@ def revise_draft(draft_id: str, body: ReviseDraftRequest, request: Request):
             "validation": validation,
         }
     )
-    storage.remember_run(inputs, result)
-    saved, _ = storage.save(
-        SaveDraftRequest(
-            run_id=result.run_id,
-            input_hash=result.input_hash,
-            title=body.title.strip(),
-            idempotency_key=body.idempotency_key,
-        )
+    saved, _ = storage.save_revision(
+        inputs=inputs,
+        result=result,
+        title=body.title.strip(),
+        idempotency_key=body.idempotency_key,
     )
     return saved
+
+
+@app.post("/api/v1/scheduling/drafts/{draft_id}/revisions", response_model=DraftDetail)
+def revise_draft(draft_id: str, body: ReviseDraftRequest, request: Request):
+    _, owner = authorize(request, False)
+    storage = connected_repository(request, owner)
+    current = storage.get(draft_id)
+    return _commit_revision(
+        storage, current.input_snapshot, current.generation_result, body, request
+    )
+
+
+@app.post("/api/v1/scheduling/runs/{run_id}/revisions", response_model=DraftDetail)
+def revise_run(run_id: str, body: ReviseDraftRequest, request: Request):
+    _, owner = authorize(request, False)
+    storage = connected_repository(request, owner)
+    current_inputs, current_result = storage.get_run(run_id)
+    return _commit_revision(storage, current_inputs, current_result, body, request)
 
 
 def academic_scope(request, sandbox):

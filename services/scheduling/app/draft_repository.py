@@ -212,6 +212,108 @@ class DraftRepository(DraftSnapshot):
             )
             return draft, True
 
+    def get_run(self, run_id, scope, owner):
+        with self.connection() as db:
+            row = db.execute(
+                "SELECT * FROM solver_runs WHERE id=? AND scope=? AND owner=?",
+                (run_id, scope, owner),
+            ).fetchone()
+            if not row:
+                raise DraftError(
+                    404,
+                    "run_not_found",
+                    "No permitted server-held run exists. Generate a new timetable first.",
+                )
+            try:
+                created = datetime.fromisoformat(row["created_at"])
+                if created.tzinfo is None:
+                    raise ValueError("Missing timezone")
+            except ValueError as error:
+                raise DraftError(
+                    409, "snapshot_integrity", "Stored run timestamp is invalid."
+                ) from error
+            if created < datetime.now(UTC) - timedelta(hours=24):
+                raise DraftError(
+                    410,
+                    "run_expired",
+                    "This unsaved run is older than 24 hours. Generate a new candidate.",
+                )
+            try:
+                payload = self.unpack(row)
+                inputs = GenerationInput.model_validate(payload["inputs"])
+                result = GenerationResult.model_validate(payload["result"])
+            except (ValidationError, KeyError, TypeError) as error:
+                raise DraftError(
+                    409, "snapshot_integrity", "The stored run is incompatible or corrupted."
+                ) from error
+            verified_result(inputs, result)
+            return inputs, result
+
+    def save_revision(self, *, inputs, result, title, idempotency_key, scope, owner):
+        clean_title = title.strip()
+        if not clean_title:
+            raise DraftError(422, "invalid_title", "Supply a draft title.")
+        with self.connection(write=True) as db:
+            existing = db.execute(
+                "SELECT * FROM scheduling_drafts WHERE scope=? AND owner=? AND idempotency_key=?",
+                (scope, owner, idempotency_key),
+            ).fetchone()
+            if existing is not None:
+                draft = self.detail(existing)
+                if (
+                    draft.title,
+                    draft.input_hash,
+                    draft.generation_result.assignments,
+                ) != (clean_title, result.input_hash, result.assignments):
+                    raise DraftError(
+                        409,
+                        "idempotency_conflict",
+                        "This save key was already used for a different revision.",
+                    )
+                return draft, False
+            validation = verified_result(inputs, result)
+            run_payload = encode(
+                {
+                    "inputs": inputs.model_dump(mode="json"),
+                    "result": result.model_dump(mode="json"),
+                }
+            )
+            created_at = now()
+            db.execute(
+                "INSERT INTO solver_runs VALUES (?, ?, ?, ?, 1, ?, ?)",
+                (result.run_id, scope, owner, created_at, run_payload, digest(run_payload)),
+            )
+            metadata = dict(
+                id=str(uuid4()),
+                title=clean_title,
+                created_at=created_at,
+                owner=owner,
+                scope=scope,
+            )
+            summary = self.make_summary(inputs, result, metadata)
+            draft = DraftDetail(
+                **summary.model_dump(),
+                input_snapshot=inputs,
+                generation_result=result,
+                validation=validation,
+            )
+            value = encode(draft.model_dump(mode="json"))
+            db.execute(
+                "INSERT INTO scheduling_drafts VALUES (?, ?, ?, ?, ?, ?, 1, 'draft', ?, ?, ?)",
+                (
+                    draft.id,
+                    result.run_id,
+                    scope,
+                    owner,
+                    draft.title,
+                    draft.created_at,
+                    idempotency_key,
+                    value,
+                    digest(value),
+                ),
+            )
+            return draft, True
+
     def get(self, draft_id, scope, owner):
         with self.connection() as db:
             row = db.execute(

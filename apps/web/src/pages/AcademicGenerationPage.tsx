@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getActivePeriod, setActivePeriod } from '../lib/active-period';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import {
@@ -9,7 +9,11 @@ import {
   type AcademicReadiness,
   type AcademicPeriod,
 } from '../lib/academic-api';
-import { type GenerationResult } from '../lib/scheduling-api';
+import {
+  saveRunRevision,
+  type GenerationInput,
+  type GenerationResult,
+} from '../lib/scheduling-api';
 import { appMode } from '../config/runtime-config';
 import { readinessActionForIssue } from '../lib/readiness-navigation';
 const schedulingSandboxEnabled = appMode !== 'presentation';
@@ -24,6 +28,13 @@ import { SaveDraftPanel } from './SchedulingDraftPages';
 import { SchedulingTimetable } from './SchedulingTimetable';
 import { WeeklySchedulingPage } from './WeeklySchedulingPage';
 import { IndependentValidation } from './TimetableValidation';
+import {
+  DraftSessionDrawer,
+  DraftUnsavedBar,
+  UnscheduledOfferingsDrawer,
+} from '../components/scheduling/DraftCrudDrawers';
+import { useDraftWorkingCopy } from '../lib/draft-availability';
+import { draftPath } from '../lib/scheduling-labels';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { InlineError } from '../components/ui/InlineError';
 import { PageHeader } from '../components/layout/PageHeader';
@@ -571,20 +582,161 @@ function AcademicGenerationPage() {
             <PolishSummary report={result.metadata.polish} input={checked.inputs} />
           )}
           {success && checked?.inputs && (
-            <>
-              <SaveDraftPanel
-                key={'save:' + result.run_id}
-                result={result}
-                source="academic"
-                defaultTitle={`${periodLabel(checked.period)} — Draft`}
-                onStatus={setSaveStatus}
-              />
-              <SchedulingTimetable key={result.run_id} input={checked.inputs} result={result} />
-              <IndependentValidation input={checked.inputs} assignments={result.assignments} />
-            </>
+            <GeneratedScheduleReview
+              key={result.run_id}
+              period={checked.period}
+              input={checked.inputs}
+              result={result}
+              onSaveStatus={setSaveStatus}
+            />
           )}
         </section>
       )}
     </div>
+  );
+}
+
+function GeneratedScheduleReview({
+  period,
+  input,
+  result,
+  onSaveStatus,
+}: {
+  period: AcademicPeriod;
+  input: GenerationInput;
+  result: GenerationResult;
+  onSaveStatus: (status: 'saving' | 'saved' | 'idle') => void;
+}) {
+  const navigate = useNavigate();
+  const editable = appMode === 'institutional';
+  const editor = useDraftWorkingCopy({
+    enabled: editable,
+    baseKey: result.run_id,
+    input,
+    baseResult: result,
+    persist: async ({ assignments, syncLocksFromAcademic, idempotencyKey }) => {
+      onSaveStatus('saving');
+      try {
+        const saved = await saveRunRevision(result.run_id, {
+          assignments,
+          title: `${periodLabel(period)} — Edited Draft`,
+          idempotency_key: idempotencyKey,
+          sync_locks_from_academic: syncLocksFromAcademic,
+        });
+        onSaveStatus('saved');
+        return saved;
+      } catch (err) {
+        onSaveStatus('idle');
+        throw err;
+      }
+    },
+    onSaved: (saved) => navigate(draftPath(saved.id, 'academic')),
+  });
+
+  const activeDrawer = editor.drawer;
+  const editAssignment =
+    activeDrawer?.kind === 'edit'
+      ? editor.assignments.find((a) => a.id === activeDrawer.assignmentId)
+      : undefined;
+
+  return (
+    <>
+      {editable && (
+        <DraftUnsavedBar
+          dirty={editor.dirty}
+          locksChanged={editor.locksChanged}
+          validating={editor.validating}
+          saving={editor.saving}
+          canSave={editor.canSave}
+          conflicts={editor.conflicts}
+          validationError={editor.validationError}
+          saveError={editor.saveError}
+          scheduledCount={editor.coverage.scheduledCount}
+          totalCount={editor.coverage.totalCount}
+          input={input}
+          assignments={editor.assignments}
+          onInspectSession={(assignmentId) => editor.setDrawer({ kind: 'edit', assignmentId })}
+          onOpenUnscheduled={() => editor.setDrawer({ kind: 'unscheduled' })}
+          onDiscard={editor.discard}
+          onSave={() => void editor.save()}
+        />
+      )}
+      {!editor.dirty && (
+        <SaveDraftPanel
+          key={'save:' + result.run_id}
+          result={result}
+          source="academic"
+          defaultTitle={`${periodLabel(period)} — Draft`}
+          onStatus={onSaveStatus}
+        />
+      )}
+      <SchedulingTimetable
+        key={result.run_id}
+        input={editor.effectiveInput}
+        result={editor.dirty ? editor.workingResult : result}
+        crud={
+          editable
+            ? {
+                lockedIds: editor.stagedLockedIds,
+                conflictAssignmentIds: editor.conflictAssignmentIds,
+                scheduledCount: editor.coverage.scheduledCount,
+                totalOfferings: editor.coverage.totalCount,
+                unscheduledCount: editor.coverage.unscheduled.length,
+                bulkNotice: editor.bulkNotice,
+                onCardClick: (assignmentId) => editor.setDrawer({ kind: 'edit', assignmentId }),
+                onAddSession: (prefill) =>
+                  editor.setDrawer({
+                    kind: 'add',
+                    day: prefill?.day,
+                    start: prefill?.start,
+                  }),
+                onOpenUnscheduled: () => editor.setDrawer({ kind: 'unscheduled' }),
+                onBulkDelete: editor.bulkDelete,
+                onBulkToggleLock: editor.bulkToggleLock,
+              }
+            : undefined
+        }
+      />
+      <IndependentValidation input={editor.effectiveInput} assignments={editor.assignments} />
+      {editable && editor.drawer?.kind === 'edit' && editAssignment && (
+        <DraftSessionDrawer
+          key={`edit:${editAssignment.id}`}
+          mode="edit"
+          input={editor.effectiveInput}
+          assignments={editor.assignments}
+          assignment={editAssignment}
+          isLocked={editor.stagedLockedIds.has(editAssignment.id)}
+          conflicts={editor.conflicts}
+          onToggleLock={editor.toggleLock}
+          onApply={editor.applySession}
+          onDelete={editor.deleteSession}
+          onClose={() => editor.setDrawer(null)}
+        />
+      )}
+      {editable && editor.drawer?.kind === 'add' && (
+        <DraftSessionDrawer
+          key={`add:${editor.drawer.offeringId ?? ''}:${editor.drawer.day ?? ''}:${editor.drawer.start ?? ''}`}
+          mode="add"
+          input={editor.effectiveInput}
+          assignments={editor.assignments}
+          initialOfferingId={editor.drawer.offeringId}
+          initialDay={editor.drawer.day}
+          initialStart={editor.drawer.start}
+          isLocked={false}
+          conflicts={editor.conflicts}
+          onApply={editor.applySession}
+          onClose={() => editor.setDrawer(null)}
+        />
+      )}
+      {editable && editor.drawer?.kind === 'unscheduled' && (
+        <UnscheduledOfferingsDrawer
+          items={editor.coverage.unscheduled}
+          totalCount={editor.coverage.totalCount}
+          scheduledCount={editor.coverage.scheduledCount}
+          onScheduleOffering={(offeringId) => editor.setDrawer({ kind: 'add', offeringId })}
+          onClose={() => editor.setDrawer(null)}
+        />
+      )}
+    </>
   );
 }
