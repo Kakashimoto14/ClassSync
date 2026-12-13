@@ -214,11 +214,16 @@
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 16px;
+  padding: 14px 16px;
   border: 1px solid var(--status-success-border);
   border-radius: var(--radius-card);
-  background: var(--surface-primary);
+  background: var(--status-success-soft);
   color: var(--status-success-ink);
+}
+.draft-validation--warning {
+  border-color: var(--status-warning-border, #d97706);
+  background: var(--status-warning-soft, #fef3c7);
+  color: var(--status-warning-ink, #92400e);
 }
 .draft-validation h2,
 .draft-validation p {
@@ -226,9 +231,224 @@
 }
 .draft-validation h2 {
   color: var(--ink-primary);
-  font-size: 1rem;
+  font-size: 0.9375rem;
 }
 .draft-validation p {
   color: var(--ink-secondary);
   font-size: 0.875rem;
+}
+
+/* Schedule Generation: compact card header, single-row metric strip, aligned footer disclosures. */
+.gen-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.gen-card__period {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 240px;
+  max-width: 360px;
+  min-width: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+.gen-card__period select {
+  width: 100%;
+  min-width: 0;
+}
+.gen-card__badge {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-h);
+}
+.gen-metric-strip,
+.draft-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.gen-metric-strip strong,
+.draft-summary-strip strong {
+  color: var(--ink-primary);
+  font-weight: 650;
+}
+.gen-metric-strip__sep,
+.draft-summary-strip__sep {
+  color: var(--ink-muted);
+}
+.draft-summary-strip__ok strong {
+  color: var(--status-success-ink);
+}
+.draft-summary-strip__danger,
+.draft-summary-strip__danger strong {
+  color: var(--status-danger-ink, #b91c1c);
+}
+.gen-card__cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.gen-card__cta .button {
+  width: auto;
+}
+.gen-card__blocked-note {
+  margin: 0;
+  color: var(--status-warning-ink, #92400e);
+  font-size: 0.8125rem;
+}
+.gen-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 24px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+.gen-card__footer > details {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.gen-card__footer > details > summary {
+  min-height: 36px;
+  padding-block: 4px;
+  font-size: 0.8125rem;
+  color: var(--ink-secondary);
+}
+
+/* Validation & History: visible provenance card with collapsed technical references. */
+.draft-provenance {
+  display: grid;
+  gap: 12px;
+}
+.draft-provenance h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.draft-provenance__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px 16px;
+  margin: 0;
+}
+.draft-provenance__grid > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.draft-provenance__grid dt {
+  color: var(--ink-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.draft-provenance__grid dd {
+  margin: 0;
+  color: var(--ink-primary);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* Published Timetables: compact header period selector, unified Row 1 date controls, compact .ics menu. */
+.header-period-select {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 240px;
+}
+.header-period-select select {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-h);
+}
+.published-date-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.published-date-controls .button {
+  width: auto;
+  min-height: 42px;
+}
+.published-date-picker {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  min-width: 0;
+}
+.published-date-picker input[type='date'] {
+  min-height: 42px;
+  width: auto;
+  max-width: 152px;
+}
+.export-ics-menu {
+  position: relative;
+  display: inline-flex;
+}
+.export-ics-menu .button {
+  width: auto;
+  white-space: nowrap;
+}
+.export-ics-menu__list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 184px;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-primary);
+  box-shadow: var(--shadow-elevated);
+}
+.export-ics-menu__list button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.export-ics-menu__list button:hover,
+.export-ics-menu__list button:focus-visible {
+  background: var(--surface-subtle);
+}
+@media (max-width: 640px) {
+  .header-period-select {
+    max-width: none;
+    width: 100%;
+  }
+  .published-date-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .published-date-picker {
+    flex: 1 1 130px;
+  }
+  .published-date-picker input[type='date'] {
+    width: 100%;
+    max-width: none;
+  }
 }

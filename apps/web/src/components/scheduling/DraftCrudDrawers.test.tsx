@@ -365,8 +365,9 @@ describe('PR 2 Manual Draft CRUD', () => {
     fireEvent.click(addDialog.getByRole('button', { name: 'Add session' }));
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /2\/2 offerings scheduled/i })).toBeInTheDocument(),
+      expect(screen.queryByRole('button', { name: /unscheduled/i })).not.toBeInTheDocument(),
     );
+    expect(screen.getByLabelText('Draft summary')).toHaveTextContent('2/2 offerings');
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /Save validated revision/i })).toBeEnabled(),
     );

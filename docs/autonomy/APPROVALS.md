@@ -693,3 +693,38 @@ Approved PR 2 scope (local code, tests, docs, and local commit on `feat/admin-ma
   guard on both Saved Drafts and freshly generated schedules.
 - Guardrails: zero database migrations, main entry strictly `< 98,000 B`, NFR-06 intact, untracked/modified
   manuscript/defense files and `.env.local` never modified/staged/committed; no push, PR creation, or live service contact.
+
+## 13 December 2026 — Admin Scheduling UI Cleanup & Cognitive-Load Reduction
+
+Owner instruction in this session, quoted: "Branch `feat/admin-scheduling-ui-cleanup` off `origin/main` (`bd35f18`).
+Record scope in `docs/autonomy/APPROVALS.md` first, implement this frontend-only UI polish, verify all gates, and
+**stop after committing locally** so I can review before pushing."
+
+Approved scope (frontend-only local code, CSS, tests, docs, and one local commit on `feat/admin-scheduling-ui-cleanup`;
+zero backend schema, migration, or API contract changes):
+- Shared Shell CSS fixes (strictly CSS, zero eager JS imports/helpers added to `main.tsx`, `AppShell.tsx`,
+  `RouteGuard.tsx`, or `route-chunks.ts`): bottom scroll padding on sidebar nav list so bottom links (`Communication` /
+  `System`) never clip behind the sticky `University account` footer card, and single-baseline horizontal breadcrumb
+  alignment (`align-items: center`).
+- Schedule Generation (`/admin/ai-scheduling`): compact header with `Manage academic setup` beside `Saved Drafts`,
+  remove `Stage 5 · Guided stages` and orphaned `About generation` button, stepper directly under header followed by
+  Readiness & Generate card with period selector + green ready badge in card header, single-row metric strip, aligned
+  `Scope & suitability` + `Advanced setup` footer actions, and demote `Gemini AI Schedule Intelligence` below the
+  Readiness & Generate card as a slim single-row banner when a saved draft exists.
+- Saved Drafts (`/admin/schedule-manager/drafts/:id`): remove duplicate `Back to Saved Drafts` link, replace 4 tall KPI
+  cards with a slim inline summary strip using clean hours instead of raw minutes, collapse Timetable tab controls to 2
+  clean rows, hide 100%-complete yellow offerings pill and redundant coverage copy; streamline Gemini Insights tab
+  (inline `Room use` & `Faculty load`, concise header, slim single-line zero-conflicts bar, bordered `Find a class to
+  move` card); clean 2-column Publish & Exceptions tab (hide boilerplate and disabled publish buttons on already-published
+  drafts, replace raw Firebase UID with human-readable label); Validation & History tab green `✓` badge when conflicts = 0,
+  concise constraint text, and visible provenance/lineage.
+- Published Timetables (`/admin/calendar`): move Academic period dropdown into header row (remove floating `University
+  timetable` label), collapse controls into 2 clean rows (Row 1: date nav + Smart Search/Filters; Row 2: view toggle +
+  compact room-type legend + `.ics` export + Print), preserving `@media print` (`published-print.css`) multi-page table
+  with active filter headers.
+- Shared Timetable Card cleanup (`WeekGrid.tsx` & `time-format.ts`): compact meridiem time-range formatter
+  (`7:00–10:00 AM`, `11:00 AM–2:00 PM`) to eliminate AM/PM clipping, clean room code without truncated building noise, and
+  unified card styling across Published Timetables and Saved Drafts/Generated Schedules.
+- Guardrails: preserve all PR #19 and PR #20 behavior, main entry `index-*.js` strictly `< 98,000 B`, NFR-06 intact
+  (zero schedule/draft PII in `localStorage` or Service Worker Cache Storage), untracked/modified manuscript/defense
+  files and `.env.local` never modified/staged/committed; no push, PR creation, deployment, or live service contact.

@@ -1,5 +1,86 @@
 # ClassSync — autonomy status ledger
 
+## 13 December 2026 — Admin Scheduling UI Cleanup & Cognitive-Load Reduction
+
+Branch `feat/admin-scheduling-ui-cleanup` off `origin/main` (`bd35f18`), local commit only (no push, PR,
+deploy, or Neon/Firebase/Render/Gemini contact; **frontend-only / zero DB migrations**). Approval:
+`APPROVALS.md` 13 December 2026 Admin Scheduling UI Cleanup entry. Untracked/modified manuscript/defense
+files and `.env.local` untouched and unstaged.
+
+**Delivered.**
+- **Shared Shell CSS fixes (`apps/web/src/components/layout/app-shell.css`, zero eager JS edits):**
+  - Added `64px` bottom padding and `scroll-padding-bottom` to `.sidebar-navigation` (with opaque
+    positioned `.sidebar-user`) so bottom navigation items (`Communication` / `System`) never clip behind
+    the sticky `University account` footer card.
+  - Aligned `.breadcrumbs ol`, `.breadcrumbs li`, `/` separators, links, and `aria-current="page"` spans
+    on a single horizontal baseline (`align-items: center`) while preserving last-item ellipsis truncation.
+- **Schedule Generation (`apps/web/src/pages/AcademicGenerationPage.tsx`, `scheduling.css`):**
+  - Compact header (`Deterministic CP-SAT solver · Zero hard conflicts (H1–H15)`) with `Manage academic
+    setup` beside `Saved Drafts`; removed `Stage 5 · Guided stages` and orphaned `About generation`.
+  - Placed the 5-step stepper directly under the header, followed by the Readiness & Generate card with
+    `Academic period` + status badge in the header, single-row metric strip (`Sections · Offerings ·
+    Teachers · Rooms`), primary CTA, and side-by-side `Scope & suitability` + `Advanced setup` footer.
+  - Demoted `Gemini AI Schedule Intelligence` below generation as a slim single-row banner only when a
+    saved draft exists (`Latest draft ready · Run Gemini AI Campus Analysis →`).
+- **Saved Drafts (`SchedulingDraftPages.tsx`, `SchedulingTimetable.tsx`, `DraftCrudDrawers.tsx`,
+  `ScheduleFilterBar.tsx`, `DraftAiReview.tsx`, `AiSpotlight.tsx`, `PublicationPanel.tsx`, `Tabs.tsx`):**
+  - Removed duplicate `Back to Saved Drafts` link; replaced 4 tall KPI cards with a slim inline summary
+    strip using clean hours (`247/247 offerings · 252 sessions · 726 hrs · 0 conflicts`).
+  - Collapsed Timetable controls from 4 rows into 2 clean rows: Row 1 (`Search + Filters + optional amber
+    unscheduled pill + Add session + Select`, hiding the yellow pill at 100% scheduled and removing verbose
+    coverage copy) and Row 2 (`Week grid | Agenda list`, room-type legend, and `filtered / total` count).
+  - Streamlined Gemini Insights: inline `Room use` & `Faculty load` (removed duplicate `Sessions` /
+    `Hard conflicts` KPI cards), concise `AiSpotlight` header, slim single-line green zero-conflicts bar
+    above a balanced 3-card grid (`Room Utilization Balance`, `Faculty Workload Insights`, `Section Idle
+    Time`), defensive `analysis.findings ?? []` guard, and bordered `Find a class to move` card.
+  - Streamlined Publish & Exceptions into a 2-column layout without institutional boilerplate; hid
+    disabled `Revalidate` / `Publish` buttons when already published (showing normal-width `Prepare
+    revised version` CTA); replaced raw Firebase UIDs in audit history with human-readable labels
+    (`Administrator` / display name / email).
+  - Updated Validation & History tab badge to green `✓` when conflicts = 0 (red count only when > 0),
+    simplified pass copy to `"All H1–H15 constraints passed"`, and surfaced a readable Draft provenance
+    & lineage card with technical UUIDs/SHA-256 kept in collapsed details.
+- **Published Timetables (`RoleScheduleWorkspace.tsx`, `PublishedTimetable.tsx`, `scheduling.css`):**
+  - Moved `Academic period` into the header row alongside `Add late student`, `Review drafts`, and
+    `Generate timetable` (removing the floating `University timetable` bar in institutional campus mode).
+  - Collapsed 5 control bars to 2 rows: Row 1 (date nav + date input + Smart Search + Filters) and Row 2
+    (`Week grid | Agenda list` + compact legend + compact `Export .ics` menu + `Print`, preserving
+    Teacher `Export .ics (week)` and `@media print` multi-page table sync).
+- **Shared Timetable Cards (`time-format.ts`, `scheduling-labels.ts`, `WeekGrid.tsx`, `week-grid.css`):**
+  - Added `formatCompactTimeRange12h` and compact same-meridiem formatting in `WeekGrid` (`7:00–10:00 AM`,
+    `11:00 AM–2:00 PM`) with table width/column tuning so AM/PM never clips; stripped truncated building
+    noise from draft room chips (`PRRC 304`) for unified card presentation across Drafts and Published views.
+
+**Test expectations updated by intent & new coverage.**
+- Updated assertions for compact time strings (`WeekGrid.phase-e.test.tsx`), hidden 100%-scheduled pill
+  (`DraftCrudDrawers.test.tsx`), green `✓` tab badge (`SchedulingDraftPages.test.tsx`), removed duplicate
+  `Sessions` KPI (`DraftAiReview.phase-f3.test.tsx`), and removed validator boilerplate + zero-conflict
+  status bar (`PhaseG3.test.tsx`).
+- Added unit tests for `formatCompactTimeRange12h` (`time-format.test.ts`) and published-state action
+  hiding + raw Firebase UID redaction (`PublicationPanel.phase-f3.test.tsx`).
+
+**Evidence (Windows).**
+- `npm run lint` (`eslint . --max-warnings=0`), `npm run typecheck` (`tsc --noEmit`), `npm run build`: PASS.
+- Bundle budget: `node scripts/check_bundle_budget.mjs apps/web/dist 97999` → **PASS**,
+  `Main entry /assets/index-CZTbnGjD.js: 97636 bytes raw` (within `< 98,000 B` budget; zero changes to
+  `main.tsx`, `AppShell.tsx`, `RouteGuard.tsx`, or `route-chunks.ts`).
+- `npm run test:web`: **161/161 test files passed, 1,701/1,701 tests passed** (0 failures, 0 skipped).
+- Headless Chrome (real Chrome CDP via isolated Vite harness mounting institutional `AppShell` and real
+  pages/CSS; temporary harness files deleted): **PASS** across `1440×900`, `1024×768`, `768×1024`,
+  `390×844`, `360×800`, and `200%` zoom (`720×450 @ 2x`) plus `@media print` — `0 px` horizontal overflow
+  across Schedule Generation, Saved Drafts (all 4 tabs, including fixing a `20 px` `360 px` overflow
+  caught on Validation & History), and Published Timetables; sidebar bottom items clear of footer card;
+  breadcrumbs on one horizontal baseline; full `7:00–10:00 AM` and `11:00 AM–2:00 PM` cards with zero
+  truncation; `@media print` table renders 3 rows while hiding `.sidebar`, `.schedule-filter-bar`, and
+  `.week-view`; 0 console errors; `localStorage` schedule/draft PII keys = 0 (NFR-06).
+
+**Open.** Manual screen-reader check, Linux GitHub Actions CI run, and live signed-in review remain
+pending PR push/review.
+
+**Rollback.** Revert the single commit on `feat/admin-scheduling-ui-cleanup`. Zero backend/schema changes.
+
+---
+
 ## 13 December 2026 — Panel Revisions PR 2: Manual Draft / Generated Schedule CRUD
 
 Branch `feat/admin-manual-draft-crud` off `origin/main` (`2d60d15`), local commit only (no push, PR,

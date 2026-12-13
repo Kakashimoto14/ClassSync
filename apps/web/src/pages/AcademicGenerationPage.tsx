@@ -35,10 +35,10 @@ import {
 } from '../components/scheduling/DraftCrudDrawers';
 import { useDraftWorkingCopy } from '../lib/draft-availability';
 import { draftPath } from '../lib/scheduling-labels';
+import { ArrowRight } from 'lucide-react';
 import { ClassSyncSkeleton } from '../components/loading/ClassSyncLoading';
 import { InlineError } from '../components/ui/InlineError';
 import { PageHeader } from '../components/layout/PageHeader';
-import { MetaDetails } from '../components/layout/MetaDetails';
 import './scheduling.css';
 import { draftsQuery, fetchPeriods, periodsKey, selectablePeriods } from '../lib/admin-queries';
 import { AiSpotlight } from './AiSpotlight';
@@ -56,12 +56,6 @@ export function SchedulingSourcePage() {
       ) : (
         <AcademicGenerationPage />
       )}
-      <MetaDetails summary="About generation">
-        <p>
-          OR-Tools builds the timetable and an independent validator checks it. Gemini can review a
-          saved draft; it never changes one on its own.
-        </p>
-      </MetaDetails>
     </div>
   );
 }
@@ -72,7 +66,15 @@ function fixPath(issue: AcademicReadiness['issues'][number], period: string) {
     ? `${to}&record=${encodeURIComponent(issue.record_id)}`
     : to;
 }
-export function ReadinessSummary({ checked }: { checked: AcademicReadiness }) {
+export function ReadinessSummary({
+  checked,
+  hideHeader = false,
+  hideNotes = false,
+}: {
+  checked: AcademicReadiness;
+  hideHeader?: boolean;
+  hideNotes?: boolean;
+}) {
   const blocking = checked.issues.filter((i) => i.severity === 'blocking');
   const warnings = checked.issues.filter((i) => i.severity !== 'blocking');
   const groups = [
@@ -144,31 +146,42 @@ export function ReadinessSummary({ checked }: { checked: AcademicReadiness }) {
       return { ...g, items };
     })
     .filter((g) => g.items.length);
+  const teacherCount =
+    checked.assigned_faculty ?? checked.inputs?.teachers?.length ?? checked.faculty;
   return (
     <section className="ux-readiness" aria-label="Academic readiness">
-      <div className="ux-section-heading">
-        <h2>Readiness</h2>
-        <StatusBadge tone={checked.ready ? 'success' : 'warning'}>
-          {checked.ready
-            ? 'Ready for generation'
-            : `${blocking.length} blocking ${blocking.length === 1 ? 'issue' : 'issues'}`}
-        </StatusBadge>
-      </div>
-      <div className="ux-scope-stats">
+      {!hideHeader && (
+        <div className="ux-section-heading">
+          <h2>Readiness</h2>
+          <StatusBadge tone={checked.ready ? 'success' : 'warning'}>
+            {checked.ready
+              ? 'Ready for generation'
+              : `${blocking.length} blocking ${blocking.length === 1 ? 'issue' : 'issues'}`}
+          </StatusBadge>
+        </div>
+      )}
+      <div className="gen-metric-strip" aria-label="Period scope">
         <span>
-          <strong>{checked.sections}</strong>Sections
+          <strong data-numeric>{checked.sections}</strong> Sections
+        </span>
+        <span aria-hidden="true" className="gen-metric-strip__sep">
+          ·
         </span>
         <span>
-          <strong>{checked.offerings}</strong>Subject offerings
+          <strong data-numeric>{checked.offerings}</strong> Offerings
+        </span>
+        <span aria-hidden="true" className="gen-metric-strip__sep">
+          ·
         </span>
         <span>
-          <strong>
-            {checked.assigned_faculty ?? checked.inputs?.teachers?.length ?? checked.faculty}
-          </strong>
-          {checked.assigned_faculty != null || checked.inputs ? 'Teachers' : 'Faculty catalog'}
+          <strong data-numeric>{teacherCount}</strong>{' '}
+          {checked.assigned_faculty != null || checked.inputs ? 'Teachers' : 'Faculty'}
+        </span>
+        <span aria-hidden="true" className="gen-metric-strip__sep">
+          ·
         </span>
         <span>
-          <strong>{checked.eligible_resources}</strong>Classroom candidates
+          <strong data-numeric>{checked.eligible_resources}</strong> Rooms
         </span>
       </div>
       {blocking.length > 0 && (
@@ -215,11 +228,9 @@ export function ReadinessSummary({ checked }: { checked: AcademicReadiness }) {
           ))}
         </section>
       )}
-      {(warnings.length > 0 || checked.ready) && (
+      {!hideNotes && (warnings.length > 0 || checked.ready) && (
         <details className="readiness-notes">
-          <summary>
-            {warnings.length ? `${warnings.length} data notes` : 'Scope and suitability details'}
-          </summary>
+          <summary>{warnings.length ? `${warnings.length} data notes` : 'Scope & suitability'}</summary>
           <p>
             Classroom candidates are checked against each offering's requirements. Their count does
             not confirm suitability. The solver determines feasibility; generation does not publish.
@@ -339,52 +350,38 @@ function AcademicGenerationPage() {
   // Publishing happens on the saved draft, so it is the active step once a save is confirmed.
   const afterGeneration = saveStatus === 'saved' ? 4 : saveStatus === 'saving' ? 3 : 2;
   const step = success ? afterGeneration : period ? 1 : 0;
+  const blockingCount = checked ? checked.issues.filter((i) => i.severity === 'blocking').length : 0;
+  const warnings = checked ? checked.issues.filter((i) => i.severity !== 'blocking') : [];
+  const totalAllocatedMin = result ? result.coverage.reduce((n, c) => n + c.allocated_minutes, 0) : 0;
+  const totalRequiredMin = result ? result.coverage.reduce((n, c) => n + c.required_minutes, 0) : 0;
+  const formatHours = (mins: number) => {
+    const h = mins / 60;
+    return Number.isInteger(h) ? `${h} hrs` : `${h.toFixed(1)} hrs`;
+  };
   return (
     <div className="ux-generation-flow scheduling-page" aria-busy={busy}>
-      <Link
-        className="page-header__back"
-        to={`/admin/academic${period ? `?period=${encodeURIComponent(period)}` : ''}#stage-5`}
-      >
-        Stage 5 · Guided stages
-      </Link>
       <PageHeader
         title="Generate a weekly timetable"
         meta={
           <span>
-            {checked?.inputs?.synthetic
-              ? 'Sample data'
-              : appMode === 'institutional'
-                ? 'Institutional academic records'
-                : 'Local academic records'}
+            Deterministic CP-SAT solver · Zero hard conflicts (H1–H15)
+            {checked?.inputs?.synthetic ? ' · Sample data' : ''}
           </span>
         }
         actions={
-          <Link className="button button--secondary" to="/admin/schedule-manager/drafts?source=academic">
-            Saved Drafts
-          </Link>
+          <>
+            <Link
+              className="button button--secondary"
+              to={`/admin/academic${period ? '?period=' + encodeURIComponent(period) : ''}`}
+            >
+              Manage academic setup
+            </Link>
+            <Link className="button button--secondary" to="/admin/schedule-manager/drafts?source=academic">
+              Saved Drafts
+            </Link>
+          </>
         }
       />
-      <section className="ai-review" aria-labelledby="ai-spotlight-heading">
-        <AiSpotlight
-          headingId="ai-spotlight-heading"
-          summary={
-            latest
-              ? 'Your latest saved draft for this period is ready for Gemini analysis and validated fixes.'
-              : 'Generate and save a draft, then Gemini analyzes the campus week and suggests validated fixes.'
-          }
-          action={
-            latest && (
-              <Link
-                className="button button--secondary"
-                to={`/admin/schedule-manager/drafts/${encodeURIComponent(latest.id)}?source=academic#ai-review`}
-                state={{ runAi: true }}
-              >
-                Run Gemini AI Campus Analysis
-              </Link>
-            )
-          }
-        />
-      </section>
       <ol className="ux-steps" aria-label="Scheduling steps">
         {['Select period', 'Generate', 'Review', 'Save draft', 'Publish'].map((name, index) => (
           <li
@@ -397,29 +394,43 @@ function AcademicGenerationPage() {
         ))}
       </ol>
       <section className="workspace-card ux-generation-setup">
-        <label>
-          Academic period
-          <select
-            value={period}
-            disabled={busy}
-            onChange={(e) => {
-              setPeriod(e.target.value);
-              setResult(null);
-              setSaveStatus('idle');
-              setError('');
-              const next = new URLSearchParams(search);
-              next.set('period', e.target.value);
-              setSearch(next);
-            }}
-          >
-            <option value="">Choose a period</option>
-            {periods.map((p) => (
-              <option key={p.id} value={p.id}>
-                {periodLabel(p)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="gen-card__header">
+          <label className="gen-card__period">
+            Academic period
+            <select
+              value={period}
+              disabled={busy}
+              onChange={(e) => {
+                setPeriod(e.target.value);
+                setResult(null);
+                setSaveStatus('idle');
+                setError('');
+                const next = new URLSearchParams(search);
+                next.set('period', e.target.value);
+                setSearch(next);
+              }}
+            >
+              <option value="">Choose a period</option>
+              {periods.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {periodLabel(p)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="gen-card__badge">
+            {period && !checked && !readinessError && (
+              <StatusBadge tone="neutral">Checking…</StatusBadge>
+            )}
+            {checked && (
+              <StatusBadge tone={checked.ready ? 'success' : 'warning'}>
+                {checked.ready
+                  ? 'Ready for generation'
+                  : `${blockingCount} blocking ${blockingCount === 1 ? 'issue' : 'issues'}`}
+              </StatusBadge>
+            )}
+          </div>
+        </div>
         {loading && <ClassSyncSkeleton layout="kpis" label="Loading academic periods" />}
         {!loading && !periods.length && !error && (
           <section className="generation-empty-state">
@@ -439,10 +450,6 @@ function AcademicGenerationPage() {
             aria-label="Academic readiness"
             aria-busy="true"
           >
-            <div className="ux-section-heading">
-              <h2>Readiness</h2>
-              <StatusBadge tone="neutral">Checking…</StatusBadge>
-            </div>
             <p role="status">Checking sections, offerings, faculty and classrooms for this period…</p>
             <ClassSyncSkeleton layout="kpis" label="Checking readiness" />
           </section>
@@ -456,21 +463,17 @@ function AcademicGenerationPage() {
             />
           </div>
         )}
-        {checked && <ReadinessSummary checked={checked} />}
-        <Button
-          variant={result ? 'secondary' : 'primary'}
-          loading={busy}
-          disabled={!checked?.ready || busy}
-          onClick={generate}
-        >
-          {busy ? 'Generating weekly schedule…' : 'Generate Weekly Schedule'}
-        </Button>
-        {checked && !checked.ready && (
-          <div className="readiness-resolve">
-            <p>
-              {checked.issues.filter((i) => i.severity === 'blocking').length} blocking issues must
-              be resolved before generation.
-            </p>
+        {checked && <ReadinessSummary checked={checked} hideHeader hideNotes />}
+        <div className="gen-card__cta">
+          <Button
+            variant={result ? 'secondary' : 'primary'}
+            loading={busy}
+            disabled={!checked?.ready || busy}
+            onClick={generate}
+          >
+            {busy ? 'Generating weekly schedule…' : 'Generate Weekly Schedule'}
+          </Button>
+          {checked && !checked.ready && (
             <Button
               variant="secondary"
               onClick={() => {
@@ -480,7 +483,13 @@ function AcademicGenerationPage() {
             >
               Resolve Requirements
             </Button>
-          </div>
+          )}
+        </div>
+        {checked && !checked.ready && (
+          <p className="gen-card__blocked-note">
+            {blockingCount} blocking {blockingCount === 1 ? 'issue' : 'issues'} must be resolved
+            before generation.
+          </p>
         )}
         {busy && (
           <p role="status">
@@ -488,33 +497,52 @@ function AcademicGenerationPage() {
             returns a validated result.
           </p>
         )}
-        <details>
-          <summary>Advanced setup and data</summary>
-          <div className="draft-actions">
-            <Link
-              className="button button--secondary"
-              to={`/admin/academic${period ? '?period=' + encodeURIComponent(period) : ''}`}
-            >
-              Manage Academic Data
-            </Link>
-            <Link
-              className="button button--secondary"
-              to={'/admin/scheduling-constraints?period=' + encodeURIComponent(period)}
-            >
-              Teaching windows and solver objectives
-            </Link>
-            <Button
-              variant="secondary"
-              disabled={busy}
-              onClick={() => {
-                setError('');
-                setRetry((n) => n + 1);
-              }}
-            >
-              Recheck readiness
-            </Button>
-          </div>
-        </details>
+        <div className="gen-card__footer">
+          {checked && (warnings.length > 0 || checked.ready) && (
+            <details className="readiness-notes">
+              <summary>{warnings.length ? `${warnings.length} data notes` : 'Scope & suitability'}</summary>
+              <p>
+                Classroom candidates are checked against each offering's requirements. Their count
+                does not confirm suitability. The solver determines feasibility; generation does not
+                publish.
+              </p>
+              {warnings.length > 0 && (
+                <ul>
+                  {warnings.map((i, n) => (
+                    <li key={n}>{i.message}</li>
+                  ))}
+                </ul>
+              )}
+            </details>
+          )}
+          <details className="gen-card__advanced">
+            <summary>Advanced setup</summary>
+            <div className="draft-actions">
+              <Link
+                className="button button--secondary"
+                to={`/admin/academic${period ? '?period=' + encodeURIComponent(period) : ''}`}
+              >
+                Manage Academic Data
+              </Link>
+              <Link
+                className="button button--secondary"
+                to={'/admin/scheduling-constraints?period=' + encodeURIComponent(period)}
+              >
+                Teaching windows and solver objectives
+              </Link>
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() => {
+                  setError('');
+                  setRetry((n) => n + 1);
+                }}
+              >
+                Recheck readiness
+              </Button>
+            </div>
+          </details>
+        </div>
       </section>
       {error && (
         <InlineError
@@ -529,42 +557,68 @@ function AcademicGenerationPage() {
           }}
         />
       )}
-      {!result && periods.length > 0 && (
-        <Link className="button button--secondary" to="/admin/academic">
-          Manage academic setup
-        </Link>
+      {latest && (
+        <section className="ai-review" aria-labelledby="ai-spotlight-heading">
+          <AiSpotlight
+            compact
+            headingId="ai-spotlight-heading"
+            summary="Latest draft ready"
+            action={
+              <Link
+                className="button button--secondary"
+                to={`/admin/schedule-manager/drafts/${encodeURIComponent(latest.id)}?source=academic#ai-review`}
+                state={{ runAi: true }}
+              >
+                Run Gemini AI Campus Analysis
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            }
+          />
+        </section>
       )}
       {result && (
         <section className="scheduler-result">
-          <h2 ref={heading} tabIndex={-1}>
-            Review generated timetable
-          </h2>
-          <StatusBadge tone={success ? 'success' : 'warning'}>
-            {result.solver_status === 'infeasible'
-              ? 'Infeasible — no solution satisfies these constraints'
-              : result.solver_status === 'unknown'
-                ? 'Unknown — no validated solution returned'
-                : result.solver_status}
-          </StatusBadge>
-          <div className="ux-scope-stats">
+          <div className="ux-section-heading">
+            <h2 ref={heading} tabIndex={-1}>
+              Review generated timetable
+            </h2>
+            <StatusBadge tone={success ? 'success' : 'warning'}>
+              {result.solver_status === 'infeasible'
+                ? 'Infeasible — no solution satisfies these constraints'
+                : result.solver_status === 'unknown'
+                  ? 'Unknown — no validated solution returned'
+                  : result.solver_status}
+            </StatusBadge>
+          </div>
+          <div className="gen-metric-strip" aria-label="Generated schedule summary">
             <span>
-              <strong>
+              <strong data-numeric>
                 {result.total_offerings_scheduled}/{result.total_offerings_requested}
+              </strong>{' '}
+              offerings
+            </span>
+            <span aria-hidden="true" className="gen-metric-strip__sep">
+              ·
+            </span>
+            <span>
+              <strong data-numeric>{result.assignments.length}</strong> sessions
+            </span>
+            <span aria-hidden="true" className="gen-metric-strip__sep">
+              ·
+            </span>
+            <span>
+              <strong data-numeric>
+                {totalAllocatedMin === totalRequiredMin
+                  ? formatHours(totalAllocatedMin)
+                  : `${formatHours(totalAllocatedMin)}/${formatHours(totalRequiredMin)}`}
               </strong>
-              offerings covered
+            </span>
+            <span aria-hidden="true" className="gen-metric-strip__sep">
+              ·
             </span>
             <span>
-              <strong>{result.assignments.length}</strong>sessions
-            </span>
-            <span>
-              <strong>
-                {result.coverage.reduce((n, c) => n + c.allocated_minutes, 0)}/
-                {result.coverage.reduce((n, c) => n + c.required_minutes, 0)}
-              </strong>
-              assigned / required min
-            </span>
-            <span>
-              <strong>{result.hard_conflict_count ?? 'Not validated'}</strong>hard conflicts
+              <strong data-numeric>{result.hard_conflict_count ?? 'Not validated'}</strong>{' '}
+              {result.hard_conflict_count === 1 ? 'conflict' : 'conflicts'}
             </span>
           </div>
           {!success && (

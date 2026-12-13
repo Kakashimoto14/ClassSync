@@ -60,18 +60,31 @@
 .breadcrumbs ol {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 2px 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+.breadcrumbs li {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+}
 .breadcrumbs li + li::before {
   content: '/';
   margin-right: 8px;
   color: var(--ink-muted);
+  line-height: 1;
 }
 .breadcrumbs a {
   color: var(--ink-secondary);
+}
+.breadcrumbs li > span {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-h);
+  line-height: 1.25;
 }
 .breadcrumbs [aria-current='page'] {
   color: var(--ink-primary);
@@ -414,18 +427,22 @@
   }
   .sidebar-navigation {
     min-height: 0;
-    padding: 2px 3px 12px;
+    padding: 2px 3px 64px;
+    scroll-padding-bottom: 64px;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: var(--border-strong) transparent;
   }
   .sidebar-user {
+    position: relative;
+    z-index: 1;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 4px;
     padding-top: 8px;
+    background: var(--surface-primary);
     border-top: 1px solid var(--border-subtle);
   }
   .sidebar-profile {
@@ -675,6 +692,14 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .topbar .breadcrumbs li:last-child > span {
+    display: block;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .topbar-actions {
     flex: 0 0 auto;

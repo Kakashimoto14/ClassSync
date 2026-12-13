@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { FilterX, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { DialogSurface } from '../ui/DialogSurface';
@@ -70,6 +70,9 @@ export function ScheduleFilterBar({
   showInstitute = true,
   resultNoun = 'classes',
   resultContext,
+  showCount = true,
+  leading,
+  actions,
 }: {
   sessions: readonly FilterableSession[];
   catalog: ScheduleFilterCatalog;
@@ -83,6 +86,12 @@ export function ScheduleFilterBar({
   resultNoun?: string;
   /** Optional suffix appended to the status line (e.g. coverage notice on drafts). */
   resultContext?: string;
+  /** Set false to omit the verbose "Showing X of Y..." sentence when the caller displays a compact counter. */
+  showCount?: boolean;
+  /** Optional controls placed to the left of the search bar on the same row (e.g. date nav). */
+  leading?: ReactNode;
+  /** Optional controls placed to the right of the Filters button on the same row (e.g. Add/Select). */
+  actions?: ReactNode;
 }) {
   const baseId = useId();
   const listboxId = `${baseId}-listbox`;
@@ -496,13 +505,14 @@ export function ScheduleFilterBar({
   const activeItem = activeIndex >= 0 ? flatItems[activeIndex] : undefined;
   const activeOptionDomId = activeItem ? `${baseId}-opt-${activeItem.id}` : undefined;
   const statusSummary =
-    activeCount > 0 || resultContext
+    showCount && (activeCount > 0 || resultContext)
       ? `Showing ${filteredCount} of ${totalCount} ${resultNoun}.${resultContext ? ` ${resultContext}` : ''}`
       : undefined;
 
   return (
     <div className="schedule-filter-bar" role="search" aria-label="Filter schedule">
       <div className="sfb-row">
+        {leading && <div className="sfb-leading">{leading}</div>}
         <div className="sfb-search" ref={searchRef}>
           <div className="sfb-search__box">
             <Search size={16} className="sfb-search__icon" aria-hidden="true" />
@@ -646,6 +656,7 @@ export function ScheduleFilterBar({
             </div>
           )}
         </div>
+        {actions && <div className="sfb-actions">{actions}</div>}
       </div>
 
       {popoverOpen && narrow && (

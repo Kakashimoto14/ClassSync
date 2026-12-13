@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../components/ui/Button';
 import { InlineError } from '../components/ui/InlineError';
+import { StatusBadge } from '../components/ui/StatusBadge';
 import { timetableRequest } from '../lib/publication-api';
 import { env } from '../lib/env';
 import { appMode, liveFetch } from '../config/runtime-config';
@@ -35,6 +36,17 @@ const recorded = (value: string) => {
         timeZone: 'Asia/Manila',
       }).format(parsed);
 };
+
+/** Never expose raw Firebase UIDs or technical identifiers in audit rows. */
+function formatAuditActor(actor: string | null | undefined): string {
+  const trimmed = actor?.trim() ?? '';
+  if (!trimmed) return 'Administrator';
+  if (trimmed.includes('@') || trimmed.includes(' ')) return trimmed;
+  if (/^(administrator|system)$/i.test(trimmed)) {
+    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+  }
+  return 'Administrator';
+}
 
 export function PublicationPanel({
   draft,
@@ -270,6 +282,17 @@ function PublicationContent({
       setBusy(false);
     }
   }
+  const stateTone =
+    state === 'published'
+      ? ('success' as const)
+      : state === 'validation-failed' || state === 'publication-unconfirmed' || state === 'review-unavailable'
+        ? ('warning' as const)
+        : state === 'ready-for-review'
+          ? ('info' as const)
+          : ('neutral' as const);
+  const stateLabel = state.replaceAll('-', ' ');
+  const formattedState = stateLabel.charAt(0).toUpperCase() + stateLabel.slice(1);
+
   return (
     <section
       id="publication"
@@ -279,82 +302,32 @@ function PublicationContent({
       aria-labelledby="publication-heading"
       aria-busy={busy}
     >
-      <h2 id="publication-heading">Review and publish</h2>
+      <div className="publication-panel__head">
+        <h2 id="publication-heading">Review and publish</h2>
+        <span role="status" className="publication-state-wrap">
+          <StatusBadge tone={stateTone}>{formattedState}</StatusBadge>
+        </span>
+      </div>
       {blockedReason && (
         <div className="draft-stale-banner" role="alert">
           <strong>Publication blocked</strong>
           <span>{blockedReason}</span>
         </div>
       )}
-      <p role="status" className="publication-state">
-        {state.replaceAll('-', ' ')}
-      </p>
       {classroomRequest && (
-        <p>
+        <p className="publication-request-note">
           Approved request: {classroomRequest.context.class.subject.code} ·{' '}
           {classroomRequest.context.class.date} · {classroomRequest.context.class.room.name} →{' '}
           {classroomRequest.context.proposed_room.name}. Revalidation checks this proposed change
           before publication.
         </p>
       )}
-      <p>
-        {appMode === 'institutional'
-          ? 'Publishing updates the official Student and Teacher timetables.'
-          : 'Publication requires a verified Administrator token. Selecting Administrator in the preview never grants this permission. Synthetic publication is restricted to the explicitly enabled local service.'}
-      </p>
-      {calendar && (
-        <div className="academic-field-grid">
-          {(['start', 'end'] as const).map((side) => (
-            <div key={side}>
-              <label>
-                {side === 'start' ? 'Effective start' : 'Effective end'}
-                <input
-                  type="date"
-                  value={String(calendar[`effective_${side}`])}
-                  disabled={busy || state === 'published'}
-                  aria-invalid={Boolean(problems[side])}
-                  aria-describedby={problems[side] ? `publication-${side}-error` : undefined}
-                  onChange={(e) => {
-                    setCalendar({ ...calendar, [`effective_${side}`]: e.target.value });
-                    reopen();
-                  }}
-                />
-              </label>
-              <FieldError id={`publication-${side}-error`}>{problems[side]}</FieldError>
-            </div>
-          ))}
-        </div>
-      )}
-      {source !== 'academic' && (
-        <p>Publication requires a draft generated from an effective-dated academic period.</p>
-      )}
-      {calendar && (
-        <OccurrenceExceptionEditor
-          draft={draft}
-          start={String(calendar.effective_start)}
-          exceptions={
-            (calendar.exceptions ?? []) as Parameters<
-              typeof OccurrenceExceptionEditor
-            >[0]['exceptions']
-          }
-          disabled={busy || state === 'published'}
-          onChange={(exceptions) => {
-            setCalendar({ ...calendar, exceptions });
-            reopen();
-          }}
-        />
-      )}
-      {state === 'published' && (
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setState('draft');
-            setKey(crypto.randomUUID());
-            setReport(null);
-          }}
-        >
-          Prepare revised version
-        </Button>
+      {appMode !== 'institutional' && (
+        <p>
+          Publication requires a verified Administrator token. Selecting Administrator in the
+          preview never grants this permission. Synthetic publication is restricted to the
+          explicitly enabled local service.
+        </p>
       )}
       {loadError && (
         <InlineError
@@ -364,75 +337,146 @@ function PublicationContent({
         />
       )}
       <FailureBanner failure={error} />
-      {(error as { title?: string } | null) && !stale && state === 'validation-failed' && (
-        <Button variant="secondary" disabled={busy} onClick={() => setAttempt((value) => value + 1)}>
-          Reload publication details
-        </Button>
-      )}
       {stale && <PublicationRecovery periodId={draft.period_id} title={draft.title} />}
-      {appMode === 'institutional' && (
-        <p>
-          <Link to="/admin/requests">Review Teacher classroom requests</Link>
-        </p>
-      )}
-      {report && (
-        <p>
-          Review impact: {report.sections} sections · {report.teachers} teachers · {report.rooms}{' '}
-          rooms · {report.occurrences} dated sessions.
-        </p>
-      )}
-      <div className="draft-actions">
-        <Button
-          variant="secondary"
-          disabled={!calendar || busy || state === 'published' || invalidDates || Boolean(blockedReason)}
-          onClick={() => void act(false)}
-        >
-          Revalidate for publication
-        </Button>
-        <Button
-          loading={busy}
-          disabled={state !== 'ready-for-review' || busy || confirming || Boolean(blockedReason)}
-          onClick={() => setConfirming(true)}
-        >
-          {busy ? 'Publishing…' : 'Publish reviewed timetable'}
-        </Button>
-      </div>
-      {confirming && calendar && (
-        <div className="publication-confirm" role="group" aria-label="Confirm publication">
-          <p>
-            Publish for {String(calendar.effective_start)} to {String(calendar.effective_end)}
-            {report ? ` · ${report.occurrences} dated sessions` : ''}? Students and Teachers see it
-            immediately.
-          </p>
+
+      <div className="publication-grid">
+        <div className="publication-primary">
+          {calendar && (
+            <div className="academic-field-grid">
+              {(['start', 'end'] as const).map((side) => (
+                <div key={side}>
+                  <label>
+                    {side === 'start' ? 'Effective start' : 'Effective end'}
+                    <input
+                      type="date"
+                      value={String(calendar[`effective_${side}`])}
+                      disabled={busy || state === 'published'}
+                      aria-invalid={Boolean(problems[side])}
+                      aria-describedby={problems[side] ? `publication-${side}-error` : undefined}
+                      onChange={(e) => {
+                        setCalendar({ ...calendar, [`effective_${side}`]: e.target.value });
+                        reopen();
+                      }}
+                    />
+                  </label>
+                  <FieldError id={`publication-${side}-error`}>{problems[side]}</FieldError>
+                </div>
+              ))}
+            </div>
+          )}
+          {source !== 'academic' && (
+            <p>Publication requires a draft generated from an effective-dated academic period.</p>
+          )}
+          {report && (
+            <p className="publication-impact">
+              Review impact: {report.sections} sections · {report.teachers} teachers · {report.rooms}{' '}
+              rooms · {report.occurrences} dated sessions.
+            </p>
+          )}
+          {(error as { title?: string } | null) && !stale && state === 'validation-failed' && (
+            <div className="draft-actions">
+              <Button
+                variant="secondary"
+                disabled={busy}
+                onClick={() => setAttempt((value) => value + 1)}
+              >
+                Reload publication details
+              </Button>
+            </div>
+          )}
           <div className="draft-actions">
-            <button
-              ref={confirmButton}
-              type="button"
-              className="button"
-              disabled={busy}
-              onClick={() => void act(true)}
-            >
-              Confirm and publish
-            </button>
-            <Button variant="secondary" onClick={() => setConfirming(false)}>
-              Cancel
-            </Button>
+            {state === 'published' ? (
+              <Button
+                onClick={() => {
+                  setState('draft');
+                  setKey(crypto.randomUUID());
+                  setReport(null);
+                }}
+              >
+                Prepare revised version
+              </Button>
+            ) : (
+              <>
+                <Button
+                  variant="secondary"
+                  disabled={!calendar || busy || invalidDates || Boolean(blockedReason)}
+                  onClick={() => void act(false)}
+                >
+                  Revalidate for publication
+                </Button>
+                <Button
+                  loading={busy}
+                  disabled={state !== 'ready-for-review' || busy || confirming || Boolean(blockedReason)}
+                  onClick={() => setConfirming(true)}
+                >
+                  {busy ? 'Publishing…' : 'Publish reviewed timetable'}
+                </Button>
+              </>
+            )}
           </div>
+          {confirming && calendar && (
+            <div className="publication-confirm" role="group" aria-label="Confirm publication">
+              <p>
+                Publish for {String(calendar.effective_start)} to {String(calendar.effective_end)}
+                {report ? ` · ${report.occurrences} dated sessions` : ''}? Students and Teachers see
+                it immediately.
+              </p>
+              <div className="draft-actions">
+                <button
+                  ref={confirmButton}
+                  type="button"
+                  className="button"
+                  disabled={busy}
+                  onClick={() => void act(true)}
+                >
+                  Confirm and publish
+                </button>
+                <Button variant="secondary" onClick={() => setConfirming(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
-      )}
-      {versions.length > 0 && (
-        <details open={state === 'published'}>
-          <summary>Publication history and audit</summary>
-          <ul>
-            {versions.map((v) => (
-              <li key={v.id}>
-                {v.status} · version {v.revision} ·{' '}
-                <time dateTime={v.created_at}>{recorded(v.created_at)}</time> · {v.actor}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+
+        <div className="publication-secondary">
+          {calendar && (
+            <OccurrenceExceptionEditor
+              draft={draft}
+              start={String(calendar.effective_start)}
+              exceptions={
+                (calendar.exceptions ?? []) as Parameters<
+                  typeof OccurrenceExceptionEditor
+                >[0]['exceptions']
+              }
+              disabled={busy || state === 'published'}
+              onChange={(exceptions) => {
+                setCalendar({ ...calendar, exceptions });
+                reopen();
+              }}
+            />
+          )}
+          {appMode === 'institutional' && (
+            <p className="publication-secondary__link">
+              <Link to="/admin/requests">Review Teacher classroom requests</Link>
+            </p>
+          )}
+          {versions.length > 0 && (
+            <details open={state === 'published'} className="publication-audit">
+              <summary>Publication history and audit</summary>
+              <ul>
+                {versions.map((v) => (
+                  <li key={v.id}>
+                    {v.status} · version {v.revision} ·{' '}
+                    <time dateTime={v.created_at}>{recorded(v.created_at)}</time> ·{' '}
+                    {formatAuditActor(v.actor)}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

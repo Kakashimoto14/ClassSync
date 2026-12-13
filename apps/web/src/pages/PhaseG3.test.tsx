@@ -260,15 +260,15 @@ describe('Gemini AI spotlight', () => {
     expect(
       screen.getByRole('heading', { name: 'Gemini AI Schedule Intelligence' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Every move is checked by the deterministic validator')).toBeInTheDocument();
+    expect(screen.getByText('Gemini + Validator')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Run Gemini AI Campus Analysis' }));
     expect(screen.getByRole('status')).toHaveTextContent(
       `campus summary of ${input.offerings!.length} offerings`,
     );
 
-    const hotspots = await screen.findByRole('article', { name: 'Conflict Hotspots' });
-    expect(hotspots).toHaveTextContent('No hard conflicts found by the validator.');
+    const hotspots = await screen.findByRole('status', { name: 'Conflict Hotspots' });
+    expect(hotspots).toHaveTextContent('0 hard conflicts · All H1–H15 constraints verified');
     expect(screen.getByRole('article', { name: 'Room Utilization Balance' })).toHaveTextContent(
       '40% of room hours used',
     );

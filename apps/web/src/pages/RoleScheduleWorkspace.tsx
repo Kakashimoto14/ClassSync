@@ -154,24 +154,42 @@ export function RoleScheduleWorkspace({
           title={campusTitle}
           meta={<span>{campusMeta}</span>}
           actions={
-            !isSample && (
-              <nav aria-label="Schedule management" className="page-header__actions">
-                {data && !unpublished && !error && context.mode === 'published' && (
-                  <Button variant="secondary" onClick={() => setLateOpen(true)}>
-                    Add late student
-                  </Button>
-                )}
-                <Link
-                  className="button button--secondary"
-                  to="/admin/schedule-manager/drafts?source=academic"
-                >
-                  Review drafts
-                </Link>
-                <Link className="button" to="/admin/schedule-manager/create">
-                  Generate timetable
-                </Link>
-              </nav>
-            )
+            <div className="page-header__actions">
+              {context.mode !== 'review' && (
+                <label className="header-period-select">
+                  <span className="visually-hidden">Academic period</span>
+                  <select
+                    value={context.period}
+                    onChange={(e) => change({ period: e.target.value, identity: '' })}
+                  >
+                    {!context.period && <option value="">Choose a period</option>}
+                    {w.periods.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {periodLabel(p)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {!isSample && (
+                <nav aria-label="Schedule management" className="page-header__actions">
+                  {data && !unpublished && !error && context.mode === 'published' && (
+                    <Button variant="secondary" onClick={() => setLateOpen(true)}>
+                      Add late student
+                    </Button>
+                  )}
+                  <Link
+                    className="button button--secondary"
+                    to="/admin/schedule-manager/drafts?source=academic"
+                  >
+                    Review drafts
+                  </Link>
+                  <Link className="button" to="/admin/schedule-manager/create">
+                    Generate timetable
+                  </Link>
+                </nav>
+              )}
+            </div>
           }
         />
       )}
@@ -205,6 +223,7 @@ export function RoleScheduleWorkspace({
           }
         />
       )}
+      {(!campus || isSample) && (
       <div className="ux-context-bar">
         <span>
           {isPresentation
@@ -242,7 +261,7 @@ export function RoleScheduleWorkspace({
                 />
               </>
             )}
-            {context.mode !== 'review' && (
+            {!campus && context.mode !== 'review' && (
               <label>
                 <span className="ux-context-label">Academic period</span>
                 <select
@@ -332,6 +351,7 @@ export function RoleScheduleWorkspace({
             )}
         </div>
       </div>
+      )}
       {w.notice && (
         <p role="status" className="ux-update">
           {w.notice}

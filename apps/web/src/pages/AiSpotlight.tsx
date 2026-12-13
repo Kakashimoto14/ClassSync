@@ -8,25 +8,27 @@ export function AiSpotlight({
   summary,
   action,
   status,
+  compact = false,
 }: {
   headingId: string;
-  summary: string;
+  summary?: string;
   action?: ReactNode;
   /** A pill saying which engine produced the latest result. */
   status?: ReactNode;
+  /** Slim single-row banner variant (used below generation when a draft is ready). */
+  compact?: boolean;
 }) {
   return (
-    <header className="ai-spotlight">
+    <header className={`ai-spotlight${compact ? ' ai-spotlight--compact' : ''}`}>
       <span className="ai-spotlight__mark" aria-hidden="true">
-        <Sparkles size={20} />
+        <Sparkles size={compact ? 16 : 20} />
       </span>
       <div className="ai-spotlight__text">
-        <h2 id={headingId}>Gemini AI Schedule Intelligence</h2>
-        <p className="ai-spotlight__engine">
-          {status ?? <strong>Gemini + Validator</strong>}
-          <span>Every move is checked by the deterministic validator</span>
-        </p>
-        <p>{summary}</p>
+        <div className="ai-spotlight__title-row">
+          <h2 id={headingId}>Gemini AI Schedule Intelligence</h2>
+          {status && <span className="ai-spotlight__engine">{status}</span>}
+        </div>
+        {summary && <p>{summary}</p>}
       </div>
       {action && <div className="ai-spotlight__action">{action}</div>}
     </header>

@@ -23,7 +23,7 @@ import {
   ScheduleFilterBar,
   ScheduleFilterEmptyState,
 } from '../components/scheduling/ScheduleFilterBar';
-import { DraftCrudToolbar } from '../components/scheduling/DraftCrudDrawers';
+import { DraftBulkBar, DraftCrudActions } from '../components/scheduling/DraftCrudDrawers';
 import { Button } from '../components/ui/Button';
 import { ScheduleDetailDialog } from '../components/scheduling/ScheduleDetailDialog';
 import { WeekGrid, type WeekEntry } from '../components/scheduling/WeekGrid';
@@ -124,7 +124,7 @@ export function SchedulingTimetable({
       title: offering?.subject_name ?? 'Unknown subject',
       section: sectionLabel(sections.find((s) => s.id === a.section_id), input),
       teacher: input.teachers?.find((t) => t.id === a.teacher_id)?.name ?? 'Unknown instructor',
-      room: room ? `${room.name} · ${room.building}` : 'Unknown room',
+      room: room ? room.name : 'Unknown room',
       note: `${a.end - a.start} instructional minutes`,
       locked: crud?.lockedIds.has(a.id),
       hasConflict: crud?.conflictAssignmentIds.has(a.id),
@@ -156,25 +156,32 @@ export function SchedulingTimetable({
         totalCount={assignments.length}
         filteredCount={filtered.length}
         resultNoun="generated sessions"
-        resultContext="Coverage below always describes the complete run."
+        showCount={false}
+        actions={
+          crud && (
+            <DraftCrudActions
+              scheduledCount={crud.scheduledCount}
+              totalOfferings={crud.totalOfferings}
+              unscheduledCount={crud.unscheduledCount}
+              selectMode={selectMode}
+              onAddSession={() => crud.onAddSession()}
+              onOpenUnscheduled={crud.onOpenUnscheduled}
+              onToggleSelectMode={() => {
+                setSelectMode((prev) => {
+                  if (prev) setSelectedIds(new Set());
+                  return !prev;
+                });
+              }}
+            />
+          )
+        }
       />
 
       {crud && (
-        <DraftCrudToolbar
-          scheduledCount={crud.scheduledCount}
-          totalOfferings={crud.totalOfferings}
-          unscheduledCount={crud.unscheduledCount}
+        <DraftBulkBar
           selectMode={selectMode}
           selectedCount={activeSelectedIds.size}
           bulkNotice={crud.bulkNotice}
-          onAddSession={() => crud.onAddSession()}
-          onOpenUnscheduled={crud.onOpenUnscheduled}
-          onToggleSelectMode={() => {
-            setSelectMode((prev) => {
-              if (prev) setSelectedIds(new Set());
-              return !prev;
-            });
-          }}
           onBulkToggleLock={() => {
             crud.onBulkToggleLock([...activeSelectedIds]);
           }}
@@ -213,6 +220,11 @@ export function SchedulingTimetable({
               <option value="section">Section</option>
             </select>
           </label>
+        }
+        actions={
+          <span className="week-view__count" data-numeric aria-label="Visible sessions">
+            {filtered.length} / {assignments.length}
+          </span>
         }
       />
 

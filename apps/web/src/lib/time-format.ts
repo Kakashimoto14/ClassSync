@@ -8,6 +8,13 @@ export function formatTime12h(minutes: number): string {
 export const formatTimeRange12h = (start: number, end: number) =>
   `${formatTime12h(start)}–${formatTime12h(end)}`;
 
+/** Compact 12-hour range: omits repeated meridiem (`7:00–10:00 AM`, `11:00 AM–2:00 PM`). */
+export function formatCompactTimeRange12h(start: number, end: number): string {
+  const a = formatTime12h(start);
+  const b = formatTime12h(end);
+  return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)}–${b}` : `${a}–${b}`;
+}
+
 /** `HH:MM` (24-hour) to minutes after midnight; `null` when not a clock value. */
 export function parseClock24(value: string): number | null {
   const match = /^(\d{1,2}):(\d{2})/.exec(value);
