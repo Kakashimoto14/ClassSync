@@ -2119,6 +2119,11 @@
             "title": "Idempotency Key",
             "type": "string"
           },
+          "sync_locks_from_academic": {
+            "default": false,
+            "title": "Sync Locks From Academic",
+            "type": "boolean"
+          },
           "title": {
             "maxLength": 160,
             "minLength": 1,
@@ -3459,6 +3464,55 @@
           }
         },
         "summary": "Production Readiness"
+      }
+    },
+    "/api/v1/scheduling/runs/{run_id}/revisions": {
+      "post": {
+        "operationId": "revise_run_api_v1_scheduling_runs__run_id__revisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviseDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revise Run"
       }
     },
     "/api/v1/scheduling/sandbox/academic/drafts": {

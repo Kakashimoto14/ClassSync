@@ -4507,6 +4507,63 @@
         "summary": "Revise Scheduling Draft"
       }
     },
+    "/api/v1/scheduling/runs/{run_id}/revisions": {
+      "post": {
+        "operationId": "revise_scheduling_run_post_d9f3070e8407",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Select a granted workspace; verified by the server.",
+            "in": "header",
+            "name": "X-ClassSync-Role",
+            "required": false,
+            "schema": {
+              "enum": [
+                "student",
+                "teacher",
+                "administrator"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "FirebaseBearer": []
+          }
+        ],
+        "summary": "Revise Scheduling Run"
+      }
+    },
     "/api/v1/scheduling/sandbox/academic/drafts": {
       "get": {
         "operationId": "sandbox_academic_drafts_get_c07f677c33d8",
